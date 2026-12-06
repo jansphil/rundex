@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { berlinRunWindow } from "../src/index";
+import { berlinRunWindow, runWindowStatus } from "../src/index";
 
 describe("berlinRunWindow", () => {
   it("interprets date and times in Europe/Berlin (CET, UTC+1, before the March 2027 DST switch)", () => {
@@ -40,5 +40,26 @@ describe("berlinRunWindow", () => {
 
   it("rejects impossible calendar dates", () => {
     expect(berlinRunWindow("2027-02-30", "07:00", "09:00")).toBeNull();
+  });
+});
+
+describe("runWindowStatus", () => {
+  const window = { startTime: "2027-03-06T07:00:00+01:00", endTime: "2027-03-06T09:00:00+01:00" };
+  const at = (iso: string) => new Date(iso);
+
+  it("is not_started one second before the start", () => {
+    expect(runWindowStatus(window, at("2027-03-06T06:59:59+01:00"))).toBe("not_started");
+  });
+
+  it("is active exactly at the start time", () => {
+    expect(runWindowStatus(window, at("2027-03-06T07:00:00+01:00"))).toBe("active");
+  });
+
+  it("is active inside the window", () => {
+    expect(runWindowStatus(window, at("2027-03-06T08:00:00+01:00"))).toBe("active");
+  });
+
+  it("is ended after the end time", () => {
+    expect(runWindowStatus(window, at("2027-03-06T09:00:01+01:00"))).toBe("ended");
   });
 });

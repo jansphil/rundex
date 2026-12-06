@@ -71,3 +71,17 @@ export function berlinRunWindow(date: string, start: string, end: string): RunWi
   if (Date.parse(endTime) <= Date.parse(startTime)) return null;
   return { startTime, endTime };
 }
+
+export type RunWindowStatus = "not_started" | "active" | "ended";
+
+/**
+ * Where `now` falls inside a Run's window (start–end, Europe/Berlin, enforced
+ * server-side): the QR is valid from the start time (inclusive) until the
+ * end time (exclusive).
+ */
+export function runWindowStatus(window: { startTime: string; endTime: string }, now: Date): RunWindowStatus {
+  const t = now.getTime();
+  if (t < Date.parse(window.startTime)) return "not_started";
+  if (t >= Date.parse(window.endTime)) return "ended";
+  return "active";
+}

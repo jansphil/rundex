@@ -1,7 +1,12 @@
 // Pure domain logic for rundex. Vocabulary follows GLOSSARY.md.
 
 export { hashClubPassword, verifyClubPassword } from "./password";
-export { berlinRunWindow, type RunWindow } from "./time";
+export { berlinRunWindow, runWindowStatus, type RunWindow, type RunWindowStatus } from "./time";
+
+// --- Scan-to-stamp (ticket #5) ---
+
+/** The five distinct result screens of a QR scan (GET /scan/<token>). */
+export type ScanResult = "success" | "unknown" | "not_started" | "ended" | "already_collected";
 
 export interface Edition {
   id: string;
