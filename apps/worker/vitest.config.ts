@@ -1,16 +1,18 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { defineWorkersConfig } from "@cloudflare/vitest-pool-workers/config";
 
 // The worker test needs the D1 migration SQL, but workerd cannot read files
-// outside its module root, so the SQL is inlined at bundle time.
-const migrationSql = readFileSync(
-  new URL("../../packages/db/migrations/0001_initial.sql", import.meta.url),
-  "utf8"
-);
+// outside its module root, so the SQL is inlined at bundle time. All
+// migrations in packages/db/migrations are included, in filename order.
+const migrationsDir = new URL("../../packages/db/migrations/", import.meta.url);
+const migrations = readdirSync(migrationsDir)
+  .filter((f) => f.endsWith(".sql"))
+  .sort()
+  .map((name) => ({ name, sql: readFileSync(new URL(name, migrationsDir), "utf8") }));
 
 export default defineWorkersConfig({
   define: {
-    __RUNDEX_MIGRATION_SQL__: JSON.stringify(migrationSql),
+    __RUNDEX_MIGRATIONS__: JSON.stringify(migrations),
   },
   test: {
     include: ["test/**/*.test.ts"],

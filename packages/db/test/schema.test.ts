@@ -1,13 +1,36 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { applyD1Migrations, env } from "cloudflare:test";
 import migrationSql from "../migrations/0001_initial.sql";
-import { insertEdition, insertRunClub, insertRunner, insertRun, insertStamp, getStampsForRunner } from "../src/index";
+import magicLinksSql from "../migrations/0002_magic_links.sql";
+import {
+  insertEdition,
+  insertRunClub,
+  insertRunner,
+  insertRun,
+  insertStamp,
+  getStampsForRunner,
+  getRunnerByEmail,
+  updateRunnerDisplayName,
+  createMagicLink,
+  getMagicLinkByTokenHash,
+  markMagicLinkUsed,
+  createSession,
+  getValidSessionByTokenHash,
+  deleteSession,
+} from "../src/index";
 
 beforeAll(async () => {
   const migrations = [
     {
       name: "0001_initial.sql",
       queries: migrationSql
+        .split(";")
+        .map((q) => q.trim())
+        .filter(Boolean),
+    },
+    {
+      name: "0002_magic_links.sql",
+      queries: magicLinksSql
         .split(";")
         .map((q) => q.trim())
         .filter(Boolean),
@@ -49,5 +72,59 @@ describe("D1 schema", () => {
     await expect(
       insertStamp(env.DB, { id: "stamp-2", runnerId: "runner-1", clubId: "club-1", editionId: "edition-2027-03", runId: "run-2", scannedAt: "2027-03-07T19:00:00+01:00" })
     ).rejects.toThrow();
+  });
+});
+
+describe("runner auth (ticket #3)", () => {
+  it("creates the magic_links table", async () => {
+    const { results } = await env.DB.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'magic_links'"
+    ).all<{ name: string }>();
+    expect(results.map((r) => r.name)).toContain("magic_links");
+  });
+
+  it("stores a magic link by token hash and marks it used (single-use)", async () => {
+    await createMagicLink(env.DB, {
+      id: "ml-1",
+      tokenHash: "hash-1",
+      email: "lena@example.com",
+      createdAt: "2027-03-06T08:00:00.000Z",
+      expiresAt: "2027-03-06T08:15:00.000Z",
+    });
+    const link = await getMagicLinkByTokenHash(env.DB, "hash-1");
+    expect(link).not.toBeNull();
+    expect(link?.email).toBe("lena@example.com");
+    expect(link?.usedAt).toBeNull();
+
+    await markMagicLinkUsed(env.DB, "ml-1", "2027-03-06T08:05:00.000Z");
+    const used = await getMagicLinkByTokenHash(env.DB, "hash-1");
+    expect(used?.usedAt).toBe("2027-03-06T08:05:00.000Z");
+    expect(await getMagicLinkByTokenHash(env.DB, "nope")).toBeNull();
+  });
+
+  it("finds a runner by email and updates the display name", async () => {
+    await insertRunner(env.DB, { id: "runner-2", email: "max@example.com" });
+    const runner = await getRunnerByEmail(env.DB, "max@example.com");
+    expect(runner?.displayName).toBeNull();
+
+    await updateRunnerDisplayName(env.DB, "runner-2", "Max");
+    const updated = await getRunnerByEmail(env.DB, "max@example.com");
+    expect(updated?.displayName).toBe("Max");
+  });
+
+  it("returns only unexpired sessions and deletes them on logout", async () => {
+    await insertRunner(env.DB, { id: "runner-2", email: "max@example.com" });
+    await createSession(env.DB, {
+      id: "session-hash-1",
+      runnerId: "runner-2",
+      createdAt: "2027-03-06T08:00:00.000Z",
+      expiresAt: "2027-04-05T08:00:00.000Z",
+    });
+    expect(await getValidSessionByTokenHash(env.DB, "session-hash-1", "2027-03-06T09:00:00.000Z")).not.toBeNull();
+    // expired session is not returned
+    expect(await getValidSessionByTokenHash(env.DB, "session-hash-1", "2027-04-06T09:00:00.000Z")).toBeNull();
+
+    await deleteSession(env.DB, "session-hash-1");
+    expect(await getValidSessionByTokenHash(env.DB, "session-hash-1", "2027-03-06T09:00:00.000Z")).toBeNull();
   });
 });
