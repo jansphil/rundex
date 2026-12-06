@@ -129,6 +129,36 @@ describe("runner magic-link auth (ticket #3)", () => {
     expect((await me(null)).status).toBe(401);
   });
 
+  it("keeps a pending scan token in the rejection redirect when verify fails", async () => {
+    // The SPA submits the pending scan token with the magic-link request, so
+    // the verify link carries ?scan=... — a failed verify must not drop it.
+    const res = await SELF.fetch(`${BASE}/api/auth/magic-link`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "scanfail@example.com", scan: "token-scan-fail" }),
+    });
+    expect(res.status).toBe(200);
+    const magicLink = ((await res.json()) as MagicLinkResponse).devMagicLink as string;
+    expect(new URL(magicLink).searchParams.get("scan")).toBe("token-scan-fail");
+
+    // First use succeeds and redirects to the scan target.
+    const first = await SELF.fetch(magicLink, { redirect: "manual" });
+    expect(first.status).toBe(302);
+    expect(first.headers.get("location")).toBe("/scan/token-scan-fail");
+
+    // Second use fails — the rejection redirect still carries the scan token,
+    // so the SPA can re-offer the pending stamp instead of losing it.
+    const second = await SELF.fetch(magicLink, { redirect: "manual" });
+    expect(second.status).toBe(302);
+    expect(second.headers.get("location")).toBe("/?auth=used&scan=token-scan-fail");
+    expect(sessionCookieOf(second)).toBeNull();
+
+    // An unknown token with a scan param keeps it in the invalid redirect too.
+    const unknown = await SELF.fetch(`${BASE}/api/auth/verify?token=nope&scan=token-scan-fail`, { redirect: "manual" });
+    expect(unknown.status).toBe(302);
+    expect(unknown.headers.get("location")).toBe("/?auth=invalid&scan=token-scan-fail");
+  });
+
   it("rejects an expired magic link (~15 min validity)", async () => {
     // Seed an already-expired link directly: raw token known to the test.
     const token = "expired-test-token";

@@ -152,7 +152,7 @@ function runClubFromRow(row: {
   };
 }
 
-function runFromRow(row: {
+interface RunRow {
   id: string;
   club_id: string;
   title: string;
@@ -161,7 +161,9 @@ function runFromRow(row: {
   end_time: string;
   meeting_point: string | null;
   qr_token: string;
-}): Run {
+}
+
+function runFromRow(row: RunRow): Run {
   return {
     id: row.id,
     clubId: row.club_id,
@@ -174,26 +176,15 @@ function runFromRow(row: {
   };
 }
 
+/** Column list shared by every Run lookup (single source for runFromRow). */
+const RUN_SELECT = "SELECT id, club_id, title, date, start_time, end_time, meeting_point, qr_token FROM runs";
+
 /**
  * Looks up a Run by its QR scan token. The token is the whole point of the
  * /scan/<token> URL, so it is UNIQUE and this lookup is a primary path.
  */
 export async function getRunByQrToken(db: D1Database, qrToken: string): Promise<Run | null> {
-  const row = await db
-    .prepare(
-      "SELECT id, club_id, title, date, start_time, end_time, meeting_point, qr_token FROM runs WHERE qr_token = ?"
-    )
-    .bind(qrToken)
-    .first<{
-      id: string;
-      club_id: string;
-      title: string;
-      date: string;
-      start_time: string;
-      end_time: string;
-      meeting_point: string | null;
-      qr_token: string;
-    }>();
+  const row = await db.prepare(`${RUN_SELECT} WHERE qr_token = ?`).bind(qrToken).first<RunRow>();
   return row ? runFromRow(row) : null;
 }
 
@@ -318,20 +309,9 @@ export async function deleteClubSession(db: D1Database, tokenHash: string): Prom
 /** Lists all runs of a Run Club, ordered by date and start time. */
 export async function getRunsForClub(db: D1Database, clubId: string): Promise<Run[]> {
   const { results } = await db
-    .prepare(
-      "SELECT id, club_id, title, date, start_time, end_time, meeting_point, qr_token FROM runs WHERE club_id = ? ORDER BY date, start_time"
-    )
+    .prepare(`${RUN_SELECT} WHERE club_id = ? ORDER BY date, start_time`)
     .bind(clubId)
-    .all<{
-      id: string;
-      club_id: string;
-      title: string;
-      date: string;
-      start_time: string;
-      end_time: string;
-      meeting_point: string | null;
-      qr_token: string;
-    }>();
+    .all<RunRow>();
   return results.map(runFromRow);
 }
 
@@ -342,20 +322,9 @@ export async function getRunsForClub(db: D1Database, clubId: string): Promise<Ru
  */
 export async function getRunForClub(db: D1Database, clubId: string, runId: string): Promise<Run | null> {
   const row = await db
-    .prepare(
-      "SELECT id, club_id, title, date, start_time, end_time, meeting_point, qr_token FROM runs WHERE id = ? AND club_id = ?"
-    )
+    .prepare(`${RUN_SELECT} WHERE id = ? AND club_id = ?`)
     .bind(runId, clubId)
-    .first<{
-      id: string;
-      club_id: string;
-      title: string;
-      date: string;
-      start_time: string;
-      end_time: string;
-      meeting_point: string | null;
-      qr_token: string;
-    }>();
+    .first<RunRow>();
   return row ? runFromRow(row) : null;
 }
 
@@ -545,8 +514,6 @@ export interface CompletedEditionInput {
   completedAt: string;
 }
 
-export interface CompletedEdition extends CompletedEditionInput {}
-
 /**
  * Records that a Runner completed an Edition (all clubs stamped). Idempotent
  * per (runner, edition): the UNIQUE constraint makes a racing record a no-op,
@@ -572,7 +539,7 @@ export async function getEditionCompletion(
   db: D1Database,
   runnerId: string,
   editionId: string
-): Promise<CompletedEdition | null> {
+): Promise<CompletedEditionInput | null> {
   const row = await db
     .prepare("SELECT id, runner_id, edition_id, completed_at FROM completed_editions WHERE runner_id = ? AND edition_id = ?")
     .bind(runnerId, editionId)
