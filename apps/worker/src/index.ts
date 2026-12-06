@@ -19,6 +19,7 @@ import {
   handleListRuns,
   handleUpdateRun,
 } from "./club";
+import { handleScan } from "./scan";
 
 export interface Env extends AuthEnv {
   ASSETS: Fetcher;
@@ -40,6 +41,7 @@ const placeholderHtml = `<!doctype html>
 `;
 
 const runPathMatch = (pathname: string) => pathname.match(/^\/api\/club\/runs\/([A-Za-z0-9-]+)$/);
+const scanPathMatch = (pathname: string) => pathname.match(/^\/scan\/([A-Za-z0-9_-]+)$/);
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -82,6 +84,10 @@ export default {
       if (method === "PUT") return handleUpdateRun(request, env, runId);
       if (method === "DELETE") return handleDeleteRun(request, env, runId);
     }
+
+    // Scan-to-stamp (ticket #5): the URL encoded in a run's QR code.
+    const scanMatch = scanPathMatch(pathname);
+    if (scanMatch && method === "GET") return handleScan(request, env, scanMatch[1]);
 
     if (pathname === "/") {
       return new Response(placeholderHtml, {

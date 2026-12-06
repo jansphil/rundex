@@ -169,6 +169,83 @@ function runFromRow(row: {
   };
 }
 
+/**
+ * Looks up a Run by its QR scan token. The token is the whole point of the
+ * /scan/<token> URL, so it is UNIQUE and this lookup is a primary path.
+ */
+export async function getRunByQrToken(db: D1Database, qrToken: string): Promise<Run | null> {
+  const row = await db
+    .prepare(
+      "SELECT id, club_id, title, date, start_time, end_time, meeting_point, qr_token FROM runs WHERE qr_token = ?"
+    )
+    .bind(qrToken)
+    .first<{
+      id: string;
+      club_id: string;
+      title: string;
+      date: string;
+      start_time: string;
+      end_time: string;
+      meeting_point: string | null;
+      qr_token: string;
+    }>();
+  return row ? runFromRow(row) : null;
+}
+
+/** Looks up a Run Club by id (a run's club, needed when awarding a stamp). */
+export async function getRunClubById(db: D1Database, id: string): Promise<RunClub | null> {
+  const row = await db
+    .prepare(
+      "SELECT id, edition_id, name, description, logo_url, username, password_hash FROM run_clubs WHERE id = ?"
+    )
+    .bind(id)
+    .first<{
+      id: string;
+      edition_id: string;
+      name: string;
+      description: string;
+      logo_url: string | null;
+      username: string;
+      password_hash: string;
+    }>();
+  return row ? runClubFromRow(row) : null;
+}
+
+/**
+ * The runner's Stamp for a club in an edition, if already collected — the
+ * idempotency check before awarding (the UNIQUE constraint is the backstop).
+ */
+export async function getStampForRunnerClubEdition(
+  db: D1Database,
+  runnerId: string,
+  clubId: string,
+  editionId: string
+): Promise<Stamp | null> {
+  const row = await db
+    .prepare(
+      "SELECT id, runner_id, club_id, edition_id, run_id, scanned_at FROM stamps WHERE runner_id = ? AND club_id = ? AND edition_id = ?"
+    )
+    .bind(runnerId, clubId, editionId)
+    .first<{
+      id: string;
+      runner_id: string;
+      club_id: string;
+      edition_id: string;
+      run_id: string;
+      scanned_at: string;
+    }>();
+  return row
+    ? {
+        id: row.id,
+        runnerId: row.runner_id,
+        clubId: row.club_id,
+        editionId: row.edition_id,
+        runId: row.run_id,
+        scannedAt: row.scanned_at,
+      }
+    : null;
+}
+
 /** Looks up a Run Club by its shared login username (for club login). */
 export async function getRunClubByUsername(db: D1Database, username: string): Promise<RunClub | null> {
   const row = await db
