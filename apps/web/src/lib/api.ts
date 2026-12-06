@@ -79,6 +79,42 @@ export const publicApi = {
   run: (id: string) => request<PublicRun>(`/api/runs/${encodeURIComponent(id)}`),
 };
 
+// Runner profile + private progress checklist (ticket #7): session cookie flows
+// automatically. GET /api/me/progress returns only the caller's own stamps.
+
+export type EditionStatus = "upcoming" | "active" | "ended";
+
+export interface ProgressEdition {
+  id: string;
+  city: string;
+  startDate: string;
+  endDate: string;
+  status: EditionStatus;
+}
+
+export interface ProgressClub {
+  id: string;
+  name: string;
+  description: string;
+  logoUrl: string | null;
+  collected: boolean;
+  scannedAt: string | null;
+}
+
+export interface RunnerProgress {
+  edition: ProgressEdition | null;
+  clubs: ProgressClub[];
+  collected: number;
+  total: number;
+  completed: boolean;
+  completedAt: string | null;
+}
+
+export const runnerApi = {
+  me: () => request<{ email: string; displayName: string | null }>("/api/me"),
+  progress: () => request<RunnerProgress>("/api/me/progress"),
+};
+
 export const clubApi = {
   me: () => request<{ club: Club }>("/api/club/me"),
   login: (username: string, password: string) =>
