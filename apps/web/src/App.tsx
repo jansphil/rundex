@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import ClubApp from "./club/ClubApp";
 import DiscoveryApp, { parseDiscoveryRoute, type DiscoveryRoute } from "./discovery/DiscoveryApp";
+import ProfileProgress from "./profile/ProfileProgress";
 import { authMessage, editionHeading, tagline } from "./lib/text";
 
 // Runner login/profile flow (ticket #3): request an email magic link, land
@@ -218,6 +219,7 @@ export default function App() {
           <button onClick={logout} disabled={busy}>
             Log out
           </button>
+          <ProfileProgress />
         </section>
       )}
 

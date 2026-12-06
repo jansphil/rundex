@@ -73,3 +73,15 @@ export function magicLinkStatus(link: MagicLink | null, now: Date): MagicLinkSta
   if (now.getTime() >= Date.parse(link.expiresAt)) return "expired";
   return "ok";
 }
+
+// --- Runner progress & completion (ticket #7) ---
+
+/**
+ * Whether a Runner's collected Stamps cover every Run Club of an Edition: the
+ * Edition is complete for that Runner once the stamp count reaches the club
+ * count (and there is at least one club to collect from). Completion is then
+ * recorded per edition (see completed_editions in @rundex/db).
+ */
+export function isEditionComplete(stampCount: number, clubCount: number): boolean {
+  return clubCount > 0 && stampCount >= clubCount;
+}

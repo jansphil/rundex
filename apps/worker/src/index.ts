@@ -21,6 +21,7 @@ import {
 } from "./club";
 import { handleScan } from "./scan";
 import { handleGetRun as handlePublicRun, handleListClubs, handleListRuns as handlePublicRuns } from "./public";
+import { handleProgress } from "./progress";
 import { handleQrView } from "./qrView";
 
 export interface Env extends AuthEnv {
@@ -53,6 +54,10 @@ export default {
     }
     if (url.pathname === "/api/me/display-name" && request.method === "POST") {
       return handleDisplayName(request, env);
+    }
+    // Runner progress checklist (ticket #7): private, session-scoped.
+    if (url.pathname === "/api/me/progress" && request.method === "GET") {
+      return handleProgress(request, env);
     }
 
     // Public discovery API (ticket #6): no login required, read-only.
