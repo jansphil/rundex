@@ -21,6 +21,7 @@ import {
 } from "./club";
 import { handleScan } from "./scan";
 import { handleGetRun as handlePublicRun, handleListClubs, handleListRuns as handlePublicRuns } from "./public";
+import { handleQrView } from "./qrView";
 
 export interface Env extends AuthEnv {
   ASSETS: Fetcher;
@@ -29,6 +30,7 @@ export interface Env extends AuthEnv {
 const runPathMatch = (pathname: string) => pathname.match(/^\/api\/club\/runs\/([A-Za-z0-9-]+)$/);
 const scanPathMatch = (pathname: string) => pathname.match(/^\/scan\/([A-Za-z0-9_-]+)$/);
 const publicRunPathMatch = (pathname: string) => pathname.match(/^\/api\/runs\/([A-Za-z0-9-]+)$/);
+const qrViewPathMatch = (pathname: string) => pathname.match(/^\/club\/runs\/([A-Za-z0-9-]+)\/qr$/);
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -81,6 +83,10 @@ export default {
     // Scan-to-stamp (ticket #5): the URL encoded in a run's QR code.
     const scanMatch = scanPathMatch(pathname);
     if (scanMatch && method === "GET") return handleScan(request, env, scanMatch[1]);
+
+    // Club QR display view (ticket #8): full-screen QR page per run.
+    const qrMatch = qrViewPathMatch(pathname);
+    if (qrMatch && method === "GET") return handleQrView(request, env, qrMatch[1]);
 
     // Everything else (including /) is the built React SPA from apps/web.
     return env.ASSETS.fetch(request);
