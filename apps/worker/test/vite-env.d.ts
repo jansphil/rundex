@@ -10,4 +10,4 @@ declare module "cloudflare:test" {
   }
 }
 
-declare const __RUNDEX_MIGRATION_SQL__: string;
+declare const __RUNDEX_MIGRATIONS__: { name: string; sql: string }[];
