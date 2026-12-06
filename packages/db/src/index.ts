@@ -81,9 +81,14 @@ export interface Stamp {
   scannedAt: string;
 }
 
+/**
+ * Inserts an Edition. Idempotent (OR IGNORE): the current Edition is seeded by
+ * migration 0004, so seeding the same row again (dev seed script, tests) is a
+ * no-op instead of a UNIQUE constraint error.
+ */
 export async function insertEdition(db: D1Database, edition: EditionInput): Promise<void> {
   await db
-    .prepare("INSERT INTO editions (id, city, start_date, end_date) VALUES (?, ?, ?, ?)")
+    .prepare("INSERT OR IGNORE INTO editions (id, city, start_date, end_date) VALUES (?, ?, ?, ?)")
     .bind(edition.id, edition.city, edition.startDate, edition.endDate)
     .run();
 }
@@ -393,6 +398,15 @@ export interface Edition {
   city: string;
   startDate: string;
   endDate: string;
+}
+
+/** Looks up an Edition by id (e.g. a run club's edition, for the lifecycle gate). */
+export async function getEditionById(db: D1Database, id: string): Promise<Edition | null> {
+  const row = await db
+    .prepare("SELECT id, city, start_date, end_date FROM editions WHERE id = ?")
+    .bind(id)
+    .first<{ id: string; city: string; start_date: string; end_date: string }>();
+  return row ? { id: row.id, city: row.city, startDate: row.start_date, endDate: row.end_date } : null;
 }
 
 /**

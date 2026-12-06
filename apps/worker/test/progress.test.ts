@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
-import { hashClubPassword } from "@rundex/domain";
+import { berlinDate, hashClubPassword } from "@rundex/domain";
 import { insertEdition, insertRun, insertRunClub } from "@rundex/db";
 
 // Injected by vitest.config.ts (workerd cannot import files outside its root).
@@ -20,11 +20,19 @@ const migrations = __RUNDEX_MIGRATIONS__.map((m) => ({
 // runner's progress is ever visible.
 
 const BASE = "http://localhost";
-const EDITION = "edition-2027-03";
+
+// The scan gate (ticket #9) only awards stamps while the edition is active, so
+// the clubs here belong to a test edition with dates around "now" in
+// Europe/Berlin (the migration-seeded Düsseldorf 2027 edition is upcoming).
+const EDITION = "edition-progress-active";
+
+function berlinDateOffset(days: number): string {
+  return berlinDate(new Date(Date.now() + days * 24 * 60 * 60 * 1000));
+}
 
 beforeAll(async () => {
   await applyD1Migrations(env.DB, migrations);
-  await insertEdition(env.DB, { id: EDITION, city: "Düsseldorf", startDate: "2027-03-01", endDate: "2027-03-31" });
+  await insertEdition(env.DB, { id: EDITION, city: "Düsseldorf", startDate: berlinDateOffset(-2), endDate: berlinDateOffset(2) });
   await insertRunClub(env.DB, { id: "club-a", editionId: EDITION, name: "Laufclub Rheinufer", description: "Morning runs along the Rhine.", username: "rheinufer", passwordHash: await hashClubPassword("rheinufer-secret") });
   await insertRunClub(env.DB, { id: "club-b", editionId: EDITION, name: "Altstadt Runners", description: "Evening runs through the old town.", username: "altstadt", passwordHash: await hashClubPassword("altstadt-secret") });
   await insertRunClub(env.DB, { id: "club-c", editionId: EDITION, name: "Rheintor Läufer", description: "Long runs by the Rhine gate.", username: "rheintor", passwordHash: await hashClubPassword("rheintor-secret") });

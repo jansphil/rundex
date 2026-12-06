@@ -30,17 +30,18 @@ describe("SPA shell", () => {
 });
 
 describe("API", () => {
-  it("GET /api/health reports ok and reaches local D1", async () => {
-    await env.DB.prepare(
-      "INSERT INTO editions (id, city, start_date, end_date) VALUES (?, ?, ?, ?)"
-    )
-      .bind("edition-2027-03", "Düsseldorf", "2027-03-01", "2027-03-31")
-      .run();
-
+  it("GET /api/health reports ok and reaches local D1 (migration seeded the Düsseldorf edition)", async () => {
     const res = await SELF.fetch("http://localhost/api/health");
     expect(res.status).toBe(200);
     const body = (await res.json()) as { status: string; editions: number };
     expect(body.status).toBe("ok");
+    // Migration 0004 seeds edition-2027-03 (Düsseldorf, 1–31 March 2027).
     expect(body.editions).toBe(1);
+    const row = await env.DB.prepare("SELECT city, start_date, end_date FROM editions WHERE id = 'edition-2027-03'").first<{
+      city: string;
+      start_date: string;
+      end_date: string;
+    }>();
+    expect(row).toEqual({ city: "Düsseldorf", start_date: "2027-03-01", end_date: "2027-03-31" });
   });
 });

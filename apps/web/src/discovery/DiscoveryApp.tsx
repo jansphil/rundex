@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { publicApi, type Edition, type PublicClub, type PublicRun } from "../lib/api";
-import { timeWindow } from "../lib/text";
+import { editionStatusLabel, editionStatusText, timeWindow } from "../lib/text";
 
 // Public discovery pages (ticket #6), no login required: the list of all Run
 // Clubs of the current Edition, the list of upcoming Runs, and a run detail
@@ -50,10 +50,12 @@ function ClubsPage() {
     <section aria-label="Run clubs">
       <h1>Run clubs</h1>
       {state?.edition && (
-        <p>
-          Participating in {state.edition.city} · {state.edition.startDate} – {state.edition.endDate}
+        <p data-edition-status={state.edition.status}>
+          Participating in {state.edition.city} · {state.edition.startDate} – {state.edition.endDate} ·{" "}
+          <strong>{editionStatusLabel(state.edition.status)}</strong>
         </p>
       )}
+      {state?.edition && <p role="status">{editionStatusText(state.edition.status)}</p>}
       {error && <p role="alert">{error}</p>}
       {!state && !error && <p>Loading…</p>}
       {state && <ClubList clubs={state.clubs} />}

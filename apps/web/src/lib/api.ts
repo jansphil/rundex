@@ -51,6 +51,24 @@ export interface Edition {
   city: string;
   startDate: string;
   endDate: string;
+  /** Edition lifecycle status (ticket #9): "upcoming" | "active" | "ended". */
+  status: EditionStatus;
+}
+
+export type EditionStatus = "upcoming" | "active" | "ended";
+
+export interface ChecklistEntry {
+  clubId: string;
+  name: string;
+  collected: boolean;
+}
+
+export interface Me {
+  email: string;
+  displayName: string | null;
+  edition: Edition | null;
+  checklist: ChecklistEntry[];
+  completed: boolean;
 }
 
 export interface PublicClub {
@@ -75,14 +93,14 @@ export interface PublicRun {
 
 export const publicApi = {
   clubs: () => request<{ edition: Edition | null; clubs: PublicClub[] }>("/api/clubs"),
-  runs: () => request<{ runs: PublicRun[] }>("/api/runs"),
+  runs: () => request<{ edition: Edition | null; runs: PublicRun[] }>("/api/runs"),
   run: (id: string) => request<PublicRun>(`/api/runs/${encodeURIComponent(id)}`),
 };
 
 // Runner profile + private progress checklist (ticket #7): session cookie flows
 // automatically. GET /api/me/progress returns only the caller's own stamps.
-
-export type EditionStatus = "upcoming" | "active" | "ended";
+// GET /api/me returns the profile plus the edition lifecycle (ticket #9) and
+// the checklist/completion fields (ticket #7).
 
 export interface ProgressEdition {
   id: string;
@@ -111,7 +129,7 @@ export interface RunnerProgress {
 }
 
 export const runnerApi = {
-  me: () => request<{ email: string; displayName: string | null }>("/api/me"),
+  me: () => request<Me>("/api/me"),
   progress: () => request<RunnerProgress>("/api/me/progress"),
 };
 

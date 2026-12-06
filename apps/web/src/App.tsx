@@ -2,24 +2,18 @@ import { useEffect, useState } from "react";
 import ClubApp from "./club/ClubApp";
 import DiscoveryApp, { parseDiscoveryRoute, type DiscoveryRoute } from "./discovery/DiscoveryApp";
 import ProfileProgress from "./profile/ProfileProgress";
-import { authMessage, editionHeading, tagline } from "./lib/text";
+import { publicApi, runnerApi, type Edition, type Me } from "./lib/api";
+import { authMessage, editionHeading, editionStatusLabel, editionStatusText, tagline } from "./lib/text";
 
 // Runner login/profile flow (ticket #3): request an email magic link, land
 // back via the verify redirect with a session cookie, see and set the
 // display name, log out. The session persists on the device via the cookie.
 // Run Club account + run management UI (ticket #4) lives in <ClubApp />.
+// Edition lifecycle UI (ticket #9): the current Edition and its status
+// (upcoming / active / locked) come from the API, as does the runner's
+// per-edition checklist.
 
-interface RunnerProfile {
-  email: string;
-  displayName: string | null;
-}
-
-const currentEdition = {
-  id: "edition-2027-03",
-  city: "Düsseldorf",
-  startDate: "2027-03-01",
-  endDate: "2027-03-31",
-};
+type RunnerProfile = Me;
 
 type View = "loading" | "login" | "profile";
 
@@ -35,6 +29,7 @@ export default function App() {
 
   const [view, setView] = useState<View>("loading");
   const [profile, setProfile] = useState<RunnerProfile | null>(null);
+  const [edition, setEdition] = useState<Edition | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -57,16 +52,16 @@ export default function App() {
     if (auth || scan) window.history.replaceState(null, "", window.location.pathname);
 
     (async () => {
+      // Current Edition + lifecycle status (ticket #9), public like the club list.
+      publicApi
+        .clubs()
+        .then((body) => setEdition(body.edition))
+        .catch(() => setEdition(null));
       try {
-        const res = await fetch("/api/me");
-        if (res.ok) {
-          const p = (await res.json()) as RunnerProfile;
-          setProfile(p);
-          setDisplayName(p.displayName ?? "");
-          setView("profile");
-        } else {
-          setView("login");
-        }
+        const p = await runnerApi.me();
+        setProfile(p);
+        setDisplayName(p.displayName ?? "");
+        setView("profile");
       } catch {
         setView("login");
       }
@@ -149,7 +144,12 @@ export default function App() {
     <main>
       <h1>rundex</h1>
       <p>{tagline()}</p>
-      <p>{editionHeading(currentEdition)}</p>
+      {edition && (
+        <p data-edition-status={edition.status}>
+          {editionHeading(edition)} · <strong>{editionStatusLabel(edition.status)}</strong>
+        </p>
+      )}
+      {edition && <p role="status">{editionStatusText(edition.status)}</p>}
       <nav aria-label="Discovery">
         <a href="#/clubs">Run clubs</a> · <a href="#/runs">Upcoming runs</a>
       </nav>
@@ -220,6 +220,24 @@ export default function App() {
             Log out
           </button>
           <ProfileProgress />
+        </section>
+      )}
+
+      {view === "profile" && profile?.edition && (
+        <section aria-label="Checklist">
+          <h2>Your checklist — {profile.edition.city}</h2>
+          <p data-edition-status={profile.edition.status}>
+            Edition {editionStatusLabel(profile.edition.status)} ({profile.edition.startDate} – {profile.edition.endDate})
+          </p>
+          {profile.completed && <p role="status">Challenge complete — gotta run 'em all!</p>}
+          {profile.edition.status === "ended" && <p role="status">This edition has ended — your checklist is locked.</p>}
+          <ul aria-label="Stamp checklist of the current edition">
+            {profile.checklist.map((entry) => (
+              <li key={entry.clubId} data-collected={entry.collected ? "true" : "false"}>
+                <strong>{entry.name}</strong> — {entry.collected ? "stamp collected" : "stamp missing"}
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

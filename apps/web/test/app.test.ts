@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tagline, editionHeading, authMessage } from "../src/lib/text";
+import { tagline, editionHeading, editionStatusLabel, editionStatusText, authMessage } from "../src/lib/text";
 
 describe("placeholder UI text", () => {
   it("uses the rundex tagline", () => {
@@ -10,6 +10,20 @@ describe("placeholder UI text", () => {
     expect(
       editionHeading({ id: "edition-2027-03", city: "Düsseldorf", startDate: "2027-03-01", endDate: "2027-03-31" })
     ).toBe("Düsseldorf · 2027-03-01 – 2027-03-31");
+  });
+});
+
+describe("edition lifecycle labels (ticket #9)", () => {
+  it("maps the edition status to the functional UI states upcoming / active / locked", () => {
+    expect(editionStatusLabel("upcoming")).toBe("Upcoming");
+    expect(editionStatusLabel("active")).toBe("Active");
+    expect(editionStatusLabel("ended")).toBe("Locked");
+  });
+
+  it("explains each edition state", () => {
+    expect(editionStatusText("upcoming")).toContain("not started");
+    expect(editionStatusText("active")).toContain("running");
+    expect(editionStatusText("ended")).toContain("locked");
   });
 });
 
