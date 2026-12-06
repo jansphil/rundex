@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import ClubApp from "./club/ClubApp";
+import DiscoveryApp, { parseDiscoveryRoute, type DiscoveryRoute } from "./discovery/DiscoveryApp";
 import { authMessage, editionHeading, tagline } from "./lib/text";
 
 // Runner login/profile flow (ticket #3): request an email magic link, land
@@ -22,6 +23,15 @@ const currentEdition = {
 type View = "loading" | "login" | "profile";
 
 export default function App() {
+  // Public discovery pages (ticket #6) are hash-routed: #/clubs, #/runs,
+  // #/runs/:id render full-page; anything else is the home view below.
+  const [route, setRoute] = useState<DiscoveryRoute>(() => parseDiscoveryRoute(window.location.hash));
+  useEffect(() => {
+    const onHashChange = () => setRoute(parseDiscoveryRoute(window.location.hash));
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
   const [view, setView] = useState<View>("loading");
   const [profile, setProfile] = useState<RunnerProfile | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -31,13 +41,19 @@ export default function App() {
   const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // A pending QR scan (ticket #5): /scan/<token> redirects here while logged
+  // out as /?scan=<token>; the token rides through the magic-link login and
+  // the stamp is applied right after.
+  const [scanToken, setScanToken] = useState<string | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const auth = params.get("auth");
     if (auth) setNotice(authMessage(auth));
-    // Clean the ?auth=... param from the URL once read.
-    if (auth) window.history.replaceState(null, "", window.location.pathname);
+    const scan = params.get("scan");
+    if (scan && /^[A-Za-z0-9_-]{1,128}$/.test(scan)) setScanToken(scan);
+    // Clean the ?auth=... / ?scan=... params from the URL once read.
+    if (auth || scan) window.history.replaceState(null, "", window.location.pathname);
 
     (async () => {
       try {
@@ -56,6 +72,13 @@ export default function App() {
     })();
   }, []);
 
+  // Logged in with a pending scan: go straight to /scan/<token> to collect it.
+  useEffect(() => {
+    if (view === "profile" && scanToken) {
+      window.location.replace(`/scan/${encodeURIComponent(scanToken)}`);
+    }
+  }, [view, scanToken]);
+
   async function requestMagicLink(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -65,7 +88,7 @@ export default function App() {
       const res = await fetch("/api/auth/magic-link", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify(scanToken ? { email, scan: scanToken } : { email }),
       });
       const body = (await res.json()) as { message?: string; devMagicLink?: string };
       if (!res.ok) {
@@ -119,11 +142,16 @@ export default function App() {
     setView("login");
   }
 
+  if (route.name !== "home") return <DiscoveryApp route={route} />;
+
   return (
     <main>
       <h1>rundex</h1>
       <p>{tagline()}</p>
       <p>{editionHeading(currentEdition)}</p>
+      <nav aria-label="Discovery">
+        <a href="#/clubs">Run clubs</a> · <a href="#/runs">Upcoming runs</a>
+      </nav>
 
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
@@ -138,6 +166,7 @@ export default function App() {
               <p role="status">
                 Magic link sent to <strong>{sentTo}</strong> — check your inbox and click the link to log in.
                 It is single-use and valid for ~15 minutes.
+                {scanToken ? " Your scanned stamp will be collected right after you log in." : ""}
               </p>
               {devMagicLink && (
                 <p>

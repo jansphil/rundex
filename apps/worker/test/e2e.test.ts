@@ -17,14 +17,15 @@ beforeAll(async () => {
   await applyD1Migrations(env.DB, migrations);
 });
 
-describe("placeholder page", () => {
-  it("GET / serves the placeholder page as HTML", async () => {
+describe("SPA shell", () => {
+  it("GET / serves the web app's index.html (mobile-first viewport) as HTML", async () => {
     const res = await SELF.fetch("http://localhost/");
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("text/html");
     const body = await res.text();
     expect(body).toContain("rundex");
-    expect(body).toContain("gotta run &#x27;em all");
+    expect(body).toContain('name="viewport" content="width=device-width, initial-scale=1.0"');
+    expect(body).toContain('id="root"');
   });
 });
 

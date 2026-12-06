@@ -48,7 +48,8 @@ CREATE TABLE stamps (
   runner_id TEXT NOT NULL REFERENCES runners (id),
   club_id TEXT NOT NULL REFERENCES run_clubs (id),
   edition_id TEXT NOT NULL REFERENCES editions (id),
-  run_id TEXT NOT NULL REFERENCES runs (id), -- originating run
+  run_id TEXT NOT NULL,          -- originating run, no FK on purpose: Stamps are
+                                 -- immutable and survive deletion of the run (ticket #5)
   scanned_at TEXT NOT NULL,  -- ISO datetime
   UNIQUE (runner_id, club_id, edition_id)    -- one stamp per runner per club per edition
 );

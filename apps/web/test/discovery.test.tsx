@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ClubList, RunDetail, RunList, parseDiscoveryRoute } from "../src/discovery/DiscoveryApp";
+import type { PublicClub, PublicRun } from "../src/lib/api";
+import { timeWindow } from "../src/lib/text";
+
+// Discovery UI tests (ticket #6): the presentational lists/detail render the
+// seeded clubs and runs (title, club, time window, meeting point), and the
+// hash routes parse. Rendering is checked as static markup — the pages are
+// plain semantic HTML that renders on a phone-sized viewport.
+
+const clubs: PublicClub[] = [
+  { id: "club-a", name: "Laufclub Rheinufer", description: "Morning runs along the Rhine.", logoUrl: null },
+  { id: "club-b", name: "Altstadt Runners", description: "Evening runs through the old town.", logoUrl: null },
+];
+
+const runs: PublicRun[] = [
+  {
+    id: "run-1",
+    title: "Morning run at the Rhine",
+    date: "2027-03-06",
+    startTime: "2027-03-06T07:00:00+01:00",
+    endTime: "2027-03-06T09:00:00+01:00",
+    meetingPoint: "Rheinufer, Burgplatz",
+    clubId: "club-a",
+    clubName: "Laufclub Rheinufer",
+  },
+  {
+    id: "run-2",
+    title: "Evening run through the old town",
+    date: "2027-03-13",
+    startTime: "2027-03-13T18:00:00+01:00",
+    endTime: "2027-03-13T20:00:00+01:00",
+    meetingPoint: null,
+    clubId: "club-b",
+    clubName: "Altstadt Runners",
+  },
+];
+
+describe("hash routes", () => {
+  it("parses the discovery routes", () => {
+    expect(parseDiscoveryRoute("")).toEqual({ name: "home" });
+    expect(parseDiscoveryRoute("#/")).toEqual({ name: "home" });
+    expect(parseDiscoveryRoute("#/clubs")).toEqual({ name: "clubs" });
+    expect(parseDiscoveryRoute("#/runs")).toEqual({ name: "runs" });
+    expect(parseDiscoveryRoute("#/runs/run-1")).toEqual({ name: "run", id: "run-1" });
+  });
+});
+
+describe("time window", () => {
+  it("formats the Europe/Berlin HH:MM–HH:MM window from ISO datetimes", () => {
+    expect(timeWindow("2027-03-06T07:00:00+01:00", "2027-03-06T09:00:00+01:00")).toBe("07:00–09:00");
+  });
+});
+
+describe("club list", () => {
+  it("shows every club of the current edition", () => {
+    const html = renderToStaticMarkup(<ClubList clubs={clubs} />);
+    expect(html).toContain("Laufclub Rheinufer");
+    expect(html).toContain("Altstadt Runners");
+    expect(html).toContain("Morning runs along the Rhine.");
+  });
+});
+
+describe("run list", () => {
+  it("lists upcoming runs with title, club, time window and meeting point, linking to the detail", () => {
+    const html = renderToStaticMarkup(<RunList runs={runs} />);
+    expect(html).toContain("Morning run at the Rhine");
+    expect(html).toContain("Evening run through the old town");
+    expect(html).toContain("Laufclub Rheinufer");
+    expect(html).toContain("Altstadt Runners");
+    expect(html).toContain("2027-03-06");
+    expect(html).toContain("07:00–09:00");
+    expect(html).toContain("Rheinufer, Burgplatz");
+    expect(html).toContain('href="#/runs/run-1"');
+  });
+});
+
+describe("run detail", () => {
+  it("shows the same information as the list", () => {
+    const html = renderToStaticMarkup(<RunDetail run={runs[0]} />);
+    expect(html).toContain("Morning run at the Rhine");
+    expect(html).toContain("Laufclub Rheinufer");
+    expect(html).toContain("2027-03-06");
+    expect(html).toContain("07:00–09:00");
+    expect(html).toContain("Europe/Berlin");
+    expect(html).toContain("Rheinufer, Burgplatz");
+  });
+});

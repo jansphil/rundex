@@ -19,27 +19,18 @@ import {
   handleListRuns,
   handleUpdateRun,
 } from "./club";
+import { handleScan } from "./scan";
+import { handleGetRun as handlePublicRun, handleListClubs, handleListRuns as handlePublicRuns } from "./public";
+import { handleQrView } from "./qrView";
 
 export interface Env extends AuthEnv {
   ASSETS: Fetcher;
 }
 
-const placeholderHtml = `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>rundex — gotta run &#x27;em all</title>
-  </head>
-  <body>
-    <h1>rundex</h1>
-    <p>gotta run &#x27;em all</p>
-    <p>Düsseldorf running challenge — placeholder page, more coming soon.</p>
-  </body>
-</html>
-`;
-
 const runPathMatch = (pathname: string) => pathname.match(/^\/api\/club\/runs\/([A-Za-z0-9-]+)$/);
+const scanPathMatch = (pathname: string) => pathname.match(/^\/scan\/([A-Za-z0-9_-]+)$/);
+const publicRunPathMatch = (pathname: string) => pathname.match(/^\/api\/runs\/([A-Za-z0-9-]+)$/);
+const qrViewPathMatch = (pathname: string) => pathname.match(/^\/club\/runs\/([A-Za-z0-9-]+)\/qr$/);
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -64,6 +55,12 @@ export default {
       return handleDisplayName(request, env);
     }
 
+    // Public discovery API (ticket #6): no login required, read-only.
+    if (pathname === "/api/clubs" && method === "GET") return handleListClubs(request, env);
+    if (pathname === "/api/runs" && method === "GET") return handlePublicRuns(request, env);
+    const publicRunMatch = publicRunPathMatch(pathname);
+    if (publicRunMatch && method === "GET") return handlePublicRun(request, env, publicRunMatch[1]);
+
     if (url.pathname === "/api/health") {
       const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM editions").first<{ n: number }>();
       return Response.json({ status: "ok", editions: row?.n ?? 0 });
@@ -83,12 +80,15 @@ export default {
       if (method === "DELETE") return handleDeleteRun(request, env, runId);
     }
 
-    if (pathname === "/") {
-      return new Response(placeholderHtml, {
-        headers: { "content-type": "text/html; charset=utf-8" },
-      });
-    }
+    // Scan-to-stamp (ticket #5): the URL encoded in a run's QR code.
+    const scanMatch = scanPathMatch(pathname);
+    if (scanMatch && method === "GET") return handleScan(request, env, scanMatch[1]);
 
+    // Club QR display view (ticket #8): full-screen QR page per run.
+    const qrMatch = qrViewPathMatch(pathname);
+    if (qrMatch && method === "GET") return handleQrView(request, env, qrMatch[1]);
+
+    // Everything else (including /) is the built React SPA from apps/web.
     return env.ASSETS.fetch(request);
   },
 };

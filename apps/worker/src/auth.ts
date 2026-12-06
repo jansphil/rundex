@@ -32,6 +32,8 @@ export interface AuthEnv {
 export const SESSION_COOKIE = "rundex_session";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DISPLAY_NAME_MAX = 50;
+/** QR scan tokens are URL-safe random hex; shared with the /scan/<token> route. */
+export const SCAN_TOKEN_RE = /^[A-Za-z0-9_-]{1,128}$/;
 
 /** Opaque random token, URL-safe (goes into links and cookies). */
 export function randomToken(): string {
@@ -70,16 +72,20 @@ function redirect(location: string, setCookie?: string): Response {
 }
 
 /**
- * POST /api/auth/magic-link — body { email }. Always answers 200 for a
+ * POST /api/auth/magic-link — body { email, scan? }. Always answers 200 for a
  * well-formed email (the account is auto-created on first login, so there is
- * nothing to enumerate). In dev without SMTP2GO_API_KEY the link is written
- * to the worker log and returned as devMagicLink for local testing.
+ * nothing to enumerate). The optional `scan` token (a /scan/<token> QR that
+ * was opened while logged out, ticket #5) is carried into the verify link so
+ * the stamp is applied right after login. In dev without SMTP2GO_API_KEY the
+ * link is written to the worker log and returned as devMagicLink.
  */
 export async function handleMagicLinkRequest(request: Request, env: AuthEnv): Promise<Response> {
   let email: string;
+  let scan: string | null = null;
   try {
-    const body = (await request.json()) as { email?: unknown };
+    const body = (await request.json()) as { email?: unknown; scan?: unknown };
     email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    if (typeof body.scan === "string" && SCAN_TOKEN_RE.test(body.scan)) scan = body.scan;
   } catch {
     return Response.json({ error: "invalid_email", message: "Send a JSON body with an email address." }, { status: 400 });
   }
@@ -99,7 +105,8 @@ export async function handleMagicLinkRequest(request: Request, env: AuthEnv): Pr
   });
 
   const baseUrl = env.APP_URL ?? new URL(request.url).origin;
-  const magicLink = `${baseUrl}/api/auth/verify?token=${encodeURIComponent(token)}`;
+  const scanParam = scan ? `&scan=${encodeURIComponent(scan)}` : "";
+  const magicLink = `${baseUrl}/api/auth/verify?token=${encodeURIComponent(token)}${scanParam}`;
 
   let devMagicLink: string | undefined;
   if (env.SMTP2GO_API_KEY) {
@@ -123,13 +130,18 @@ export async function handleMagicLinkRequest(request: Request, env: AuthEnv): Pr
 }
 
 /**
- * GET /api/auth/verify?token=... — the emailed link. Redeems a single-use
- * magic link, auto-creates the Runner account on first login, sets the
- * HttpOnly session cookie and redirects to the app. Rejections redirect with
- * a clear ?auth= reason for the UI to show.
+ * GET /api/auth/verify?token=...&scan=... — the emailed link. Redeems a
+ * single-use magic link, auto-creates the Runner account on first login, sets
+ * the HttpOnly session cookie and redirects to the app — or back to
+ * /scan/<token> when a pending scan token was carried through (ticket #5), so
+ * the stamp is applied right after login. Rejections redirect with a clear
+ * ?auth= reason for the UI to show.
  */
 export async function handleVerify(request: Request, env: AuthEnv): Promise<Response> {
-  const token = new URL(request.url).searchParams.get("token");
+  const url = new URL(request.url);
+  const token = url.searchParams.get("token");
+  const scan = url.searchParams.get("scan");
+  const scanTarget = scan && SCAN_TOKEN_RE.test(scan) ? `/scan/${scan}` : null;
   if (!token) return redirect("/?auth=invalid");
 
   const tokenHash = await sha256Hex(token);
@@ -159,7 +171,7 @@ export async function handleVerify(request: Request, env: AuthEnv): Promise<Resp
     expiresAt: new Date(now.getTime() + SESSION_TTL_MS).toISOString(),
   });
 
-  return redirect("/", sessionCookie(sessionToken, Math.floor(SESSION_TTL_MS / 1000)));
+  return redirect(scanTarget ?? "/", sessionCookie(sessionToken, Math.floor(SESSION_TTL_MS / 1000)));
 }
 
 /** Resolves the session cookie to a Runner, or null when logged out/expired. */
