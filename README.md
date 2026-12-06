@@ -34,8 +34,20 @@ cd apps/worker
 npx wrangler d1 migrations apply rundex-db --local
 ```
 
-`wrangler dev` then serves a placeholder page at `http://127.0.0.1:8787/` and the
+`wrangler dev` then serves the app at `http://127.0.0.1:8787/` and the
 health endpoint at `/api/health` (reports `ok` and the edition count from local D1).
+
+Seed the local database with the current Edition and the run clubs (there is no
+admin UI — Paobu seeds clubs directly in the database; passwords are hashed with
+PBKDF2 via WebCrypto):
+
+```sh
+npm run seed:clubs:local -w @rundex/db   # dev credentials are printed by the script
+```
+
+Club accounts then log in at `/` with their shared username + password and can
+create/edit/delete their own runs via `apps/web` (API: `/api/club/*` in
+`apps/worker/src/club.ts`). Each run gets a unique QR scan token at creation.
 
 ## Test
 
