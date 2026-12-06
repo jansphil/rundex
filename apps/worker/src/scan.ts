@@ -6,8 +6,9 @@
 // backstop. Five distinct result screens: success, unknown, not_started,
 // ended, already_collected.
 
-import { runWindowStatus, type ScanResult } from "@rundex/domain";
+import { editionStatus, runWindowStatus, type ScanResult } from "@rundex/domain";
 import {
+  getEditionById,
   getRunByQrToken,
   getRunClubById,
   getStampForRunnerClubEdition,
@@ -94,6 +95,16 @@ export async function handleScan(request: Request, env: ScanEnv, qrToken: string
 
   const club = await getRunClubById(env.DB, run.clubId);
   if (!club) return resultScreen("unknown");
+
+  // Edition lifecycle gate (ticket #9): no runs are active before the
+  // edition starts, and stamps lock after it ends — scanning is rejected in
+  // both states even when the run's own time window is open.
+  const edition = await getEditionById(env.DB, club.editionId);
+  if (edition) {
+    const status = editionStatus(edition, new Date());
+    if (status === "upcoming") return resultScreen("not_started", club, run);
+    if (status === "ended") return resultScreen("ended", club, run);
+  }
 
   // Server-side gate: the QR is valid only within the run's start–end window.
   const windowStatus = runWindowStatus(run, new Date());

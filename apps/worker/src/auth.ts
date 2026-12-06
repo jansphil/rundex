@@ -5,15 +5,21 @@
 import {
   MAGIC_LINK_TTL_MS,
   SESSION_TTL_MS,
+  berlinDate,
+  editionStatus,
   magicLinkStatus,
+  type EditionStatus,
 } from "@rundex/domain";
 import {
   createMagicLink,
   createSession,
   deleteSession,
+  getClubsForEdition,
+  getCurrentEdition,
   getMagicLinkByTokenHash,
   getRunnerByEmail,
   getRunnerById,
+  getStampsForRunner,
   getValidSessionByTokenHash,
   insertRunner,
   markMagicLinkUsed,
@@ -183,11 +189,46 @@ export async function currentRunner(request: Request, env: AuthEnv): Promise<Run
   return getRunnerById(env.DB, session.runnerId);
 }
 
-/** GET /api/me — the logged-in Runner's profile (email + display name). */
+/** Checklist entry: one Run Club of the current Edition and whether the runner collected its Stamp. */
+export interface ChecklistEntry {
+  clubId: string;
+  name: string;
+  collected: boolean;
+}
+
+/**
+ * GET /api/me — the logged-in Runner's profile: email + display name, plus
+ * the current Edition with its lifecycle status (ticket #9) and the runner's
+ * checklist of that edition. Stamps are scoped per edition, so a new edition
+ * starts with an empty checklist for an existing account; once the edition has
+ * ended, scanning is rejected and this checklist/completion state is frozen.
+ * Completion is derived from the stamps table (all clubs collected).
+ */
 export async function handleMe(request: Request, env: AuthEnv): Promise<Response> {
   const runner = await currentRunner(request, env);
   if (!runner) return Response.json({ error: "not_authenticated", message: "Log in with a magic link first." }, { status: 401 });
-  return Response.json({ email: runner.email, displayName: runner.displayName });
+
+  const now = new Date();
+  const edition = await getCurrentEdition(env.DB, berlinDate(now));
+  let status: EditionStatus | null = null;
+  let checklist: ChecklistEntry[] = [];
+  let completed = false;
+  if (edition) {
+    status = editionStatus(edition, now);
+    const clubs = await getClubsForEdition(env.DB, edition.id);
+    const stamps = await getStampsForRunner(env.DB, runner.id, edition.id);
+    const collectedClubIds = new Set(stamps.map((s) => s.clubId));
+    checklist = clubs.map((club) => ({ clubId: club.id, name: club.name, collected: collectedClubIds.has(club.id) }));
+    completed = checklist.length > 0 && checklist.every((entry) => entry.collected);
+  }
+
+  return Response.json({
+    email: runner.email,
+    displayName: runner.displayName,
+    edition: edition ? { ...edition, status } : null,
+    checklist,
+    completed,
+  });
 }
 
 /** POST /api/me/display-name — body { displayName }. Sets the profile name. */

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
-import { hashClubPassword } from "@rundex/domain";
+import { berlinDate, hashClubPassword } from "@rundex/domain";
 import { insertEdition, insertRunClub, insertRun } from "@rundex/db";
 
 // Injected by vitest.config.ts (workerd cannot import files outside its root).
@@ -21,24 +21,33 @@ const migrations = __RUNDEX_MIGRATIONS__.map((m) => ({
 
 const BASE = "http://localhost";
 
+// The scan gate (ticket #9) only awards stamps while the edition is active, so
+// the clubs here belong to a test edition with dates around "now" in
+// Europe/Berlin (the migration-seeded Düsseldorf 2027 edition is upcoming).
+const SCAN_EDITION = "edition-scan-active";
+
+function berlinDateOffset(days: number): string {
+  return berlinDate(new Date(Date.now() + days * 24 * 60 * 60 * 1000));
+}
+
 beforeAll(async () => {
   await applyD1Migrations(env.DB, migrations);
   await insertEdition(env.DB, {
-    id: "edition-2027-03",
+    id: SCAN_EDITION,
     city: "Düsseldorf",
-    startDate: "2027-03-01",
-    endDate: "2027-03-31",
+    startDate: berlinDateOffset(-2),
+    endDate: berlinDateOffset(2),
   });
   await insertRunClub(env.DB, {
     id: "club-a",
-    editionId: "edition-2027-03",
+    editionId: SCAN_EDITION,
     name: "Laufclub Rheinufer",
     username: "rheinufer",
     passwordHash: await hashClubPassword("rheinufer-secret"),
   });
   await insertRunClub(env.DB, {
     id: "club-b",
-    editionId: "edition-2027-03",
+    editionId: SCAN_EDITION,
     name: "Altstadt Runners",
     username: "altstadt",
     passwordHash: await hashClubPassword("altstadt-secret"),
@@ -91,8 +100,8 @@ async function stampCount(runnerEmail: string, clubId: string): Promise<number> 
     .first<{ id: string }>();
   if (!runner) return 0;
   const row = await env.DB
-    .prepare("SELECT COUNT(*) AS n FROM stamps WHERE runner_id = ? AND club_id = ? AND edition_id = 'edition-2027-03'")
-    .bind(runner.id, clubId)
+    .prepare("SELECT COUNT(*) AS n FROM stamps WHERE runner_id = ? AND club_id = ? AND edition_id = ?")
+    .bind(runner.id, clubId, SCAN_EDITION)
     .first<{ n: number }>();
   return row?.n ?? 0;
 }

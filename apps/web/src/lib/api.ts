@@ -51,6 +51,24 @@ export interface Edition {
   city: string;
   startDate: string;
   endDate: string;
+  /** Edition lifecycle status (ticket #9): "upcoming" | "active" | "ended". */
+  status: EditionStatus;
+}
+
+export type EditionStatus = "upcoming" | "active" | "ended";
+
+export interface ChecklistEntry {
+  clubId: string;
+  name: string;
+  collected: boolean;
+}
+
+export interface Me {
+  email: string;
+  displayName: string | null;
+  edition: Edition | null;
+  checklist: ChecklistEntry[];
+  completed: boolean;
 }
 
 export interface PublicClub {
@@ -75,8 +93,12 @@ export interface PublicRun {
 
 export const publicApi = {
   clubs: () => request<{ edition: Edition | null; clubs: PublicClub[] }>("/api/clubs"),
-  runs: () => request<{ runs: PublicRun[] }>("/api/runs"),
+  runs: () => request<{ edition: Edition | null; runs: PublicRun[] }>("/api/runs"),
   run: (id: string) => request<PublicRun>(`/api/runs/${encodeURIComponent(id)}`),
+};
+
+export const runnerApi = {
+  me: () => request<Me>("/api/me"),
 };
 
 export const clubApi = {
