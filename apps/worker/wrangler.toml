@@ -20,3 +20,9 @@ migrations_dir = "../../packages/db/migrations"
 
 [vars]
 ENVIRONMENT = "development"
+# Magic-link email (ticket #3): set via `wrangler secret put SMTP2GO_API_KEY`
+# (and optionally MAIL_FROM, APP_URL) — never committed here. Without an API
+# key the worker logs the magic link to the worker log (dev fallback).
+# SMTP2GO_API_KEY = "..."
+# MAIL_FROM = "rundex@paoburunning.com"
+# APP_URL = "https://rundex.paoburunning.com"

@@ -33,3 +33,35 @@ export function editionStatus(edition: Edition, now: Date): EditionStatus {
   if (today > edition.endDate) return "ended";
   return "active";
 }
+
+// --- Runner auth: email magic links and sessions (ticket #3) ---
+
+/** A magic link is valid for ~15 minutes after it was requested. */
+export const MAGIC_LINK_TTL_MS = 15 * 60 * 1000;
+
+/** A Runner session persists on the device for 30 days. */
+export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+export interface MagicLink {
+  tokenHash: string;
+  email: string;
+  /** ISO datetime. */
+  createdAt: string;
+  /** ISO datetime. */
+  expiresAt: string;
+  /** ISO datetime once redeemed, null while unused. */
+  usedAt: string | null;
+}
+
+export type MagicLinkStatus = "ok" | "used" | "expired" | "unknown";
+
+/**
+ * Whether a magic link can be redeemed: single-use (a used link is rejected
+ * even within its validity window) and valid only until expiresAt.
+ */
+export function magicLinkStatus(link: MagicLink | null, now: Date): MagicLinkStatus {
+  if (!link) return "unknown";
+  if (link.usedAt) return "used";
+  if (now.getTime() >= Date.parse(link.expiresAt)) return "expired";
+  return "ok";
+}

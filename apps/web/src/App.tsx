@@ -1,4 +1,14 @@
-import { editionHeading, tagline } from "./lib/text";
+import { useEffect, useState } from "react";
+import { authMessage, editionHeading, tagline } from "./lib/text";
+
+// Runner login/profile flow (ticket #3): request an email magic link, land
+// back via the verify redirect with a session cookie, see and set the
+// display name, log out. The session persists on the device via the cookie.
+
+interface RunnerProfile {
+  email: string;
+  displayName: string | null;
+}
 
 const currentEdition = {
   id: "edition-2027-03",
@@ -7,12 +17,178 @@ const currentEdition = {
   endDate: "2027-03-31",
 };
 
+type View = "loading" | "login" | "profile";
+
 export default function App() {
+  const [view, setView] = useState<View>("loading");
+  const [profile, setProfile] = useState<RunnerProfile | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [email, setEmail] = useState("");
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [devMagicLink, setDevMagicLink] = useState<string | null>(null);
+  const [displayName, setDisplayName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const auth = params.get("auth");
+    if (auth) setNotice(authMessage(auth));
+    // Clean the ?auth=... param from the URL once read.
+    if (auth) window.history.replaceState(null, "", window.location.pathname);
+
+    (async () => {
+      try {
+        const res = await fetch("/api/me");
+        if (res.ok) {
+          const p = (await res.json()) as RunnerProfile;
+          setProfile(p);
+          setDisplayName(p.displayName ?? "");
+          setView("profile");
+        } else {
+          setView("login");
+        }
+      } catch {
+        setView("login");
+      }
+    })();
+  }, []);
+
+  async function requestMagicLink(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setDevMagicLink(null);
+    try {
+      const res = await fetch("/api/auth/magic-link", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const body = (await res.json()) as { message?: string; devMagicLink?: string };
+      if (!res.ok) {
+        setError(body.message ?? "Could not request a magic link.");
+        return;
+      }
+      setSentTo(email);
+      // Dev only: no email API key configured, the worker logs the link and returns it.
+      setDevMagicLink(body.devMagicLink ?? null);
+    } catch {
+      setError("Network error — try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveDisplayName(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/me/display-name", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ displayName }),
+      });
+      const body = (await res.json()) as { message?: string; displayName?: string };
+      if (!res.ok) {
+        setError(body.message ?? "Could not save the display name.");
+        return;
+      }
+      setProfile((p) => (p ? { ...p, displayName: body.displayName ?? displayName } : p));
+      setNotice("Display name saved.");
+    } catch {
+      setError("Network error — try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function logout() {
+    setBusy(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      setBusy(false);
+    }
+    setProfile(null);
+    setDisplayName("");
+    setNotice("Logged out.");
+    setView("login");
+  }
+
   return (
     <main>
       <h1>rundex</h1>
       <p>{tagline()}</p>
       <p>{editionHeading(currentEdition)}</p>
+
+      {notice && <p role="status">{notice}</p>}
+      {error && <p role="alert">{error}</p>}
+
+      {view === "loading" && <p>Loading…</p>}
+
+      {view === "login" && (
+        <section aria-label="Log in">
+          <h2>Log in as a Runner</h2>
+          {sentTo ? (
+            <div>
+              <p role="status">
+                Magic link sent to <strong>{sentTo}</strong> — check your inbox and click the link to log in.
+                It is single-use and valid for ~15 minutes.
+              </p>
+              {devMagicLink && (
+                <p>
+                  Dev mode (no email API key): <a href={devMagicLink}>open your magic link</a>
+                </p>
+              )}
+              <button onClick={() => { setSentTo(null); setDevMagicLink(null); }}>Use a different email</button>
+            </div>
+          ) : (
+            <form onSubmit={requestMagicLink}>
+              <label htmlFor="email">Email</label>
+              <input
+                id="email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+              />
+              <button type="submit" disabled={busy}>
+                {busy ? "Sending…" : "Send magic link"}
+              </button>
+            </form>
+          )}
+        </section>
+      )}
+
+      {view === "profile" && profile && (
+        <section aria-label="Profile">
+          <h2>Your profile</h2>
+          <p>
+            Runner <strong>{profile.displayName ?? profile.email}</strong>
+          </p>
+          <p>Email: {profile.email}</p>
+          <form onSubmit={saveDisplayName}>
+            <label htmlFor="displayName">Display name</label>
+            <input
+              id="displayName"
+              type="text"
+              maxLength={50}
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              placeholder="How other runners see you"
+            />
+            <button type="submit" disabled={busy}>
+              Save display name
+            </button>
+          </form>
+          <button onClick={logout} disabled={busy}>
+            Log out
+          </button>
+        </section>
+      )}
     </main>
   );
 }
