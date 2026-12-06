@@ -19,6 +19,7 @@ import {
   handleListRuns,
   handleUpdateRun,
 } from "./club";
+import { handleQrView } from "./qrView";
 
 export interface Env extends AuthEnv {
   ASSETS: Fetcher;
@@ -40,6 +41,7 @@ const placeholderHtml = `<!doctype html>
 `;
 
 const runPathMatch = (pathname: string) => pathname.match(/^\/api\/club\/runs\/([A-Za-z0-9-]+)$/);
+const qrViewPathMatch = (pathname: string) => pathname.match(/^\/club\/runs\/([A-Za-z0-9-]+)\/qr$/);
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -82,6 +84,10 @@ export default {
       if (method === "PUT") return handleUpdateRun(request, env, runId);
       if (method === "DELETE") return handleDeleteRun(request, env, runId);
     }
+
+    // Club QR display view (ticket #8): full-screen QR page per run.
+    const qrMatch = qrViewPathMatch(pathname);
+    if (qrMatch && method === "GET") return handleQrView(request, env, qrMatch[1]);
 
     if (pathname === "/") {
       return new Response(placeholderHtml, {

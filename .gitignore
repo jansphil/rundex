@@ -4,3 +4,5 @@ dist/
 .dev.vars
 *.log
 .DS_Store
+# Vendored at build time by the prebuild script (qrcode browser build).
+apps/web/public/vendor/
