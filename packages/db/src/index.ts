@@ -81,9 +81,14 @@ export interface Stamp {
   scannedAt: string;
 }
 
+/**
+ * Inserts an Edition. Idempotent (OR IGNORE): the current Edition is seeded by
+ * migration 0004, so seeding the same row again (dev seed script, tests) is a
+ * no-op instead of a UNIQUE constraint error.
+ */
 export async function insertEdition(db: D1Database, edition: EditionInput): Promise<void> {
   await db
-    .prepare("INSERT INTO editions (id, city, start_date, end_date) VALUES (?, ?, ?, ?)")
+    .prepare("INSERT OR IGNORE INTO editions (id, city, start_date, end_date) VALUES (?, ?, ?, ?)")
     .bind(edition.id, edition.city, edition.startDate, edition.endDate)
     .run();
 }
@@ -395,6 +400,15 @@ export interface Edition {
   endDate: string;
 }
 
+/** Looks up an Edition by id (e.g. a run club's edition, for the lifecycle gate). */
+export async function getEditionById(db: D1Database, id: string): Promise<Edition | null> {
+  const row = await db
+    .prepare("SELECT id, city, start_date, end_date FROM editions WHERE id = ?")
+    .bind(id)
+    .first<{ id: string; city: string; start_date: string; end_date: string }>();
+  return row ? { id: row.id, city: row.city, startDate: row.start_date, endDate: row.end_date } : null;
+}
+
 /**
  * The current Edition: the one containing `todayBerlin` (YYYY-MM-DD in
  * Europe/Berlin), else the earliest upcoming one, else the latest ended one.
@@ -519,6 +533,53 @@ export async function getStampsForRunner(db: D1Database, runnerId: string, editi
     runId: row.run_id,
     scannedAt: row.scanned_at,
   }));
+}
+
+// --- Runner checklist completion (ticket #7) ---
+
+export interface CompletedEditionInput {
+  id: string;
+  runnerId: string;
+  editionId: string;
+  /** ISO datetime the last stamp was collected. */
+  completedAt: string;
+}
+
+export interface CompletedEdition extends CompletedEditionInput {}
+
+/**
+ * Records that a Runner completed an Edition (all clubs stamped). Idempotent
+ * per (runner, edition): the UNIQUE constraint makes a racing record a no-op,
+ * so this returns true only when the row was newly inserted.
+ */
+export async function recordEditionCompletion(db: D1Database, completion: CompletedEditionInput): Promise<boolean> {
+  // INSERT OR IGNORE makes the UNIQUE (runner_id, edition_id) backstop a no-op
+  // on a race; whether THIS call created the row is told by reading the stored
+  // id back (D1's meta.changes is not reliable for ignored inserts).
+  await db
+    .prepare("INSERT OR IGNORE INTO completed_editions (id, runner_id, edition_id, completed_at) VALUES (?, ?, ?, ?)")
+    .bind(completion.id, completion.runnerId, completion.editionId, completion.completedAt)
+    .run();
+  const row = await db
+    .prepare("SELECT id FROM completed_editions WHERE runner_id = ? AND edition_id = ?")
+    .bind(completion.runnerId, completion.editionId)
+    .first<{ id: string }>();
+  return row?.id === completion.id;
+}
+
+/** The completion record of a Runner for an Edition, or null when not completed. */
+export async function getEditionCompletion(
+  db: D1Database,
+  runnerId: string,
+  editionId: string
+): Promise<CompletedEdition | null> {
+  const row = await db
+    .prepare("SELECT id, runner_id, edition_id, completed_at FROM completed_editions WHERE runner_id = ? AND edition_id = ?")
+    .bind(runnerId, editionId)
+    .first<{ id: string; runner_id: string; edition_id: string; completed_at: string }>();
+  return row
+    ? { id: row.id, runnerId: row.runner_id, editionId: row.edition_id, completedAt: row.completed_at }
+    : null;
 }
 
 // --- Runner auth (ticket #3): magic links, sessions, profile ---
