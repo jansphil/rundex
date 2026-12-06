@@ -44,6 +44,41 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+// Public discovery API (ticket #6): no login required, read-only.
+
+export interface Edition {
+  id: string;
+  city: string;
+  startDate: string;
+  endDate: string;
+}
+
+export interface PublicClub {
+  id: string;
+  name: string;
+  description: string;
+  logoUrl: string | null;
+}
+
+export interface PublicRun {
+  id: string;
+  title: string;
+  date: string;
+  /** ISO datetime with Europe/Berlin offset. */
+  startTime: string;
+  /** ISO datetime with Europe/Berlin offset. */
+  endTime: string;
+  meetingPoint: string | null;
+  clubId: string;
+  clubName: string;
+}
+
+export const publicApi = {
+  clubs: () => request<{ edition: Edition | null; clubs: PublicClub[] }>("/api/clubs"),
+  runs: () => request<{ runs: PublicRun[] }>("/api/runs"),
+  run: (id: string) => request<PublicRun>(`/api/runs/${encodeURIComponent(id)}`),
+};
+
 export const clubApi = {
   me: () => request<{ club: Club }>("/api/club/me"),
   login: (username: string, password: string) =>

@@ -386,6 +386,117 @@ export async function deleteRunForClub(db: D1Database, clubId: string, runId: st
   return (result.meta.changes ?? 0) > 0;
 }
 
+// --- Public discovery (ticket #6): current Edition, its Run Clubs, upcoming Runs ---
+
+export interface Edition {
+  id: string;
+  city: string;
+  startDate: string;
+  endDate: string;
+}
+
+/**
+ * The current Edition: the one containing `todayBerlin` (YYYY-MM-DD in
+ * Europe/Berlin), else the earliest upcoming one, else the latest ended one.
+ */
+export async function getCurrentEdition(db: D1Database, todayBerlin: string): Promise<Edition | null> {
+  const row = await db
+    .prepare("SELECT id, city, start_date, end_date FROM editions WHERE start_date <= ? AND end_date >= ? ORDER BY start_date DESC LIMIT 1")
+    .bind(todayBerlin, todayBerlin)
+    .first<{ id: string; city: string; start_date: string; end_date: string }>();
+  if (row) return { id: row.id, city: row.city, startDate: row.start_date, endDate: row.end_date };
+  const upcoming = await db
+    .prepare("SELECT id, city, start_date, end_date FROM editions WHERE start_date > ? ORDER BY start_date ASC LIMIT 1")
+    .bind(todayBerlin)
+    .first<{ id: string; city: string; start_date: string; end_date: string }>();
+  if (upcoming) return { id: upcoming.id, city: upcoming.city, startDate: upcoming.start_date, endDate: upcoming.end_date };
+  const ended = await db
+    .prepare("SELECT id, city, start_date, end_date FROM editions ORDER BY end_date DESC LIMIT 1")
+    .first<{ id: string; city: string; start_date: string; end_date: string }>();
+  return ended ? { id: ended.id, city: ended.city, startDate: ended.start_date, endDate: ended.end_date } : null;
+}
+
+/** Public shape of a Run Club — never includes login credentials. */
+export interface PublicRunClub {
+  id: string;
+  name: string;
+  description: string;
+  logoUrl: string | null;
+}
+
+/** Lists all Run Clubs of an Edition, ordered by name. */
+export async function getClubsForEdition(db: D1Database, editionId: string): Promise<PublicRunClub[]> {
+  const { results } = await db
+    .prepare("SELECT id, name, description, logo_url FROM run_clubs WHERE edition_id = ? ORDER BY name")
+    .bind(editionId)
+    .all<{ id: string; name: string; description: string; logo_url: string | null }>();
+  return results.map((row) => ({ id: row.id, name: row.name, description: row.description, logoUrl: row.logo_url }));
+}
+
+/** Public shape of a Run — includes the club name, never the QR token. */
+export interface PublicRun {
+  id: string;
+  title: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  meetingPoint: string | null;
+  clubId: string;
+  clubName: string;
+}
+
+interface PublicRunRow {
+  id: string;
+  title: string;
+  date: string;
+  start_time: string;
+  end_time: string;
+  meeting_point: string | null;
+  club_id: string;
+  club_name: string;
+}
+
+function publicRunFromRow(row: PublicRunRow): PublicRun {
+  return {
+    id: row.id,
+    title: row.title,
+    date: row.date,
+    startTime: row.start_time,
+    endTime: row.end_time,
+    meetingPoint: row.meeting_point,
+    clubId: row.club_id,
+    clubName: row.club_name,
+  };
+}
+
+const PUBLIC_RUN_SELECT = `SELECT r.id, r.title, r.date, r.start_time, r.end_time, r.meeting_point,
+       r.club_id, c.name AS club_name
+  FROM runs r JOIN run_clubs c ON c.id = r.club_id`;
+
+/**
+ * Upcoming Runs of an Edition (window not yet over at `nowIso`), ordered by
+ * date and start time. julianday() compares the offset-aware ISO datetimes
+ * correctly across DST.
+ */
+export async function getUpcomingRunsForEdition(db: D1Database, editionId: string, nowIso: string): Promise<PublicRun[]> {
+  const { results } = await db
+    .prepare(
+      `${PUBLIC_RUN_SELECT} WHERE c.edition_id = ? AND julianday(r.end_time) > julianday(?) ORDER BY r.date, r.start_time`
+    )
+    .bind(editionId, nowIso)
+    .all<PublicRunRow>();
+  return results.map(publicRunFromRow);
+}
+
+/** A single public Run of an Edition by id, or null when unknown / other edition. */
+export async function getPublicRunById(db: D1Database, editionId: string, runId: string): Promise<PublicRun | null> {
+  const row = await db
+    .prepare(`${PUBLIC_RUN_SELECT} WHERE r.id = ? AND c.edition_id = ?`)
+    .bind(runId, editionId)
+    .first<PublicRunRow>();
+  return row ? publicRunFromRow(row) : null;
+}
+
 export async function getStampsForRunner(db: D1Database, runnerId: string, editionId: string): Promise<Stamp[]> {
   const { results } = await db
     .prepare(
