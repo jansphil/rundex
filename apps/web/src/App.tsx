@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import ClubApp from "./club/ClubApp";
+import DiscoveryApp, { parseDiscoveryRoute, type DiscoveryRoute } from "./discovery/DiscoveryApp";
 import { authMessage, editionHeading, tagline } from "./lib/text";
 
 // Runner login/profile flow (ticket #3): request an email magic link, land
@@ -22,6 +23,15 @@ const currentEdition = {
 type View = "loading" | "login" | "profile";
 
 export default function App() {
+  // Public discovery pages (ticket #6) are hash-routed: #/clubs, #/runs,
+  // #/runs/:id render full-page; anything else is the home view below.
+  const [route, setRoute] = useState<DiscoveryRoute>(() => parseDiscoveryRoute(window.location.hash));
+  useEffect(() => {
+    const onHashChange = () => setRoute(parseDiscoveryRoute(window.location.hash));
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
   const [view, setView] = useState<View>("loading");
   const [profile, setProfile] = useState<RunnerProfile | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -119,11 +129,16 @@ export default function App() {
     setView("login");
   }
 
+  if (route.name !== "home") return <DiscoveryApp route={route} />;
+
   return (
     <main>
       <h1>rundex</h1>
       <p>{tagline()}</p>
       <p>{editionHeading(currentEdition)}</p>
+      <nav aria-label="Discovery">
+        <a href="#/clubs">Run clubs</a> · <a href="#/runs">Upcoming runs</a>
+      </nav>
 
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}

@@ -8,6 +8,11 @@ export function editionHeading(edition: Edition): string {
   return `${edition.city} · ${edition.startDate} – ${edition.endDate}`;
 }
 
+/** HH:MM–HH:MM local time window of a run, from its offset-aware ISO datetimes. */
+export function timeWindow(startTime: string, endTime: string): string {
+  return `${startTime.slice(11, 16)}–${endTime.slice(11, 16)}`;
+}
+
 /** Clear message for the ?auth=... redirect reason after a magic-link verify. */
 export function authMessage(reason: string): string {
   switch (reason) {
