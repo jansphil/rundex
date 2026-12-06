@@ -4,6 +4,7 @@
 // CRUD with strict isolation — a club can only touch its own runs.
 
 import { berlinRunWindow, verifyClubPassword } from "@rundex/domain";
+import { clearSessionCookie, getCookie, sessionCookie, sha256Hex } from "./http";
 import {
   deleteClubSession,
   deleteRunForClub,
@@ -36,24 +37,9 @@ function randomHex(bytes: number): string {
   return Array.from(buf, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function sha256Hex(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-function getCookie(request: Request, name: string): string | null {
-  const header = request.headers.get("cookie");
-  if (!header) return null;
-  for (const part of header.split(";")) {
-    const [key, ...rest] = part.trim().split("=");
-    if (key === name) return rest.join("=");
-  }
-  return null;
-}
-
-function sessionCookie(env: ClubEnv, token: string, maxAgeSeconds: number): string {
-  const secure = env.ENVIRONMENT === "production" ? "; Secure" : "";
-  return `${CLUB_SESSION_COOKIE}=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${maxAgeSeconds}${secure}`;
+/** Secure attribute in production, plain on localhost dev (shared cookie helper). */
+function secure(env: ClubEnv): boolean {
+  return env.ENVIRONMENT === "production";
 }
 
 /** Resolves the club session from the request cookie, or null when absent/expired. */
@@ -114,7 +100,7 @@ export async function handleClubLogin(request: Request, env: ClubEnv): Promise<R
   });
   return Response.json(
     { club: publicClub(club) },
-    { status: 200, headers: { "set-cookie": sessionCookie(env, token, SESSION_TTL_MS / 1000) } }
+    { status: 200, headers: { "set-cookie": sessionCookie(CLUB_SESSION_COOKIE, token, SESSION_TTL_MS / 1000, secure(env)) } }
   );
 }
 
@@ -123,7 +109,7 @@ export async function handleClubLogout(request: Request, env: ClubEnv): Promise<
   if (auth) await deleteClubSession(env.DB, auth.tokenHash);
   return new Response(null, {
     status: 204,
-    headers: { "set-cookie": sessionCookie(env, "", 0) },
+    headers: { "set-cookie": clearSessionCookie(CLUB_SESSION_COOKIE, secure(env)) },
   });
 }
 

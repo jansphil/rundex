@@ -2,30 +2,22 @@
 // session tokens in an HttpOnly cookie backed by a D1 sessions row.
 // Vocabulary follows GLOSSARY.md; TTLs and validity rules live in @rundex/domain.
 
-import {
-  MAGIC_LINK_TTL_MS,
-  SESSION_TTL_MS,
-  berlinDate,
-  editionStatus,
-  magicLinkStatus,
-  type EditionStatus,
-} from "@rundex/domain";
+import { MAGIC_LINK_TTL_MS, SESSION_TTL_MS, magicLinkStatus } from "@rundex/domain";
 import {
   createMagicLink,
   createSession,
   deleteSession,
-  getClubsForEdition,
-  getCurrentEdition,
   getMagicLinkByTokenHash,
   getRunnerByEmail,
   getRunnerById,
-  getStampsForRunner,
   getValidSessionByTokenHash,
   insertRunner,
   markMagicLinkUsed,
   updateRunnerDisplayName,
   type Runner,
 } from "@rundex/db";
+import { clearSessionCookie, getCookie, redirect, sessionCookie, sha256Hex } from "./http";
+import { buildRunnerProgress } from "./progress";
 
 export interface AuthEnv {
   DB: D1Database;
@@ -50,31 +42,8 @@ export function randomToken(): string {
     .replace(/=+$/, "");
 }
 
-/** Tokens are stored hashed (SHA-256 hex); the raw token never touches D1. */
-export async function sha256Hex(input: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-function sessionCookie(token: string, maxAgeSeconds: number): string {
-  return `${SESSION_COOKIE}=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${maxAgeSeconds}`;
-}
-
-function clearSessionCookie(): string {
-  return `${SESSION_COOKIE}=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0`;
-}
-
 export function sessionCookieFromRequest(request: Request): string | null {
-  const header = request.headers.get("cookie");
-  if (!header) return null;
-  const match = header.match(new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([^;]+)`));
-  return match ? match[1] : null;
-}
-
-function redirect(location: string, setCookie?: string): Response {
-  const headers = new Headers({ location });
-  if (setCookie) headers.set("set-cookie", setCookie);
-  return new Response(null, { status: 302, headers });
+  return getCookie(request, SESSION_COOKIE);
 }
 
 /**
@@ -147,16 +116,21 @@ export async function handleVerify(request: Request, env: AuthEnv): Promise<Resp
   const url = new URL(request.url);
   const token = url.searchParams.get("token");
   const scan = url.searchParams.get("scan");
-  const scanTarget = scan && SCAN_TOKEN_RE.test(scan) ? `/scan/${scan}` : null;
-  if (!token) return redirect("/?auth=invalid");
+  const validScan = scan && SCAN_TOKEN_RE.test(scan) ? scan : null;
+  const scanTarget = validScan ? `/scan/${validScan}` : null;
+  // A pending scan token rides along in rejection redirects too, so a failed
+  // login mid-scan does not silently drop it — the SPA re-offers ?scan=...
+  const reject = (reason: string) =>
+    redirect(`/?auth=${reason}${validScan ? `&scan=${encodeURIComponent(validScan)}` : ""}`);
+  if (!token) return reject("invalid");
 
   const tokenHash = await sha256Hex(token);
   const link = await getMagicLinkByTokenHash(env.DB, tokenHash);
   const status = magicLinkStatus(link, new Date());
 
-  if (status === "unknown") return redirect("/?auth=invalid");
-  if (status === "used") return redirect("/?auth=used");
-  if (status === "expired") return redirect("/?auth=expired");
+  if (status === "unknown") return reject("invalid");
+  if (status === "used") return reject("used");
+  if (status === "expired") return reject("expired");
 
   const now = new Date();
   const nowIso = now.toISOString();
@@ -177,7 +151,9 @@ export async function handleVerify(request: Request, env: AuthEnv): Promise<Resp
     expiresAt: new Date(now.getTime() + SESSION_TTL_MS).toISOString(),
   });
 
-  return redirect(scanTarget ?? "/", sessionCookie(sessionToken, Math.floor(SESSION_TTL_MS / 1000)));
+  // Secure in production, like the club cookie (plain HTTP on localhost dev).
+  const secure = env.ENVIRONMENT === "production";
+  return redirect(scanTarget ?? "/", sessionCookie(SESSION_COOKIE, sessionToken, Math.floor(SESSION_TTL_MS / 1000), secure));
 }
 
 /** Resolves the session cookie to a Runner, or null when logged out/expired. */
@@ -199,35 +175,29 @@ export interface ChecklistEntry {
 /**
  * GET /api/me — the logged-in Runner's profile: email + display name, plus
  * the current Edition with its lifecycle status (ticket #9) and the runner's
- * checklist of that edition. Stamps are scoped per edition, so a new edition
- * starts with an empty checklist for an existing account; once the edition has
- * ended, scanning is rejected and this checklist/completion state is frozen.
- * Completion is derived from the stamps table (all clubs collected).
+ * checklist of that edition. The edition/checklist/completion payload is the
+ * shared runner-progress builder (ticket #7), so /api/me and /api/me/progress
+ * cannot drift apart. Stamps are scoped per edition, so a new edition starts
+ * with an empty checklist for an existing account; once the edition has ended,
+ * scanning is rejected and this checklist/completion state is frozen.
  */
 export async function handleMe(request: Request, env: AuthEnv): Promise<Response> {
   const runner = await currentRunner(request, env);
   if (!runner) return Response.json({ error: "not_authenticated", message: "Log in with a magic link first." }, { status: 401 });
 
-  const now = new Date();
-  const edition = await getCurrentEdition(env.DB, berlinDate(now));
-  let status: EditionStatus | null = null;
-  let checklist: ChecklistEntry[] = [];
-  let completed = false;
-  if (edition) {
-    status = editionStatus(edition, now);
-    const clubs = await getClubsForEdition(env.DB, edition.id);
-    const stamps = await getStampsForRunner(env.DB, runner.id, edition.id);
-    const collectedClubIds = new Set(stamps.map((s) => s.clubId));
-    checklist = clubs.map((club) => ({ clubId: club.id, name: club.name, collected: collectedClubIds.has(club.id) }));
-    completed = checklist.length > 0 && checklist.every((entry) => entry.collected);
-  }
+  const progress = await buildRunnerProgress(env.DB, runner.id);
+  const checklist: ChecklistEntry[] = progress.clubs.map((club) => ({
+    clubId: club.id,
+    name: club.name,
+    collected: club.collected,
+  }));
 
   return Response.json({
     email: runner.email,
     displayName: runner.displayName,
-    edition: edition ? { ...edition, status } : null,
+    edition: progress.edition,
     checklist,
-    completed,
+    completed: progress.completed,
   });
 }
 
@@ -258,7 +228,8 @@ export async function handleDisplayName(request: Request, env: AuthEnv): Promise
 export async function handleLogout(request: Request, env: AuthEnv): Promise<Response> {
   const token = sessionCookieFromRequest(request);
   if (token) await deleteSession(env.DB, await sha256Hex(token));
-  return Response.json({ status: "ok" }, { headers: { "set-cookie": clearSessionCookie() } });
+  const secure = env.ENVIRONMENT === "production";
+  return Response.json({ status: "ok" }, { headers: { "set-cookie": clearSessionCookie(SESSION_COOKIE, secure) } });
 }
 
 /** Magic-link email via SMTP2GO (ADR 0001). Only called when an API key is set. */

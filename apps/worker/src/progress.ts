@@ -3,6 +3,8 @@
 // Edition with a collected/remaining flag, the collected/total counts, and the
 // recorded completion state (completed_editions). Only the caller's own stamps
 // are ever read and returned; no other runner's progress is visible.
+// /api/me (auth.ts) reuses buildRunnerProgress so the two endpoints share one
+// payload builder and cannot drift.
 
 import { berlinDate, editionStatus, type EditionStatus } from "@rundex/domain";
 import {
@@ -13,8 +15,6 @@ import {
   type PublicRunClub,
 } from "@rundex/db";
 import { currentRunner, type AuthEnv } from "./auth";
-
-export interface ProgressEnv extends AuthEnv {}
 
 export interface ProgressClub extends PublicRunClub {
   collected: boolean;
@@ -39,32 +39,28 @@ export interface ProgressBody {
 }
 
 /**
- * GET /api/me/progress — 401 when logged out, otherwise the current Edition
- * with each of its Run Clubs marked collected (stamp exists) or remaining,
- * plus the completion flag recorded when the last club was stamped.
+ * Builds the runner progress payload for a Runner: the current Edition with
+ * each of its Run Clubs marked collected (stamp exists) or remaining, the
+ * collected/total counts, and the completion flag recorded when the last
+ * club was stamped (null edition → empty payload).
  */
-export async function handleProgress(request: Request, env: ProgressEnv): Promise<Response> {
-  const runner = await currentRunner(request, env);
-  if (!runner) {
-    return Response.json({ error: "not_authenticated", message: "Log in with a magic link first." }, { status: 401 });
-  }
-
+export async function buildRunnerProgress(db: D1Database, runnerId: string): Promise<ProgressBody> {
   const now = new Date();
-  const edition = await getCurrentEdition(env.DB, berlinDate(now));
+  const edition = await getCurrentEdition(db, berlinDate(now));
   if (!edition) {
-    return Response.json({
+    return {
       edition: null,
       clubs: [],
       collected: 0,
       total: 0,
       completed: false,
       completedAt: null,
-    } satisfies ProgressBody);
+    };
   }
 
-  const clubs = await getClubsForEdition(env.DB, edition.id);
-  const stamps = await getStampsForRunner(env.DB, runner.id, edition.id);
-  const completion = await getEditionCompletion(env.DB, runner.id, edition.id);
+  const clubs = await getClubsForEdition(db, edition.id);
+  const stamps = await getStampsForRunner(db, runnerId, edition.id);
+  const completion = await getEditionCompletion(db, runnerId, edition.id);
 
   const stampByClub = new Map(stamps.map((s) => [s.clubId, s]));
   const progressClubs: ProgressClub[] = clubs.map((club) => {
@@ -72,7 +68,7 @@ export async function handleProgress(request: Request, env: ProgressEnv): Promis
     return { ...club, collected: stamp !== undefined, scannedAt: stamp?.scannedAt ?? null };
   });
 
-  const body: ProgressBody = {
+  return {
     edition: { ...edition, status: editionStatus(edition, now) },
     clubs: progressClubs,
     collected: progressClubs.filter((c) => c.collected).length,
@@ -80,5 +76,16 @@ export async function handleProgress(request: Request, env: ProgressEnv): Promis
     completed: completion !== null,
     completedAt: completion?.completedAt ?? null,
   };
-  return Response.json(body);
+}
+
+/**
+ * GET /api/me/progress — 401 when logged out, otherwise the shared runner
+ * progress payload for the session's Runner.
+ */
+export async function handleProgress(request: Request, env: AuthEnv): Promise<Response> {
+  const runner = await currentRunner(request, env);
+  if (!runner) {
+    return Response.json({ error: "not_authenticated", message: "Log in with a magic link first." }, { status: 401 });
+  }
+  return Response.json(await buildRunnerProgress(env.DB, runner.id));
 }
