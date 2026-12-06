@@ -1,6 +1,17 @@
 // rundex worker: serves the API and the built static assets of apps/web.
 // D1 (binding DB) is the only database.
 
+import {
+  handleClubLogin,
+  handleClubLogout,
+  handleClubMe,
+  handleCreateRun,
+  handleDeleteRun,
+  handleGetRun,
+  handleListRuns,
+  handleUpdateRun,
+} from "./club";
+
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
@@ -22,16 +33,34 @@ const placeholderHtml = `<!doctype html>
 </html>
 `;
 
+const runPathMatch = (pathname: string) => pathname.match(/^\/api\/club\/runs\/([A-Za-z0-9-]+)$/);
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    const { pathname } = url;
+    const method = request.method;
 
-    if (url.pathname === "/api/health") {
+    if (pathname === "/api/health") {
       const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM editions").first<{ n: number }>();
       return Response.json({ status: "ok", editions: row?.n ?? 0 });
     }
 
-    if (url.pathname === "/") {
+    // Run Club account + run management API (ticket #4).
+    if (pathname === "/api/club/login" && method === "POST") return handleClubLogin(request, env);
+    if (pathname === "/api/club/logout" && method === "POST") return handleClubLogout(request, env);
+    if (pathname === "/api/club/me" && method === "GET") return handleClubMe(request, env);
+    if (pathname === "/api/club/runs" && method === "GET") return handleListRuns(request, env);
+    if (pathname === "/api/club/runs" && method === "POST") return handleCreateRun(request, env);
+    const runMatch = runPathMatch(pathname);
+    if (runMatch) {
+      const runId = runMatch[1];
+      if (method === "GET") return handleGetRun(request, env, runId);
+      if (method === "PUT") return handleUpdateRun(request, env, runId);
+      if (method === "DELETE") return handleDeleteRun(request, env, runId);
+    }
+
+    if (pathname === "/") {
       return new Response(placeholderHtml, {
         headers: { "content-type": "text/html; charset=utf-8" },
       });

@@ -1,3 +1,4 @@
+import ClubApp from "./club/ClubApp";
 import { editionHeading, tagline } from "./lib/text";
 
 const currentEdition = {
@@ -13,6 +14,7 @@ export default function App() {
       <h1>rundex</h1>
       <p>{tagline()}</p>
       <p>{editionHeading(currentEdition)}</p>
+      <ClubApp />
     </main>
   );
 }

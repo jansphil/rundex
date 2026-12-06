@@ -2,22 +2,22 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
 
 // Injected by vitest.config.ts (workerd cannot import files outside its root).
-const migrationSql = __RUNDEX_MIGRATION_SQL__;
+const migrations = __RUNDEX_MIGRATIONS__;
 
 // HTTP-level e2e seam: drive the worker like a browser against local D1.
 // Migrations are applied to the local D1 before the tests run.
 
 beforeAll(async () => {
-  const migrations = [
-    {
-      name: "0001_initial.sql",
-      queries: migrationSql
+  await applyD1Migrations(
+    env.DB,
+    migrations.map((m) => ({
+      name: m.name,
+      queries: m.sql
         .split(";")
         .map((q) => q.trim())
         .filter(Boolean),
-    },
-  ];
-  await applyD1Migrations(env.DB, migrations);
+    }))
+  );
 });
 
 describe("placeholder page", () => {

@@ -15,5 +15,9 @@
   },
   "devDependencies": {
     "typescript": "^5.9.3"
+  },
+  "allowScripts": {
+    "workerd@1.20260103.0": true,
+    "workerd@1.20260426.1": true
   }
 }

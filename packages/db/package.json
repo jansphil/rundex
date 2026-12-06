@@ -8,7 +8,8 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
-    "migrations:apply:local": "wrangler d1 migrations apply rundex-db --local"
+    "migrations:apply:local": "wrangler d1 migrations apply rundex-db --local",
+    "seed:clubs:local": "node seed/seed-clubs.mjs"
   },
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "0.12.0",
