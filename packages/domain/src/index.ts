@@ -1,5 +1,8 @@
 // Pure domain logic for rundex. Vocabulary follows GLOSSARY.md.
 
+export { hashClubPassword, verifyClubPassword } from "./password";
+export { berlinRunWindow, type RunWindow } from "./time";
+
 export interface Edition {
   id: string;
   city: string;

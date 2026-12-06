@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import { berlinRunWindow } from "../src/index";
+
+describe("berlinRunWindow", () => {
+  it("interprets date and times in Europe/Berlin (CET, UTC+1, before the March 2027 DST switch)", () => {
+    const window = berlinRunWindow("2027-03-06", "07:00", "09:00");
+    expect(window).toEqual({
+      startTime: "2027-03-06T07:00:00+01:00",
+      endTime: "2027-03-06T09:00:00+01:00",
+    });
+  });
+
+  it("uses CEST (UTC+2) after the DST switch on 2027-03-28", () => {
+    const window = berlinRunWindow("2027-03-29", "18:30", "20:00");
+    expect(window).toEqual({
+      startTime: "2027-03-29T18:30:00+02:00",
+      endTime: "2027-03-29T20:00:00+02:00",
+    });
+  });
+
+  it("handles the DST switch day itself", () => {
+    const window = berlinRunWindow("2027-03-28", "01:30", "04:00");
+    expect(window).not.toBeNull();
+    // 02:00–03:00 does not exist locally on that day; the window must still
+    // be a valid, ordered pair of instants.
+    expect(Date.parse(window!.endTime)).toBeGreaterThan(Date.parse(window!.startTime));
+  });
+
+  it("rejects an end time before or equal to the start time", () => {
+    expect(berlinRunWindow("2027-03-06", "09:00", "07:00")).toBeNull();
+    expect(berlinRunWindow("2027-03-06", "07:00", "07:00")).toBeNull();
+  });
+
+  it("rejects malformed dates and times", () => {
+    expect(berlinRunWindow("06.03.2027", "07:00", "09:00")).toBeNull();
+    expect(berlinRunWindow("2027-03-06", "7:00", "09:00")).toBeNull();
+    expect(berlinRunWindow("2027-03-06", "24:00", "09:00")).toBeNull();
+    expect(berlinRunWindow("2027-03-06", "07:00", "09:60")).toBeNull();
+  });
+
+  it("rejects impossible calendar dates", () => {
+    expect(berlinRunWindow("2027-02-30", "07:00", "09:00")).toBeNull();
+  });
+});

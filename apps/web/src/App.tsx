@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
+import ClubApp from "./club/ClubApp";
 import { authMessage, editionHeading, tagline } from "./lib/text";
 
 // Runner login/profile flow (ticket #3): request an email magic link, land
 // back via the verify redirect with a session cookie, see and set the
 // display name, log out. The session persists on the device via the cookie.
+// Run Club account + run management UI (ticket #4) lives in <ClubApp />.
 
 interface RunnerProfile {
   email: string;
@@ -189,6 +191,8 @@ export default function App() {
           </button>
         </section>
       )}
+
+      <ClubApp />
     </main>
   );
 }
