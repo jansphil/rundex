@@ -1,0 +1,22 @@
+# rundex worker: single Cloudflare Worker serving the API plus the
+# built static assets of apps/web. D1 is the only database.
+name = "rundex"
+main = "src/index.ts"
+compatibility_date = "2025-06-01"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "../web/dist"
+binding = "ASSETS"
+# The worker decides what to serve (API routes, placeholder page) and
+# delegates everything else to the built static assets.
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "rundex-db"
+database_id = "7bba196a-df3d-4221-be01-d5cab546e7dd" 
+migrations_dir = "../../packages/db/migrations"
+
+[vars]
+ENVIRONMENT = "development"
