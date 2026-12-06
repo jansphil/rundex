@@ -53,7 +53,10 @@ Push to `main` triggers [.github/workflows/deploy.yml](.github/workflows/deploy.
 it installs dependencies, builds the SPA, applies D1 migrations remotely, and runs
 `wrangler deploy` from `apps/worker`. Secrets live only in GitHub Actions secrets:
 
-- `CLOUDFLARE_API_TOKEN` — Cloudflare API token with Workers/D1 edit rights
+- `CLOUDFLARE_API_TOKEN` — Cloudflare API token with Workers Scripts Write + D1 Write
+- `CLOUDFLARE_ACCOUNT_ID` — your Cloudflare account ID (dashboard → account → right sidebar,
+  or `npx wrangler whoami`). Required: without it wrangler calls `/memberships` to discover
+  the account, which fails for API tokens with error 9106.
 
 Before the first deploy, set the real D1 `database_id` in `apps/worker/wrangler.toml`
 (currently a placeholder; local dev works with it as-is). The worker starts on
