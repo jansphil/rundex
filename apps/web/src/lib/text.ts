@@ -1,4 +1,4 @@
-import type { Edition } from "@rundex/domain";
+import type { Edition, EditionStatus } from "@rundex/domain";
 
 export function tagline(): string {
   return "gotta run 'em all";
@@ -9,34 +9,33 @@ export function editionHeading(edition: Edition): string {
 }
 
 /**
- * Edition lifecycle label (ticket #9): the functional UI states are
+ * Edition lifecycle UI copy (ticket #9): the functional UI states are
  * upcoming / active / locked (an ended edition is locked — stamps freeze).
+ * One map per status so the label and the explanation can never drift.
  */
+const EDITION_STATUS_UI: Record<EditionStatus, { label: string; text: string }> = {
+  upcoming: {
+    label: "Upcoming",
+    text: "This edition has not started yet — the run clubs are listed, but no runs are active.",
+  },
+  active: {
+    label: "Active",
+    text: "This edition is running — collect a stamp from every run club.",
+  },
+  ended: {
+    label: "Locked",
+    text: "This edition has ended — the checklist and completion state are locked.",
+  },
+};
+
+/** Edition lifecycle label; unknown statuses pass through unchanged. */
 export function editionStatusLabel(status: string): string {
-  switch (status) {
-    case "upcoming":
-      return "Upcoming";
-    case "active":
-      return "Active";
-    case "ended":
-      return "Locked";
-    default:
-      return status;
-  }
+  return EDITION_STATUS_UI[status as EditionStatus]?.label ?? status;
 }
 
-/** One-line explanation of the edition state for the UI. */
+/** One-line explanation of the edition state for the UI ("" when unknown). */
 export function editionStatusText(status: string): string {
-  switch (status) {
-    case "upcoming":
-      return "This edition has not started yet — the run clubs are listed, but no runs are active.";
-    case "active":
-      return "This edition is running — collect a stamp from every run club.";
-    case "ended":
-      return "This edition has ended — the checklist and completion state are locked.";
-    default:
-      return "";
-  }
+  return EDITION_STATUS_UI[status as EditionStatus]?.text ?? "";
 }
 
 /** HH:MM–HH:MM local time window of a run, from its offset-aware ISO datetimes. */

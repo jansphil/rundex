@@ -21,17 +21,7 @@ import {
   type RunClub,
 } from "@rundex/db";
 import { currentRunner, SCAN_TOKEN_RE, type AuthEnv } from "./auth";
-
-export interface ScanEnv extends AuthEnv {}
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#x27;");
-}
+import { escapeHtml, redirect } from "./http";
 
 const RESULT_TEXT: Record<ScanResult, { title: string; body: (club: RunClub | null, run: Run | null) => string }> = {
   success: {
@@ -81,17 +71,13 @@ function resultScreen(result: ScanResult, club: RunClub | null = null, run: Run 
   return new Response(html, { status, headers: { "content-type": "text/html; charset=utf-8" } });
 }
 
-function redirect(location: string): Response {
-  return new Response(null, { status: 302, headers: { location } });
-}
-
 /**
  * GET /scan/<qr-token>. Window and token validity are checked before any
  * login redirect, so stale or unknown codes get their result screen directly.
  * Only an active run needs a runner: logged out → redirect to the app with
  * the token preserved (/?scan=<token>), logged in → award the stamp.
  */
-export async function handleScan(request: Request, env: ScanEnv, qrToken: string): Promise<Response> {
+export async function handleScan(request: Request, env: AuthEnv, qrToken: string): Promise<Response> {
   if (!SCAN_TOKEN_RE.test(qrToken)) return resultScreen("unknown");
 
   const run = await getRunByQrToken(env.DB, qrToken);

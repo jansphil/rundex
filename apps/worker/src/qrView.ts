@@ -7,16 +7,8 @@
 // endpoint rejects ended runs server-side regardless).
 
 import { currentClubAuth, type ClubEnv } from "./club";
+import { escapeHtml } from "./http";
 import { getRunForClub, type Run } from "@rundex/db";
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
 
 const berlinDateFormat = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Europe/Berlin",
@@ -42,9 +34,14 @@ export function formatRunWindow(run: Run): string {
   return `${date} · ${startTime}–${endTime} (Europe/Berlin)`;
 }
 
-/** Whether the run's end time has passed (client-side informational state). */
+/**
+ * Whether the run's end time has passed (client-side informational state).
+ * Ended at t >= endTime — same boundary as the server-side scan gate
+ * (runWindowStatus), so the view never shows a code as valid after the
+ * server would reject it.
+ */
 export function runEnded(run: Run, now: Date): boolean {
-  return now.getTime() > Date.parse(run.endTime);
+  return now.getTime() >= Date.parse(run.endTime);
 }
 
 function qrViewPage(origin: string, run: Run, ended: boolean): string {
@@ -93,7 +90,7 @@ function qrViewPage(origin: string, run: Run, ended: boolean): string {
         // rejects scans of ended runs regardless.
         var ENDED_TEXT = ["Run", "ended"].join(" ");
         function refresh() {
-          var ended = Date.now() > Date.parse(endTime);
+          var ended = Date.now() >= Date.parse(endTime);
           var banner = document.getElementById("ended-banner");
           banner.hidden = !ended;
           if (ended) banner.textContent = ENDED_TEXT;

@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { hashClubPassword } from "@rundex/domain";
-import { insertEdition, insertRunClub } from "@rundex/db";
+import { insertEdition, insertRunClub, type Run } from "@rundex/db";
+import { runEnded } from "../src/qrView";
 
 // Injected by vitest.config.ts (workerd cannot import files outside its root).
 const migrations = __RUNDEX_MIGRATIONS__;
@@ -147,5 +148,15 @@ describe("club QR display view", () => {
     const html = await res.text();
     expect(html).toContain(`/scan/${run.qrToken}`);
     expect(html).toContain("Run ended");
+  });
+
+  it("boundary: the run is ended at t >= endTime, matching the server scan gate", () => {
+    // The scan gate (runWindowStatus) treats t >= endTime as ended; the QR
+    // view's informational state must use the same boundary so it never shows
+    // a code as valid after the server would reject it.
+    const run = { endTime: "2027-03-06T09:00:00+01:00" } as Run;
+    expect(runEnded(run, new Date("2027-03-06T08:59:59+01:00"))).toBe(false);
+    expect(runEnded(run, new Date("2027-03-06T09:00:00+01:00"))).toBe(true);
+    expect(runEnded(run, new Date("2027-03-06T09:00:01+01:00"))).toBe(true);
   });
 });
