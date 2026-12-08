@@ -1,14 +1,17 @@
 import { useEffect, useState } from "react";
-import { publicApi, type Edition, type PublicClub, type PublicRun } from "../lib/api";
+import { passportApi, publicApi, type ClubDetail, type Edition, type PublicClub, type PublicRun } from "../lib/api";
 import { editionStatusLabel, editionStatusText, timeWindow } from "../lib/text";
 
 // Public discovery pages (ticket #6), no login required: the list of all Run
-// Clubs of the current Edition, the list of upcoming Runs, and a run detail
-// view. Hash-routed (#/clubs, #/runs, #/runs/:id) so the static SPA works
-// without server-side fallback. Functional and mobile-first.
+// Clubs of the current Edition, the list of upcoming Runs, and the club and
+// run detail views. Hash-routed (#/clubs, #/clubs/:id, #/runs, #/runs/:id) so
+// the static SPA works without server-side fallback. #/clubs/:id is the same
+// hash the logged-in Passport app uses for its club detail. Functional and
+// mobile-first.
 
 export type DiscoveryRoute =
   | { name: "clubs" }
+  | { name: "club"; id: string }
   | { name: "runs" }
   | { name: "run"; id: string }
   | { name: "home" };
@@ -16,6 +19,8 @@ export type DiscoveryRoute =
 export function parseDiscoveryRoute(hash: string): DiscoveryRoute {
   const h = hash.replace(/^#\/?/, "");
   if (h === "clubs") return { name: "clubs" };
+  const clubMatch = h.match(/^clubs\/([A-Za-z0-9-]+)$/);
+  if (clubMatch) return { name: "club", id: clubMatch[1] };
   if (h === "runs") return { name: "runs" };
   const runMatch = h.match(/^runs\/([A-Za-z0-9-]+)$/);
   if (runMatch) return { name: "run", id: runMatch[1] };
@@ -29,6 +34,7 @@ export default function DiscoveryApp({ route }: { route: DiscoveryRoute }) {
         <a href="#/">rundex</a> · <a href="#/clubs">Clubs</a> · <a href="#/runs">Upcoming runs</a>
       </nav>
       {route.name === "clubs" && <ClubsPage />}
+      {route.name === "club" && <ClubDetailPage id={route.id} />}
       {route.name === "runs" && <RunsPage />}
       {route.name === "run" && <RunDetailPage id={route.id} />}
     </main>
@@ -70,11 +76,65 @@ export function ClubList({ clubs }: { clubs: PublicClub[] }) {
     <ul aria-label="Run clubs of the current edition">
       {clubs.map((club) => (
         <li key={club.id}>
-          <strong>{club.name}</strong>
+          <a href={`#/clubs/${encodeURIComponent(club.id)}`}>
+            <strong>{club.name}</strong>
+          </a>
           {club.description ? <p>{club.description}</p> : null}
         </li>
       ))}
     </ul>
+  );
+}
+
+function ClubDetailPage({ id }: { id: string }) {
+  const [detail, setDetail] = useState<ClubDetail | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    // GET /api/clubs/:id is public; the stamp field is only set when a runner
+    // session exists, which the logged-out discovery app never has.
+    passportApi
+      .club(id)
+      .then(setDetail)
+      .catch(() => setError("Run club not found."));
+  }, [id]);
+
+  return (
+    <section aria-label="Run club detail">
+      {error && <p role="alert">{error}</p>}
+      {!detail && !error && <p>Loading…</p>}
+      {detail && <PublicClubDetail detail={detail} />}
+    </section>
+  );
+}
+
+/** Presentational club detail — exported for tests. */
+export function PublicClubDetail({ detail }: { detail: ClubDetail }) {
+  const { club, runs } = detail;
+  return (
+    <article aria-label={`Run club ${club.name}`}>
+      {club.logoUrl ? <img src={club.logoUrl} alt="" /> : null}
+      <h1>{club.name}</h1>
+      <p>{club.description || "No description yet."}</p>
+      <h2>Upcoming runs</h2>
+      {runs.length === 0 ? (
+        <p>No upcoming runs right now.</p>
+      ) : (
+        <ul aria-label="Upcoming runs of this club">
+          {runs.map((run) => (
+            <li key={run.id}>
+              <a href={`#/runs/${run.id}`}>
+                <strong>{run.title}</strong>
+              </a>
+              <RunFacts run={run} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <p>
+        <a href="#/clubs">← All run clubs</a>
+      </p>
+    </article>
   );
 }
 
