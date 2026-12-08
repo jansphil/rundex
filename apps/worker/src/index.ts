@@ -23,6 +23,7 @@ import { handleScan } from "./scan";
 import { handleGetRun as handlePublicRun, handleListClubs, handleListRuns as handlePublicRuns } from "./public";
 import { handleProgress } from "./progress";
 import { handleQrView } from "./qrView";
+import { handleApiScan, handleClubDetail, handlePassport } from "./passport";
 
 export interface Env extends AuthEnv {
   ASSETS: Fetcher;
@@ -31,6 +32,7 @@ export interface Env extends AuthEnv {
 const runPathMatch = (pathname: string) => pathname.match(/^\/api\/club\/runs\/([A-Za-z0-9-]+)$/);
 const scanPathMatch = (pathname: string) => pathname.match(/^\/scan\/([A-Za-z0-9_-]+)$/);
 const publicRunPathMatch = (pathname: string) => pathname.match(/^\/api\/runs\/([A-Za-z0-9-]+)$/);
+const clubDetailPathMatch = (pathname: string) => pathname.match(/^\/api\/clubs\/([A-Za-z0-9-]+)$/);
 const qrViewPathMatch = (pathname: string) => pathname.match(/^\/club\/runs\/([A-Za-z0-9-]+)\/qr$/);
 
 export default {
@@ -65,6 +67,13 @@ export default {
     if (pathname === "/api/runs" && method === "GET") return handlePublicRuns(request, env);
     const publicRunMatch = publicRunPathMatch(pathname);
     if (publicRunMatch && method === "GET") return handlePublicRun(request, env, publicRunMatch[1]);
+
+    // Runner-facing Passport API (spec issue #18): session-scoped scan flow
+    // and passport state; club detail is public but adds the caller's stamp.
+    if (pathname === "/api/scan" && method === "POST") return handleApiScan(request, env);
+    if (pathname === "/api/passport" && method === "GET") return handlePassport(request, env);
+    const clubDetailMatch = clubDetailPathMatch(pathname);
+    if (clubDetailMatch && method === "GET") return handleClubDetail(request, env, clubDetailMatch[1]);
 
     if (url.pathname === "/api/health") {
       const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM editions").first<{ n: number }>();

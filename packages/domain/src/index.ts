@@ -1,5 +1,7 @@
 // Pure domain logic for rundex. Vocabulary follows GLOSSARY.md.
 
+import type { RunWindowStatus } from "./time";
+
 export { hashClubPassword, verifyClubPassword } from "./password";
 export { berlinRunWindow, runWindowStatus, type RunWindow, type RunWindowStatus } from "./time";
 
@@ -72,6 +74,73 @@ export function magicLinkStatus(link: MagicLink | null, now: Date): MagicLinkSta
   if (link.usedAt) return "used";
   if (now.getTime() >= Date.parse(link.expiresAt)) return "expired";
   return "ok";
+}
+
+// --- Personal Passport gamification (spec issue #18, ADR-0002) ---
+
+/**
+ * Fixed, hard-coded pool of motivational messages shown one per collected
+ * Stamp, always in the same order for every runner (ADR-0002). The message
+ * index is derived from the runner's stamp count, so the sequence is
+ * deterministic and needs no storage.
+ */
+export const STAMP_MESSAGES: readonly string[] = [
+  "First stamp — gotta run 'em all!",
+  "Two down, the city is opening up.",
+  "Nice — keep exploring new clubs!",
+  "You're on a roll along the Rhine.",
+  "Halfway vibes — every club counts.",
+  "The passport is filling up nicely.",
+  "Unstoppable — who's next?",
+  "Almost a full book — legendary.",
+];
+
+/**
+ * The motivational message for the `stampCount`-th collected Stamp of an
+ * Edition (1-based), cycling through STAMP_MESSAGES in order. Counts below 1
+ * are treated as the first stamp.
+ */
+export function stampMessageForCount(stampCount: number): string {
+  const index = (Math.max(1, Math.floor(stampCount)) - 1) % STAMP_MESSAGES.length;
+  return STAMP_MESSAGES[index];
+}
+
+/** The four possible outcomes of a runner scanning a QR code (POST /api/scan). */
+export type ScanOutcome = "stamped" | "already-collected" | "not-live" | "invalid";
+
+export interface ScanDecision {
+  /** Whether the scanned code maps to a known Run. */
+  codeKnown: boolean;
+  /** Lifecycle status of the Run Club's Edition. */
+  editionStatus: EditionStatus;
+  /** Where now falls inside the Run's time window; null when no run was found. */
+  windowStatus: RunWindowStatus | null;
+  /** Whether the runner already holds this club's Stamp in this Edition. */
+  alreadyStamped: boolean;
+}
+
+/**
+ * The stamp-awarding rule: at most one Stamp per Runner per Run Club per
+ * Edition. The duplicate check is scoped to the Edition (`alreadyStamped`),
+ * so the same club can be stamped again in a later Edition. Scanning is only
+ * live while the Edition is active and the Run's own time window is open;
+ * after the Edition ends the Passport locks read-only and scans are not-live.
+ */
+export function scanOutcome(decision: ScanDecision): ScanOutcome {
+  if (!decision.codeKnown) return "invalid";
+  if (decision.editionStatus !== "active") return "not-live";
+  if (decision.windowStatus !== "active") return "not-live";
+  if (decision.alreadyStamped) return "already-collected";
+  return "stamped";
+}
+
+/**
+ * Edition-lock logic: when the Edition has ended, the Passport (and stamp
+ * collection) is read-only — the final collection is preserved as a
+ * completed book.
+ */
+export function passportReadOnly(editionStatus: EditionStatus): boolean {
+  return editionStatus === "ended";
 }
 
 // --- Runner progress & completion (ticket #7) ---

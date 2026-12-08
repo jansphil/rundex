@@ -188,6 +188,12 @@ export async function getRunByQrToken(db: D1Database, qrToken: string): Promise<
   return row ? runFromRow(row) : null;
 }
 
+/** Looks up a Run by id (e.g. the originating run of a Stamp). */
+export async function getRunById(db: D1Database, id: string): Promise<Run | null> {
+  const row = await db.prepare(`${RUN_SELECT} WHERE id = ?`).bind(id).first<RunRow>();
+  return row ? runFromRow(row) : null;
+}
+
 /** Looks up a Run Club by id (a run's club, needed when awarding a stamp). */
 export async function getRunClubById(db: D1Database, id: string): Promise<RunClub | null> {
   const row = await db
@@ -467,6 +473,20 @@ export async function getUpcomingRunsForEdition(db: D1Database, editionId: strin
       `${PUBLIC_RUN_SELECT} WHERE c.edition_id = ? AND julianday(r.end_time) > julianday(?) ORDER BY r.date, r.start_time`
     )
     .bind(editionId, nowIso)
+    .all<PublicRunRow>();
+  return results.map(publicRunFromRow);
+}
+
+/**
+ * Upcoming Runs of a single Run Club (window not yet over at `nowIso`),
+ * ordered by date and start time — the club detail page's planning list.
+ */
+export async function getUpcomingRunsForClub(db: D1Database, clubId: string, nowIso: string): Promise<PublicRun[]> {
+  const { results } = await db
+    .prepare(
+      `${PUBLIC_RUN_SELECT} WHERE r.club_id = ? AND julianday(r.end_time) > julianday(?) ORDER BY r.date, r.start_time`
+    )
+    .bind(clubId, nowIso)
     .all<PublicRunRow>();
   return results.map(publicRunFromRow);
 }
