@@ -152,10 +152,10 @@ export interface PassportBody {
   locked: boolean;
 }
 
-export type ScanResult = "stamped" | "already-collected" | "not-live" | "invalid";
+export type ScanApiResult = "stamped" | "already-collected" | "not-live" | "invalid";
 
 export interface ScanResultBody {
-  result: ScanResult;
+  result: ScanApiResult;
   stamp?: { id: string; clubId: string; runId: string; scannedAt: string };
   club?: { id: string; name: string; logoUrl: string | null };
   run?: { id: string; title: string; date: string; startTime: string; endTime: string; meetingPoint: string | null };

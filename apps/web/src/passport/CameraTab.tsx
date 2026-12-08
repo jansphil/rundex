@@ -43,7 +43,7 @@ export function ScanResultView({ result, onShowStamp }: { result: ScanResultBody
   );
 }
 
-export default function CameraTab({ onShowStamp }: { onShowStamp: (clubId: string) => void }) {
+export default function CameraTab({ locked, onShowStamp }: { locked: boolean; onShowStamp: (clubId: string) => void }) {
   const [code, setCode] = useState("");
   const [result, setResult] = useState<ScanResultBody | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -98,12 +98,19 @@ export default function CameraTab({ onShowStamp }: { onShowStamp: (clubId: strin
 
   async function submit(scannedCode: string) {
     const trimmed = scannedCode.trim();
-    if (!trimmed || busy) return;
+    if (!trimmed || busy || locked) return;
     setBusy(true);
     setError(null);
     setResult(null);
     try {
-      setResult(await passportApi.scan(trimmed));
+      const scanResult = await passportApi.scan(trimmed);
+      setResult(scanResult);
+      // A successful scan plays the stamp-in animation with the motivational
+      // message, then ends on the stamp detail view (story 12).
+      if (scanResult.result === "stamped" && scanResult.stamp) {
+        const clubId = scanResult.stamp.clubId;
+        window.setTimeout(() => onShowStamp(clubId), 1800);
+      }
     } catch {
       setError("Scan failed — try again.");
     } finally {
@@ -114,6 +121,11 @@ export default function CameraTab({ onShowStamp }: { onShowStamp: (clubId: strin
   return (
     <section aria-label="Scan a QR code">
       <h2>Scan</h2>
+      {locked && (
+        <p role="status" className="passport-locked">
+          This edition has ended — scanning is locked.
+        </p>
+      )}
       <video ref={videoRef} muted playsInline className="camera-preview" aria-label="Camera preview" />
       <form
         onSubmit={(e) => {
@@ -130,7 +142,7 @@ export default function CameraTab({ onShowStamp }: { onShowStamp: (clubId: strin
           placeholder="Scan or paste the run's code"
           autoComplete="off"
         />
-        <button type="submit" disabled={busy || !code.trim()}>
+        <button type="submit" disabled={busy || locked || !code.trim()}>
           {busy ? "Scanning…" : "Collect stamp"}
         </button>
       </form>

@@ -22,6 +22,7 @@ import {
 } from "@rundex/db";
 import { currentRunner, SCAN_TOKEN_RE, type AuthEnv } from "./auth";
 import { escapeHtml, redirect } from "./http";
+import { insertStampOnce } from "./stampAward";
 
 const RESULT_TEXT: Record<ScanResult, { title: string; body: (club: RunClub | null, run: Run | null) => string }> = {
   success: {
@@ -112,22 +113,17 @@ export async function handleScan(request: Request, env: AuthEnv, qrToken: string
   const existing = await getStampForRunnerClubEdition(env.DB, runner.id, club.id, club.editionId);
   if (existing) return resultScreen("already_collected", club, run);
 
-  try {
-    await insertStamp(env.DB, {
-      id: crypto.randomUUID(),
-      runnerId: runner.id,
-      clubId: club.id,
-      editionId: club.editionId,
-      runId: run.id,
-      scannedAt: new Date().toISOString(),
-    });
-  } catch (err) {
-    // Backstop: a racing scan hit UNIQUE (runner_id, club_id, edition_id).
-    if (err instanceof Error && err.message.includes("UNIQUE constraint failed")) {
-      return resultScreen("already_collected", club, run);
-    }
-    throw err;
-  }
+  // The UNIQUE (runner_id, club_id, edition_id) constraint is the backstop for
+  // racing scans; a duplicate insert renders as already_collected.
+  const awarded = await insertStampOnce(env.DB, {
+    id: crypto.randomUUID(),
+    runnerId: runner.id,
+    clubId: club.id,
+    editionId: club.editionId,
+    runId: run.id,
+    scannedAt: new Date().toISOString(),
+  });
+  if (awarded === "duplicate") return resultScreen("already_collected", club, run);
 
   // Ticket #7: when this stamp covers every club of the edition, record the
   // completion for this runner (idempotent per runner+edition).

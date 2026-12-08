@@ -139,8 +139,8 @@ export function scanOutcome(decision: ScanDecision): ScanOutcome {
  * collection) is read-only — the final collection is preserved as a
  * completed book.
  */
-export function passportReadOnly(editionStatus: EditionStatus): boolean {
-  return editionStatus === "ended";
+export function passportReadOnly(status: EditionStatus): boolean {
+  return status === "ended";
 }
 
 // --- Runner progress & completion (ticket #7) ---

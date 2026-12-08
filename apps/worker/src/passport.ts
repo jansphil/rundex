@@ -28,13 +28,13 @@ import {
   getStampForRunnerClubEdition,
   getStampsForRunner,
   getUpcomingRunsForClub,
-  insertStamp,
   type Edition,
   type PublicRun,
   type Run,
   type RunClub,
 } from "@rundex/db";
 import { currentRunner, SCAN_TOKEN_RE, type AuthEnv } from "./auth";
+import { insertStampOnce } from "./stampAward";
 
 export interface PassportEnv extends AuthEnv {}
 
@@ -134,25 +134,22 @@ export async function handleApiScan(request: Request, env: PassportEnv): Promise
   const editionId = club!.editionId;
   const stampId = crypto.randomUUID();
   const scannedAt = now.toISOString();
-  try {
-    await insertStamp(env.DB, {
-      id: stampId,
-      runnerId: runner.id,
-      clubId,
-      editionId,
-      runId: run!.id,
-      scannedAt,
-    });
-  } catch (err) {
-    // Backstop: a racing scan hit UNIQUE (runner_id, club_id, edition_id).
-    if (err instanceof Error && err.message.includes("UNIQUE constraint failed")) {
-      return Response.json({
-        result: "already-collected",
-        club: clubSummary(club!),
-        run: runPayload(run!),
-      } satisfies ScanApiBody);
-    }
-    throw err;
+  // The UNIQUE (runner_id, club_id, edition_id) constraint is the backstop for
+  // racing scans; a duplicate insert is reported as already-collected.
+  const awarded = await insertStampOnce(env.DB, {
+    id: stampId,
+    runnerId: runner.id,
+    clubId,
+    editionId,
+    runId: run!.id,
+    scannedAt,
+  });
+  if (awarded === "duplicate") {
+    return Response.json({
+      result: "already-collected",
+      club: clubSummary(club!),
+      run: runPayload(run!),
+    } satisfies ScanApiBody);
   }
 
   const stamps = await getStampsForRunner(env.DB, runner.id, editionId);

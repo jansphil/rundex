@@ -69,7 +69,7 @@ export default function PassportApp({ profile, onProfileChange, onLogout }: { pr
       {tab === "passport" && passport && <PassportHome passport={passport} onSelectClub={selectClub} />}
       {tab === "passport" && !passport && !passportError && <p>Loading your passport…</p>}
       {tab === "runs" && <RunsTab onSelectClub={selectClub} />}
-      {tab === "camera" && <CameraTab onShowStamp={showStamp} />}
+      {tab === "camera" && <CameraTab locked={passport?.locked ?? false} onShowStamp={showStamp} />}
       {tab === "profile" && (
         <ProfileView
           profile={profile}

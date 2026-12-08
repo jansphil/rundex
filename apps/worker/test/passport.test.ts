@@ -198,6 +198,22 @@ describe("GET /api/passport (spec issue #18)", () => {
   });
 });
 
+describe("GET /api/runs (story 8: future runs from today only)", () => {
+  it("returns only runs whose window has not ended yet", async () => {
+    // A run earlier today whose window already ended must not be listed.
+    await seedRun("club-b", windowAroundNow(-3_600_000, -60_000), "token-past-b");
+    const { status, body } = await apiGet("/api/runs");
+    expect(status).toBe(200);
+    const runs = body.runs as { id: string; title: string }[];
+    const ids = runs.map((r) => r.id);
+    expect(ids).toContain("run-token-live-a");
+    expect(ids).toContain("run-token-live-b");
+    expect(ids).not.toContain("run-token-past-b");
+    // A future run is listed; an ended one is not.
+    expect(ids).toContain("run-token-future-a");
+  });
+});
+
 describe("GET /api/clubs/:id (spec issue #18)", () => {
   it("unstamped club: detail with upcoming runs, no stamp record", async () => {
     const cookie = await loginRunner("detail@example.com");
