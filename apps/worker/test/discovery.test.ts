@@ -2,6 +2,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { applyD1Migrations, env, SELF } from "cloudflare:test";
 import { hashClubPassword } from "@rundex/domain";
 import { insertEdition, insertRun, insertRunClub } from "@rundex/db";
+import { isDev } from "../src/public";
+import type { AuthEnv } from "../src/auth";
 
 // Injected by vitest.config.ts (workerd cannot import files outside its root).
 const migrations = __RUNDEX_MIGRATIONS__;
@@ -178,10 +180,10 @@ describe("public discovery API (no login)", () => {
   });
 });
 
-// Dev collect-link aid: on a loopback host (wrangler dev) the run detail also
-// carries the QR scan token for a logged-in runner, so the collect flow can be
-// tested from the run page. Logged-out visitors and non-loopback (deployed)
-// hosts never get the token.
+// Collect-link testing aid: on non-production deployments the run detail
+// also carries the QR scan token for a logged-in runner, so the collect flow
+// can be tested from the run page. Logged-out visitors and production
+// (ENVIRONMENT=production) never get the token.
 
 /** Logs a runner in through the dev magic-link fallback and returns the session cookie. */
 async function loginRunner(email: string): Promise<string> {
@@ -219,13 +221,18 @@ describe("dev collect-link token on GET /api/runs/:id", () => {
     expect(run.title).toBe("Morning run at the Rhine");
   });
 
-  it("omits the QR token for a logged-in runner on a non-loopback (deployed) host", async () => {
-    const cookie = await loginRunner("prod-runner@example.com");
+  it("includes the QR token for a logged-in runner on any host when not production (e.g. deployed dev)", async () => {
+    const cookie = await loginRunner("deployed-runner@example.com");
     const res = await SELF.fetch(`http://rundex.example.com/api/runs/run-upcoming-a`, {
       headers: { cookie: `rundex_session=${cookie}` },
     });
     expect(res.status).toBe(200);
     const run = (await res.json()) as PublicRunJson & { qrToken?: string };
-    expect(run.qrToken).toBeUndefined();
+    expect(run.qrToken).toBe("a".repeat(64));
+  });
+
+  it("isDev gates on ENVIRONMENT only: false for production, true otherwise", () => {
+    expect(isDev({ ENVIRONMENT: "production" } as AuthEnv)).toBe(false);
+    expect(isDev({ ENVIRONMENT: "development" } as AuthEnv)).toBe(true);
   });
 });

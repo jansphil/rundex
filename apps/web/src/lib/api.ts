@@ -90,8 +90,8 @@ export interface PublicRun {
   clubId: string;
   clubName: string;
   /**
-   * Dev only: the QR scan token of the run's collect link. The API returns it
-   * solely in dev mode (non-production environment, loopback host) to a
+   * Testing aid: the QR scan token of the run's collect link. The API returns
+   * it solely on non-production deployments (ENVIRONMENT != "production") to a
    * logged-in runner; it is absent everywhere else.
    */
   qrToken?: string;
