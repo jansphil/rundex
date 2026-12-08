@@ -59,7 +59,9 @@ function qrViewPage(origin: string, run: Run, ended: boolean): string {
       body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5rem; background: #111; color: #f5f5f5; font-family: system-ui, sans-serif; text-align: center; padding: 1rem; box-sizing: border-box; }
       h1 { font-size: clamp(1.2rem, 4vw, 2rem); margin: 0; }
       #qr-wrap { background: #fff; padding: 1rem; border-radius: 1rem; line-height: 0; }
-      #qr-wrap canvas { width: min(80vw, 60vh); height: auto; }
+      /* !important: the qrcode library sets inline width/height (480px) on the
+         canvas, which would overflow a phone viewport; these must win. */
+      #qr-wrap canvas { width: min(80vw, 60vh) !important; height: auto !important; }
       #qr-wrap.ended { opacity: 0.35; }
       #window { font-size: clamp(1rem, 3vw, 1.5rem); margin: 0; }
       #scan-url { font-size: 0.8rem; color: #999; word-break: break-all; margin: 0; }
