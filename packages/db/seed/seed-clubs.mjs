@@ -109,10 +109,19 @@ async function main() {
   const dir = mkdtempSync(join(tmpdir(), "rundex-seed-"));
   const file = join(dir, "seed-clubs.sql");
   writeFileSync(file, sql);
-  execFileSync("npx", ["wrangler", "d1", "execute", "rundex-db", "--local", "--file", file], {
-    cwd: new URL("..", import.meta.url),
-    stdio: "inherit",
-  });
+  // Local D1 state is keyed by database_id: packages/db/wrangler.toml uses a
+  // placeholder id, apps/worker/wrangler.toml the real one that `wrangler dev`
+  // serves. Set RUNDEX_WRANGLER_CONFIG=../../apps/worker/wrangler.toml (or run
+  // from apps/worker) to seed the database the dev worker actually reads.
+  const config = process.env.RUNDEX_WRANGLER_CONFIG;
+  execFileSync(
+    "npx",
+    ["wrangler", "d1", "execute", "rundex-db", "--local", ...(config ? ["--config", config] : []), "--file", file],
+    {
+      cwd: new URL("..", import.meta.url),
+      stdio: "inherit",
+    }
+  );
   console.log(`Seeded edition ${EDITION.id} and ${CLUBS.length} run clubs into local D1:`);
   for (const club of CLUBS) console.log(`  ${club.username} / ${club.password} (${club.name})`);
 }

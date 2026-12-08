@@ -133,6 +133,60 @@ export const runnerApi = {
   progress: () => request<RunnerProgress>("/api/me/progress"),
 };
 
+// Runner-facing Passport API (spec issue #18, ADR-0002): the home screen grid
+// state, the in-app scan flow, and club detail with the caller's stamp record.
+
+export interface PassportClub {
+  id: string;
+  logoUrl: string | null;
+  stamped: boolean;
+}
+
+export interface PassportBody {
+  edition: Edition | null;
+  /** Logo-only grid: clubs in alphabetical order, identified by tapping. */
+  clubs: PassportClub[];
+  collected: number;
+  total: number;
+  /** Read-only once the Edition has ended. */
+  locked: boolean;
+}
+
+export type ScanApiResult = "stamped" | "already-collected" | "not-live" | "invalid";
+
+export interface ScanResultBody {
+  result: ScanApiResult;
+  stamp?: { id: string; clubId: string; runId: string; scannedAt: string };
+  club?: { id: string; name: string; logoUrl: string | null };
+  run?: { id: string; title: string; date: string; startTime: string; endTime: string; meetingPoint: string | null };
+  /** Motivational message from the fixed pool; present on "stamped". */
+  message?: string;
+  collected?: number;
+  total?: number;
+}
+
+export interface StampRecord {
+  clubId: string;
+  scannedAt: string;
+  runId: string;
+  runTitle: string | null;
+  runDate: string | null;
+  meetingPoint: string | null;
+}
+
+export interface ClubDetail {
+  club: { id: string; name: string; description: string; logoUrl: string | null };
+  edition: Edition | null;
+  runs: PublicRun[];
+  stamp: StampRecord | null;
+}
+
+export const passportApi = {
+  passport: () => request<PassportBody>("/api/passport"),
+  scan: (code: string) => request<ScanResultBody>("/api/scan", { method: "POST", body: JSON.stringify({ code }) }),
+  club: (id: string) => request<ClubDetail>(`/api/clubs/${encodeURIComponent(id)}`),
+};
+
 export const clubApi = {
   me: () => request<{ club: Club }>("/api/club/me"),
   login: (username: string, password: string) =>

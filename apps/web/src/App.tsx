@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import ClubApp from "./club/ClubApp";
 import DiscoveryApp, { parseDiscoveryRoute, type DiscoveryRoute } from "./discovery/DiscoveryApp";
-import ProfileProgress from "./profile/ProfileProgress";
+import PassportApp from "./passport/PassportApp";
 import { publicApi, runnerApi, type Edition, type Me } from "./lib/api";
 import { authMessage, editionHeading, editionStatusLabel, editionStatusText, tagline } from "./lib/text";
 
@@ -34,7 +34,6 @@ export default function App() {
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [devMagicLink, setDevMagicLink] = useState<string | null>(null);
-  const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // A pending QR scan (ticket #5): /scan/<token> redirects here while logged
@@ -60,7 +59,6 @@ export default function App() {
       try {
         const p = await runnerApi.me();
         setProfile(p);
-        setDisplayName(p.displayName ?? "");
         setView("profile");
       } catch {
         setView("login");
@@ -101,30 +99,6 @@ export default function App() {
     }
   }
 
-  async function saveDisplayName(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/me/display-name", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ displayName }),
-      });
-      const body = (await res.json()) as { message?: string; displayName?: string };
-      if (!res.ok) {
-        setError(body.message ?? "Could not save the display name.");
-        return;
-      }
-      setProfile((p) => (p ? { ...p, displayName: body.displayName ?? displayName } : p));
-      setNotice("Display name saved.");
-    } catch {
-      setError("Network error — try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function logout() {
     setBusy(true);
     try {
@@ -133,9 +107,14 @@ export default function App() {
       setBusy(false);
     }
     setProfile(null);
-    setDisplayName("");
     setNotice("Logged out.");
     setView("login");
+  }
+
+  // Logged in: the runner-facing Passport app (spec issue #18) owns every
+  // route — Passport home, Runs/Camera/Profile tabs, club and stamp detail.
+  if (view === "profile" && profile) {
+    return <PassportApp profile={profile} onProfileChange={setProfile} onLogout={logout} />;
   }
 
   if (route.name !== "home") return <DiscoveryApp route={route} />;
@@ -192,52 +171,6 @@ export default function App() {
               </button>
             </form>
           )}
-        </section>
-      )}
-
-      {view === "profile" && profile && (
-        <section aria-label="Profile">
-          <h2>Your profile</h2>
-          <p>
-            Runner <strong>{profile.displayName ?? profile.email}</strong>
-          </p>
-          <p>Email: {profile.email}</p>
-          <form onSubmit={saveDisplayName}>
-            <label htmlFor="displayName">Display name</label>
-            <input
-              id="displayName"
-              type="text"
-              maxLength={50}
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              placeholder="How other runners see you"
-            />
-            <button type="submit" disabled={busy}>
-              Save display name
-            </button>
-          </form>
-          <button onClick={logout} disabled={busy}>
-            Log out
-          </button>
-          <ProfileProgress />
-        </section>
-      )}
-
-      {view === "profile" && profile?.edition && (
-        <section aria-label="Checklist">
-          <h2>Your checklist — {profile.edition.city}</h2>
-          <p data-edition-status={profile.edition.status}>
-            Edition {editionStatusLabel(profile.edition.status)} ({profile.edition.startDate} – {profile.edition.endDate})
-          </p>
-          {profile.completed && <p role="status">Challenge complete — gotta run 'em all!</p>}
-          {profile.edition.status === "ended" && <p role="status">This edition has ended — your checklist is locked.</p>}
-          <ul aria-label="Stamp checklist of the current edition">
-            {profile.checklist.map((entry) => (
-              <li key={entry.clubId} data-collected={entry.collected ? "true" : "false"}>
-                <strong>{entry.name}</strong> — {entry.collected ? "stamp collected" : "stamp missing"}
-              </li>
-            ))}
-          </ul>
         </section>
       )}
 
