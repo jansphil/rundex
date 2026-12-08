@@ -5,6 +5,7 @@ import { RunsList } from "../src/passport/RunsTab";
 import { ClubDetailView } from "../src/passport/ClubDetail";
 import { StampDetailView } from "../src/passport/StampDetail";
 import { ScanResultView } from "../src/passport/CameraTab";
+import { RunDetailView } from "../src/passport/RunDetail";
 import { parsePassportRoute } from "../src/passport/PassportApp";
 import type { ClubDetail, PassportBody, PublicRun, ScanResultBody } from "../src/lib/api";
 
@@ -97,6 +98,23 @@ describe("runs tab (stories 8–9)", () => {
   });
 });
 
+describe("run detail (dev collect link)", () => {
+  it("shows the collect QR code link when the API returned a dev qrToken", () => {
+    const html = renderToStaticMarkup(<RunDetailView run={{ ...runs[0], qrToken: "abc123" }} />);
+    expect(html).toContain("Morning run");
+    expect(html).toContain("Laufclub Rheinufer");
+    expect(html).toContain('href="/scan/abc123"');
+    expect(html).toContain("Collect QR code (dev)");
+  });
+
+  it("hides the collect link when there is no dev qrToken (production / logged out)", () => {
+    const html = renderToStaticMarkup(<RunDetailView run={runs[0]} />);
+    expect(html).toContain("Morning run");
+    expect(html).not.toContain("/scan/");
+    expect(html).not.toContain("Collect QR code");
+  });
+});
+
 const detail: ClubDetail = {
   club: { id: "club-a", name: "Laufclub Rheinufer", description: "Morning runs along the Rhine.", logoUrl: "/logos/rheinufer.svg" },
   edition,
@@ -123,6 +141,8 @@ describe("club detail (stories 10, 15)", () => {
     expect(html).toContain("2027-03-06");
     expect(html).toContain("Morning run");
     expect(html).toContain("Rheinufer, Burgplatz");
+    // Run titles link to the run detail page (#/runs/:id).
+    expect(html).toContain('href="#/runs/run-1"');
   });
 
   it("unstamped club: logo and name, upcoming runs above the fold, details card below, no stamp card", () => {
@@ -196,5 +216,6 @@ describe("passport routing", () => {
     expect(parsePassportRoute("#/profile")).toEqual({ name: "tabs", tab: "profile" });
     expect(parsePassportRoute("#/clubs/club-a")).toEqual({ name: "club", id: "club-a" });
     expect(parsePassportRoute("#/stamps/club-a")).toEqual({ name: "stamp", clubId: "club-a" });
+    expect(parsePassportRoute("#/runs/run-1")).toEqual({ name: "run", id: "run-1" });
   });
 });

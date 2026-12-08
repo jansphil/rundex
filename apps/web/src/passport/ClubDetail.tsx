@@ -50,7 +50,10 @@ export function ClubDetailView({ detail, onShowStamp }: { detail: ClubDetail; on
         <ul>
           {runs.map((run) => (
             <li key={run.id}>
-              <strong>{run.title}</strong> — {run.date} · {timeWindow(run.startTime, run.endTime)}
+              <a href={`#/runs/${encodeURIComponent(run.id)}`}>
+                <strong>{run.title}</strong>
+              </a>{" "}
+              — {run.date} · {timeWindow(run.startTime, run.endTime)}
               {run.meetingPoint ? ` · Meeting point: ${run.meetingPoint}` : ""}
             </li>
           ))}
