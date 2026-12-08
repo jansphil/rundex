@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ClubList, RunDetail, RunList, parseDiscoveryRoute } from "../src/discovery/DiscoveryApp";
-import type { PublicClub, PublicRun } from "../src/lib/api";
+import { ClubList, PublicClubDetail, RunDetail, RunList, parseDiscoveryRoute } from "../src/discovery/DiscoveryApp";
+import type { ClubDetail, PublicClub, PublicRun } from "../src/lib/api";
 import { timeWindow } from "../src/lib/text";
 
 // Discovery UI tests (ticket #6): the presentational lists/detail render the
@@ -42,6 +42,7 @@ describe("hash routes", () => {
     expect(parseDiscoveryRoute("")).toEqual({ name: "home" });
     expect(parseDiscoveryRoute("#/")).toEqual({ name: "home" });
     expect(parseDiscoveryRoute("#/clubs")).toEqual({ name: "clubs" });
+    expect(parseDiscoveryRoute("#/clubs/club-a")).toEqual({ name: "club", id: "club-a" });
     expect(parseDiscoveryRoute("#/runs")).toEqual({ name: "runs" });
     expect(parseDiscoveryRoute("#/runs/run-1")).toEqual({ name: "run", id: "run-1" });
   });
@@ -54,11 +55,33 @@ describe("time window", () => {
 });
 
 describe("club list", () => {
-  it("shows every club of the current edition", () => {
+  it("shows every club of the current edition, each linking to its detail page", () => {
     const html = renderToStaticMarkup(<ClubList clubs={clubs} />);
     expect(html).toContain("Laufclub Rheinufer");
     expect(html).toContain("Altstadt Runners");
     expect(html).toContain("Morning runs along the Rhine.");
+    expect(html).toContain('href="#/clubs/club-a"');
+    expect(html).toContain('href="#/clubs/club-b"');
+  });
+});
+
+describe("club detail", () => {
+  const detail: ClubDetail = {
+    club: clubs[0],
+    edition: null,
+    runs: [runs[0]],
+    stamp: null,
+  };
+
+  it("shows the club with its upcoming runs linking to the run detail", () => {
+    const html = renderToStaticMarkup(<PublicClubDetail detail={detail} />);
+    expect(html).toContain("Laufclub Rheinufer");
+    expect(html).toContain("Morning runs along the Rhine.");
+    expect(html).toContain("Morning run at the Rhine");
+    expect(html).toContain("07:00–09:00");
+    expect(html).toContain("Rheinufer, Burgplatz");
+    expect(html).toContain('href="#/runs/run-1"');
+    expect(html).toContain('href="#/clubs"');
   });
 });
 
