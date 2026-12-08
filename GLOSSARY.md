@@ -35,3 +35,7 @@ _Avoid_: Badge, point, check-in
 **QR Code**:
 The rotating code a **Run Club** displays during a **Run**; scanning it within the run's time window awards the **Stamp**.
 _Avoid_: Passcode, link
+
+**Passport**:
+The **Runner**'s collection view of all **Run Clubs** in an **Edition**, shown as a logo-only grid (clubs in alphabetical order, runner identifies each by tapping). A club's logo is dull until its **Stamp** is collected, then vivid. The Passport is the runner's home screen and locks read-only when the **Edition** ends.
+_Avoid_: Dashboard, profile, collection page
