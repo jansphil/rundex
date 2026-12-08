@@ -89,6 +89,12 @@ export interface PublicRun {
   meetingPoint: string | null;
   clubId: string;
   clubName: string;
+  /**
+   * Dev only: the QR scan token of the run's collect link. The API returns it
+   * solely in dev mode (non-production environment, loopback host) to a
+   * logged-in runner; it is absent everywhere else.
+   */
+  qrToken?: string;
 }
 
 export const publicApi = {

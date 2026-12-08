@@ -177,3 +177,55 @@ describe("public discovery API (no login)", () => {
     expect(res.status).toBe(404);
   });
 });
+
+// Dev collect-link aid: on a loopback host (wrangler dev) the run detail also
+// carries the QR scan token for a logged-in runner, so the collect flow can be
+// tested from the run page. Logged-out visitors and non-loopback (deployed)
+// hosts never get the token.
+
+/** Logs a runner in through the dev magic-link fallback and returns the session cookie. */
+async function loginRunner(email: string): Promise<string> {
+  const res = await SELF.fetch(`${BASE}/api/auth/magic-link`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+  expect(res.status).toBe(200);
+  const body = (await res.json()) as { devMagicLink?: string };
+  expect(body.devMagicLink).toBeDefined();
+  const verify = await SELF.fetch(body.devMagicLink as string, { redirect: "manual" });
+  expect(verify.status).toBe(302);
+  const match = (verify.headers.get("set-cookie") ?? "").match(/rundex_session=([^;]+)/);
+  expect(match).not.toBeNull();
+  return match![1];
+}
+
+describe("dev collect-link token on GET /api/runs/:id", () => {
+  it("omits the QR token for a logged-out visitor, even on localhost", async () => {
+    const res = await SELF.fetch(`${BASE}/api/runs/run-upcoming-a`);
+    expect(res.status).toBe(200);
+    const run = (await res.json()) as PublicRunJson & { qrToken?: string };
+    expect(run.qrToken).toBeUndefined();
+  });
+
+  it("includes the QR token for a logged-in runner on a loopback host (dev)", async () => {
+    const cookie = await loginRunner("dev-runner@example.com");
+    const res = await SELF.fetch(`${BASE}/api/runs/run-upcoming-a`, {
+      headers: { cookie: `rundex_session=${cookie}` },
+    });
+    expect(res.status).toBe(200);
+    const run = (await res.json()) as PublicRunJson & { qrToken?: string };
+    expect(run.qrToken).toBe("a".repeat(64));
+    expect(run.title).toBe("Morning run at the Rhine");
+  });
+
+  it("omits the QR token for a logged-in runner on a non-loopback (deployed) host", async () => {
+    const cookie = await loginRunner("prod-runner@example.com");
+    const res = await SELF.fetch(`http://rundex.example.com/api/runs/run-upcoming-a`, {
+      headers: { cookie: `rundex_session=${cookie}` },
+    });
+    expect(res.status).toBe(200);
+    const run = (await res.json()) as PublicRunJson & { qrToken?: string };
+    expect(run.qrToken).toBeUndefined();
+  });
+});

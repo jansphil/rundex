@@ -5,20 +5,22 @@ import RunsTab from "./RunsTab";
 import CameraTab from "./CameraTab";
 import ClubDetail from "./ClubDetail";
 import StampDetail from "./StampDetail";
+import RunDetail from "./RunDetail";
 import { ProfileView } from "./ProfileTab";
 import { useTheme, type Theme } from "./theme";
 
 // Runner-facing Passport app (spec issue #18, ADR-0002): the Passport is the
 // home screen; tabs for Passport, Runs, Camera (raised center button) and
-// Profile. Hash routes #/clubs/:id and #/stamps/:clubId render the club and
-// stamp detail pages on top of the tab shell.
+// Profile. Hash routes #/clubs/:id, #/stamps/:clubId and #/runs/:id render the
+// club, stamp and run detail pages on top of the tab shell.
 
 type Tab = "passport" | "runs" | "camera" | "profile";
 
 type Route =
   | { name: "tabs"; tab: Tab }
   | { name: "club"; id: string }
-  | { name: "stamp"; clubId: string };
+  | { name: "stamp"; clubId: string }
+  | { name: "run"; id: string };
 
 export function parsePassportRoute(hash: string): Route {
   const h = hash.replace(/^#\/?/, "");
@@ -26,6 +28,8 @@ export function parsePassportRoute(hash: string): Route {
   if (clubMatch) return { name: "club", id: clubMatch[1] };
   const stampMatch = h.match(/^stamps\/([A-Za-z0-9-]+)$/);
   if (stampMatch) return { name: "stamp", clubId: stampMatch[1] };
+  const runMatch = h.match(/^runs\/([A-Za-z0-9-]+)$/);
+  if (runMatch) return { name: "run", id: runMatch[1] };
   if (h === "runs" || h === "camera" || h === "profile") return { name: "tabs", tab: h };
   return { name: "tabs", tab: "passport" };
 }
@@ -59,6 +63,7 @@ export default function PassportApp({ profile, onProfileChange, onLogout }: { pr
 
   if (route.name === "club") return <ClubDetail clubId={route.id} onShowStamp={showStamp} />;
   if (route.name === "stamp") return <StampDetail clubId={route.clubId} />;
+  if (route.name === "run") return <RunDetail runId={route.id} />;
 
   const tab = route.tab;
   return (

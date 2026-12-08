@@ -2,18 +2,35 @@
 // GET /api/clubs lists every Run Club of the current Edition, GET /api/runs
 // lists its upcoming Runs (with club name, never the QR token), and
 // GET /api/runs/:id is the run detail. Runners are never publicly visible.
+// Dev aid: in dev mode the run detail also carries the QR scan token for a
+// logged-in Runner, so the collect flow can be tested from the run page
+// without a camera.
 
 import { berlinDate, editionStatus, type EditionStatus } from "@rundex/domain";
 import {
   getClubsForEdition,
   getCurrentEdition,
   getPublicRunById,
+  getRunById,
   getUpcomingRunsForEdition,
   type Edition,
 } from "@rundex/db";
+import { currentRunner, type AuthEnv } from "./auth";
 
 export interface PublicEnv {
   DB: D1Database;
+}
+
+/**
+ * Dev mode, two server-trusted signals combined: wrangler dev serves on a
+ * loopback host, and ENVIRONMENT is "development" locally but "production" on
+ * the deployed worker (the same signal as the Secure cookie flags). The Host
+ * header alone is client-influenced, so it is never trusted by itself.
+ */
+function isDev(request: Request, env: AuthEnv): boolean {
+  if (env.ENVIRONMENT === "production") return false;
+  const host = new URL(request.url).hostname;
+  return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
 }
 
 /** Edition payload including its lifecycle status (ticket #9). */
@@ -42,10 +59,17 @@ export async function handleListRuns(_request: Request, env: PublicEnv): Promise
   return Response.json({ edition: withStatus(edition, now), runs });
 }
 
-export async function handleGetRun(_request: Request, env: PublicEnv, runId: string): Promise<Response> {
+export async function handleGetRun(request: Request, env: AuthEnv, runId: string): Promise<Response> {
   const edition = await getCurrentEdition(env.DB, berlinDate(new Date()));
   if (!edition) return Response.json({ error: "run not found" }, { status: 404 });
   const run = await getPublicRunById(env.DB, edition.id, runId);
   if (!run) return Response.json({ error: "run not found" }, { status: 404 });
+  // Dev-only testing aid: in dev a logged-in Runner also gets the run's QR
+  // scan token, rendered as a "collect" link on the run page. Never exposed to
+  // logged-out visitors or outside dev mode.
+  if (isDev(request, env) && (await currentRunner(request, env))) {
+    const internalRun = await getRunById(env.DB, runId);
+    if (internalRun) return Response.json({ ...run, qrToken: internalRun.qrToken });
+  }
   return Response.json(run);
 }
