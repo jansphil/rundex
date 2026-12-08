@@ -136,6 +136,11 @@ describe("club QR display view", () => {
     expect(html).not.toContain("Run ended");
     // The page renders the QR client-side from the scan URL with the qrcode library.
     expect(html).toContain("qrcode");
+    // The qrcode library sets inline width/height (480px) on the canvas, which
+    // would overflow a phone viewport; the stylesheet must override the inline
+    // styles so the QR always fits within the viewport.
+    expect(html).toContain("width: min(80vw, 60vh) !important");
+    expect(html).toContain("height: auto !important");
   });
 
   it("shows the 'run ended' state for a past run (server still rejects scans regardless)", async () => {
