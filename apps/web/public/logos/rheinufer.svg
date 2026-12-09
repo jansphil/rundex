@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Laufclub Rheinufer logo">
+  <defs>
+    <path id="rheinufer-ring" d="M 120,120 m -105,0 a 105,105 0 1,1 210,0 a 105,105 0 1,1 -210,0" fill="none" />
+  </defs>
+  <circle cx="120" cy="120" r="116" fill="#1e3a8a" />
+  <circle cx="120" cy="120" r="94" fill="#eff6ff" />
+  <text font-family="Arial, Helvetica, sans-serif" font-size="15.5" font-weight="700" letter-spacing="3" fill="#ffffff">
+    <textPath href="#rheinufer-ring" startOffset="50%" text-anchor="middle">LAUFCLUB RHEINUFER • SEIT 1998 •</textPath>
+  </text>
+  <circle cx="120" cy="80" r="17" fill="#f59e0b" />
+  <path d="M 42,118 q 19.5,-13 39,0 t 39,0 t 39,0 t 39,0" fill="none" stroke="#2563eb" stroke-width="7" stroke-linecap="round" />
+  <path d="M 42,140 q 19.5,-13 39,0 t 39,0 t 39,0 t 39,0" fill="none" stroke="#3b82f6" stroke-width="7" stroke-linecap="round" />
+  <path d="M 42,162 q 19.5,-13 39,0 t 39,0 t 39,0 t 39,0" fill="none" stroke="#60a5fa" stroke-width="7" stroke-linecap="round" />
+</svg>

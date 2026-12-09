@@ -102,7 +102,8 @@ export default {
     const qrMatch = qrViewPathMatch(pathname);
     if (qrMatch && method === "GET") return handleQrView(request, env, qrMatch[1]);
 
-    // Everything else (including /) is the built React SPA from apps/web.
+    // Everything else (including / and /logos/*.svg) is the built React SPA
+    // from apps/web.
     return env.ASSETS.fetch(request);
   },
 };

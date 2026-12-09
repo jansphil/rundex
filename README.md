@@ -45,6 +45,11 @@ PBKDF2 via WebCrypto):
 npm run seed:clubs:local -w @rundex/db   # dev credentials are printed by the script
 ```
 
+Run club logos are static assets in `apps/web/public/logos/`, served at
+`/logos/<file>` by the built SPA (Vite copies `public/` into `dist/`, which the
+worker serves via its assets binding). `run_clubs.logo_url` stores that path —
+add a new club logo by dropping the SVG there and reseeding.
+
 Club accounts then log in at `/` with their shared username + password and can
 create/edit/delete their own runs via `apps/web` (API: `/api/club/*` in
 `apps/worker/src/club.ts`). Each run gets a unique QR scan token at creation.
