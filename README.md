@@ -48,6 +48,14 @@ npm run seed:clubs -w @rundex/db         # live D1 (needs wrangler auth; overwri
                                          # passwords to the -dev values)
 ```
 
+The app only lists clubs of the edition active *today*, so to make seeded clubs
+show up on the live app, attach them to the current edition instead of the
+default March 2027 one:
+
+```sh
+RUNDEX_EDITION_ID=edition-demo-2026-12 npm run seed:clubs -w @rundex/db
+```
+
 Run club logos are static assets in `apps/web/public/logos/`, served at
 `/logos/<file>` by the built SPA (Vite copies `public/` into `dist/`, which the
 worker serves via its assets binding). `run_clubs.logo_url` stores that path —

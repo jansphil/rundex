@@ -5,6 +5,8 @@
 // Usage:
 //   npm run seed:clubs:local -w @rundex/db   # local D1 used by `wrangler dev`
 //   npm run seed:clubs -w @rundex/db         # live D1 (apps/worker/wrangler.toml)
+//   RUNDEX_EDITION_ID=edition-demo-2026-12 npm run seed:clubs -w @rundex/db
+//                                            # attach clubs to an existing edition
 //
 // WARNING: INSERT OR REPLACE overwrites the edition and club rows — against
 // the live DB this resets the seeded clubs' passwords to the -dev values.
@@ -76,7 +78,16 @@ export async function verifyClubPassword(password, stored) {
 }
 
 // Dev-only club accounts. Paobu manages real credentials directly in the DB.
-const EDITION = { id: "edition-2027-03", city: "Düsseldorf", startDate: "2027-03-01", endDate: "2027-03-31" };
+// The edition defaults to the March 2027 Düsseldorf edition; set
+// RUNDEX_EDITION_ID to attach the clubs to an existing edition instead (the
+// app only shows clubs of the edition active today, so seeding the upcoming
+// 2027-03 edition leaves the live app unchanged until March).
+const EDITION = {
+  id: process.env.RUNDEX_EDITION_ID ?? "edition-2027-03",
+  city: "Düsseldorf",
+  startDate: "2027-03-01",
+  endDate: "2027-03-31",
+};
 
 // Logos are static assets in apps/web/public/logos, served at /logos/<file>.
 const CLUBS = [
@@ -117,9 +128,13 @@ const CLUBS = [
 const sqlString = (value) => `'${String(value).replaceAll("'", "''")}'`;
 
 async function seedSql() {
-  const statements = [
-    `INSERT OR REPLACE INTO editions (id, city, start_date, end_date) VALUES (${sqlString(EDITION.id)}, ${sqlString(EDITION.city)}, ${sqlString(EDITION.startDate)}, ${sqlString(EDITION.endDate)})`,
-  ];
+  const statements = [];
+  // With RUNDEX_EDITION_ID the edition already exists — don't overwrite its dates.
+  if (!process.env.RUNDEX_EDITION_ID) {
+    statements.push(
+      `INSERT OR REPLACE INTO editions (id, city, start_date, end_date) VALUES (${sqlString(EDITION.id)}, ${sqlString(EDITION.city)}, ${sqlString(EDITION.startDate)}, ${sqlString(EDITION.endDate)})`
+    );
+  }
   for (const club of CLUBS) {
     const passwordHash = await hashClubPassword(club.password);
     statements.push(
@@ -141,15 +156,17 @@ async function main() {
   // reads when RUNDEX_WRANGLER_CONFIG=../../apps/worker/wrangler.toml is set.
   const remote = process.argv.includes("--remote");
   const config = process.env.RUNDEX_WRANGLER_CONFIG ?? (remote ? "../../apps/worker/wrangler.toml" : undefined);
+  // wrangler 4.x defaults d1 execute to LOCAL — remote mode must say --remote
+  // explicitly, otherwise the seed silently lands in the local dev database.
   execFileSync(
     "npx",
-    ["wrangler", "d1", "execute", "rundex-db", ...(remote ? [] : ["--local"]), ...(config ? ["--config", config] : []), "--file", file],
+    ["wrangler", "d1", "execute", "rundex-db", ...(remote ? ["--remote"] : ["--local"]), ...(config ? ["--config", config] : []), "--file", file],
     {
       cwd: new URL("..", import.meta.url),
       stdio: "inherit",
     }
   );
-  console.log(`Seeded edition ${EDITION.id} and ${CLUBS.length} run clubs into local D1:`);
+  console.log(`Seeded edition ${EDITION.id} and ${CLUBS.length} run clubs into ${remote ? "live" : "local"} D1:`);
   for (const club of CLUBS) console.log(`  ${club.username} / ${club.password} (${club.name})`);
 }
 
