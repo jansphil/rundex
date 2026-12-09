@@ -42,7 +42,10 @@ admin UI — Paobu seeds clubs directly in the database; passwords are hashed wi
 PBKDF2 via WebCrypto):
 
 ```sh
-npm run seed:clubs:local -w @rundex/db   # dev credentials are printed by the script
+npm run seed:clubs:local -w @rundex/db   # local D1; dev credentials are printed by the script
+npm run seed:clubs -w @rundex/db         # live D1 (needs wrangler auth; overwrites
+                                         # the edition + club rows, resetting their
+                                         # passwords to the -dev values)
 ```
 
 Run club logos are static assets in `apps/web/public/logos/`, served at

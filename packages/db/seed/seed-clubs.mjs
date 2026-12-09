@@ -2,7 +2,12 @@
 // Seeds the local dev D1 database with the current Edition and the run clubs
 // (Paobu seeds clubs directly in the database — there is no admin UI).
 //
-// Usage: npm run seed:clubs:local -w @rundex/db
+// Usage:
+//   npm run seed:clubs:local -w @rundex/db   # local D1 used by `wrangler dev`
+//   npm run seed:clubs -w @rundex/db         # live D1 (apps/worker/wrangler.toml)
+//
+// WARNING: INSERT OR REPLACE overwrites the edition and club rows — against
+// the live DB this resets the seeded clubs' passwords to the -dev values.
 //
 // The PBKDF2 functions below are a plain-JS copy of packages/domain/src/password.ts
 // so this script runs on bare Node; packages/domain/test/password.test.ts
@@ -131,12 +136,14 @@ async function main() {
   writeFileSync(file, sql);
   // Local D1 state is keyed by database_id: packages/db/wrangler.toml uses a
   // placeholder id, apps/worker/wrangler.toml the real one that `wrangler dev`
-  // serves. Set RUNDEX_WRANGLER_CONFIG=../../apps/worker/wrangler.toml (or run
-  // from apps/worker) to seed the database the dev worker actually reads.
-  const config = process.env.RUNDEX_WRANGLER_CONFIG;
+  // and the deployed worker use. --remote seeds the live database (no --local,
+  // worker config by default); locally it seeds the database the dev worker
+  // reads when RUNDEX_WRANGLER_CONFIG=../../apps/worker/wrangler.toml is set.
+  const remote = process.argv.includes("--remote");
+  const config = process.env.RUNDEX_WRANGLER_CONFIG ?? (remote ? "../../apps/worker/wrangler.toml" : undefined);
   execFileSync(
     "npx",
-    ["wrangler", "d1", "execute", "rundex-db", "--local", ...(config ? ["--config", config] : []), "--file", file],
+    ["wrangler", "d1", "execute", "rundex-db", ...(remote ? [] : ["--local"]), ...(config ? ["--config", config] : []), "--file", file],
     {
       cwd: new URL("..", import.meta.url),
       stdio: "inherit",

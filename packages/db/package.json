@@ -9,7 +9,8 @@
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
     "migrations:apply:local": "wrangler d1 migrations apply rundex-db --local",
-    "seed:clubs:local": "node seed/seed-clubs.mjs"
+    "seed:clubs:local": "node seed/seed-clubs.mjs",
+    "seed:clubs": "node seed/seed-clubs.mjs --remote"
   },
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "0.12.0",
