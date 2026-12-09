@@ -72,11 +72,14 @@ export async function verifyClubPassword(password, stored) {
 
 // Dev-only club accounts. Paobu manages real credentials directly in the DB.
 const EDITION = { id: "edition-2027-03", city: "Düsseldorf", startDate: "2027-03-01", endDate: "2027-03-31" };
+
+// Logos are static assets in apps/web/public/logos, served at /logos/<file>.
 const CLUBS = [
   {
     id: "club-rheinufer",
     name: "Laufclub Rheinufer",
     description: "Morning runs along the Rhine.",
+    logoUrl: "/logos/rheinufer.svg",
     username: "rheinufer",
     password: "rheinufer-dev",
   },
@@ -84,8 +87,25 @@ const CLUBS = [
     id: "club-altstadt",
     name: "Altstadt Runners",
     description: "Evening runs through the old town.",
+    logoUrl: "/logos/altstadt.svg",
     username: "altstadt",
     password: "altstadt-dev",
+  },
+  {
+    id: "club-nachtlaeufer",
+    name: "Nachtläufer",
+    description: "Night runs under the city lights.",
+    logoUrl: "/logos/nachtlaeufer.svg",
+    username: "nachtlaeufer",
+    password: "nachtlaeufer-dev",
+  },
+  {
+    id: "club-huegelpark",
+    name: "Hügelpark Run Club",
+    description: "Hilly trail runs in the park.",
+    logoUrl: "/logos/huegelpark.svg",
+    username: "huegelpark",
+    password: "huegelpark-dev",
   },
 ];
 
@@ -98,7 +118,7 @@ async function seedSql() {
   for (const club of CLUBS) {
     const passwordHash = await hashClubPassword(club.password);
     statements.push(
-      `INSERT OR REPLACE INTO run_clubs (id, edition_id, name, description, logo_url, username, password_hash) VALUES (${sqlString(club.id)}, ${sqlString(EDITION.id)}, ${sqlString(club.name)}, ${sqlString(club.description)}, NULL, ${sqlString(club.username)}, ${sqlString(passwordHash)})`
+      `INSERT OR REPLACE INTO run_clubs (id, edition_id, name, description, logo_url, username, password_hash) VALUES (${sqlString(club.id)}, ${sqlString(EDITION.id)}, ${sqlString(club.name)}, ${sqlString(club.description)}, ${club.logoUrl ? sqlString(club.logoUrl) : "NULL"}, ${sqlString(club.username)}, ${sqlString(passwordHash)})`
     );
   }
   return statements.join(";\n") + ";\n";
