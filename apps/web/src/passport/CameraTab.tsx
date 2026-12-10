@@ -43,6 +43,45 @@ export function ScanResultView({ result, onShowStamp }: { result: ScanResultBody
   );
 }
 
+// Confetti burst positions for the celebration overlay (prototype collection.js).
+const CONFETTI: Array<[number, number, number]> = [
+  [0, -92, 20],
+  [72, -66, 55],
+  [100, -10, 95],
+  [78, 70, 145],
+  [0, 95, 190],
+  [-76, 70, 235],
+  [-100, -10, 280],
+  [-73, -67, 325],
+];
+
+function Celebration({ result, onDone }: { result: ScanResultBody; onDone: () => void }) {
+  if (result.result !== "stamped" || !result.stamp) return null;
+  return (
+    <div className="celebration" role="dialog" aria-modal="true" aria-labelledby="celebration-title">
+      <div className="celebration-card">
+        <div className="celebration-art" aria-hidden="true">
+          <div className="celebration-ring" />
+          {result.club?.logoUrl ? <img src={result.club.logoUrl} alt="" className="celebration-mark" /> : null}
+          {CONFETTI.map(([x, y, r], i) => (
+            <span key={i} className="celebration-piece" style={{ ["--x" as never]: `${x}px`, ["--y" as never]: `${y}px`, ["--r" as never]: `${r}deg` }} />
+          ))}
+        </div>
+        <h2 id="celebration-title">Stamp collected!</h2>
+        <p>{result.message ?? "Keep the good runs going."}</p>
+        {typeof result.collected === "number" && typeof result.total === "number" && (
+          <p className="celebration-progress" aria-live="polite">
+            {result.collected}/{result.total} stamps collected
+          </p>
+        )}
+        <button type="button" className="celebration-done" onClick={onDone}>
+          Back to my passport
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function CameraTab({ locked, onShowStamp }: { locked: boolean; onShowStamp: (clubId: string) => void }) {
   const [code, setCode] = useState("");
   const [result, setResult] = useState<ScanResultBody | null>(null);
@@ -105,12 +144,8 @@ export default function CameraTab({ locked, onShowStamp }: { locked: boolean; on
     try {
       const scanResult = await passportApi.scan(trimmed);
       setResult(scanResult);
-      // A successful scan plays the stamp-in animation with the motivational
-      // message, then ends on the stamp detail view (story 12).
-      if (scanResult.result === "stamped" && scanResult.stamp) {
-        const clubId = scanResult.stamp.clubId;
-        window.setTimeout(() => onShowStamp(clubId), 1800);
-      }
+      // A successful scan shows the celebration overlay; its Done button ends
+      // on the stamp detail view (story 12).
     } catch {
       setError("Scan failed — try again.");
     } finally {
@@ -148,6 +183,9 @@ export default function CameraTab({ locked, onShowStamp }: { locked: boolean; on
       </form>
       {error && <p role="alert">{error}</p>}
       {result && <ScanResultView result={result} onShowStamp={onShowStamp} />}
+      {result?.result === "stamped" && result.stamp && (
+        <Celebration result={result} onDone={() => onShowStamp(result.stamp!.clubId)} />
+      )}
     </section>
   );
 }

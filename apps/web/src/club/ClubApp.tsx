@@ -54,7 +54,8 @@ function ClubLogin({ onLogin, setError }: { onLogin: (club: Club) => void; setEr
   };
 
   return (
-    <form onSubmit={submit} aria-label="Run Club login">
+    <form onSubmit={submit} aria-label="Run Club login" className="login-form card">
+      <h2>Run Club log in</h2>
       <p>Log in with your club's shared username and password.</p>
       <label>
         Username
@@ -154,12 +155,14 @@ function ClubRuns({
 
   return (
     <div>
-      <p>
-        Logged in as <strong>{club.name}</strong> (@{club.username}) ·{" "}
+      <div className="club-head">
+        <p>
+          Logged in as <strong>{club.name}</strong> (@{club.username})
+        </p>
         <button type="button" onClick={onLogout}>
           Log out
         </button>
-      </p>
+      </div>
 
       <h3>Your runs</h3>
       {runs === null ? (
@@ -172,7 +175,7 @@ function ClubRuns({
             <li key={run.id}>
               <strong>{run.title}</strong> · {run.date}, {run.startTime.slice(11, 16)}–{run.endTime.slice(11, 16)}{" "}
               {run.meetingPoint ? `· Meeting point: ${run.meetingPoint}` : ""}{" "}
-              <a href={`/club/runs/${run.id}/qr`}>Show QR</a>{" "}
+              <a className="qr-link" href={`/club/runs/${run.id}/qr`}>Show QR</a>{" "}
               <button type="button" onClick={() => startEdit(run)}>
                 Edit
               </button>{" "}

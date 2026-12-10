@@ -1,6 +1,14 @@
 import { useEffect, useState } from "react";
-import { publicApi, type PublicRun } from "../lib/api";
+import { passportApi, publicApi, type ClubDetail, type PublicRun } from "../lib/api";
 import { mapsUrl, runLongDate, timeWindow } from "../lib/text";
+
+/** Club passport status shown as a memento panel on the run page (prototype delight.js). */
+export interface RunMemento {
+  clubId: string;
+  name: string;
+  logoUrl: string | null;
+  stamped: boolean;
+}
 
 // Runner-facing run detail page (#/runs/:id while logged in), styled after
 // the prototype run page: big title with the hosting club, a date line and
@@ -8,9 +16,21 @@ import { mapsUrl, runLongDate, timeWindow } from "../lib/text";
 // right. Dev aid: in dev mode the API also returns the run's QR scan token
 // to logged-in runners, shown here as a "collect" link.
 
-export function RunDetailView({ run }: { run: PublicRun }) {
+export function RunDetailView({ run, memento }: { run: PublicRun; memento?: RunMemento }) {
   return (
     <article aria-label={`Run ${run.title}`}>
+      {memento && (
+        <aside className={`rundex-memento ${memento.stamped ? "collected" : "uncollected"}`} aria-label={`${memento.name} passport status`}>
+          <div className="rundex-memento-mark">{memento.logoUrl ? <img src={memento.logoUrl} alt="" /> : null}</div>
+          <div className="rundex-memento-copy">
+            <strong>{memento.name}</strong>
+            <p>{memento.stamped ? "Stamp collected — this crew is in your passport." : "No stamp from this crew yet."}</p>
+            <a href={memento.stamped ? `#/stamps/${encodeURIComponent(memento.clubId)}` : `#/clubs/${encodeURIComponent(memento.clubId)}`}>
+              {memento.stamped ? "View stamp" : "Meet this club"}
+            </a>
+          </div>
+        </aside>
+      )}
       <div className="run-hero">
         <div>
           <h1>{run.title}</h1>
@@ -71,14 +91,25 @@ export function RunDetailView({ run }: { run: PublicRun }) {
 
 export default function RunDetail({ runId }: { runId: string }) {
   const [run, setRun] = useState<PublicRun | null>(null);
+  const [memento, setMemento] = useState<RunMemento | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setRun(null);
+    setMemento(null);
     setError(null);
     publicApi
       .run(runId)
-      .then(setRun)
+      .then((r) => {
+        setRun(r);
+        // The club endpoint is public and includes the runner's stamp when logged in.
+        return passportApi
+          .club(r.clubId)
+          .then((detail: ClubDetail) =>
+            setMemento({ clubId: detail.club.id, name: detail.club.name, logoUrl: detail.club.logoUrl, stamped: !!detail.stamp })
+          )
+          .catch(() => undefined);
+      })
       .catch(() => setError("Run not found."));
   }, [runId]);
 
@@ -94,7 +125,7 @@ export default function RunDetail({ runId }: { runId: string }) {
       </p>
       {error && <p role="alert">{error}</p>}
       {!run && !error && <p>Loading…</p>}
-      {run && <RunDetailView run={run} />}
+      {run && <RunDetailView run={run} memento={memento ?? undefined} />}
     </main>
   );
 }

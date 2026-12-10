@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { passportApi, publicApi, type ClubDetail, type Edition, type PublicClub, type PublicRun } from "../lib/api";
 import { editionStatusLabel, editionStatusText, mapsUrl, runDateParts, runLongDate, timeWindow } from "../lib/text";
 import SiteHeader from "../SiteHeader";
+import SiteFooter from "../SiteFooter";
 
 // Public discovery pages (ticket #6), no login required, styled after the
 // rundex prototype: the list of all Run Clubs of the current Edition, the
@@ -43,6 +44,7 @@ export default function DiscoveryApp({ route }: { route: DiscoveryRoute }) {
         {route.name === "runs" && <RunsPage />}
         {route.name === "run" && <RunDetailPage id={route.id} />}
       </main>
+      <SiteFooter />
     </>
   );
 }
