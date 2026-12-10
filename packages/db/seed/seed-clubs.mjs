@@ -90,6 +90,9 @@ const EDITION = {
 };
 
 // Logos are static assets in apps/web/public/logos, served at /logos/<file>.
+// Each club also gets two runs (see RUN_SCHEDULE below): one this evening and
+// one in three days, so the upcoming-runs lists and the scan flow work right
+// after seeding.
 const CLUBS = [
   {
     id: "club-rheinufer",
@@ -98,6 +101,10 @@ const CLUBS = [
     logoUrl: "/logos/rheinufer.svg",
     username: "rheinufer",
     password: "rheinufer-dev",
+    runs: [
+      { title: "Sundowner am Rheinufer", meetingPoint: "Rheinufer, Burgplatz" },
+      { title: "Morgenlauf am Rhein", meetingPoint: "Rheinufer, Burgplatz" },
+    ],
   },
   {
     id: "club-altstadt",
@@ -106,6 +113,10 @@ const CLUBS = [
     logoUrl: "/logos/altstadt.svg",
     username: "altstadt",
     password: "altstadt-dev",
+    runs: [
+      { title: "Altstadt-Runde", meetingPoint: "Altstadt, Marktplatz" },
+      { title: "Lichterlauf durch die Altstadt", meetingPoint: "Altstadt, Marktplatz" },
+    ],
   },
   {
     id: "club-nachtlaeufer",
@@ -114,6 +125,10 @@ const CLUBS = [
     logoUrl: "/logos/nachtlaeufer.svg",
     username: "nachtlaeufer",
     password: "nachtlaeufer-dev",
+    runs: [
+      { title: "Nachtlauf durch die City", meetingPoint: "Königsallee, Jan-Wellem-Platz" },
+      { title: "Mitternachtsrunde", meetingPoint: "Königsallee, Jan-Wellem-Platz" },
+    ],
   },
   {
     id: "club-huegelpark",
@@ -122,8 +137,47 @@ const CLUBS = [
     logoUrl: "/logos/huegelpark.svg",
     username: "huegelpark",
     password: "huegelpark-dev",
+    runs: [
+      { title: "After-Work-Hügel", meetingPoint: "Hügelpark, Nordtor" },
+      { title: "Hügelpark-Trails", meetingPoint: "Hügelpark, Nordtor" },
+    ],
   },
 ];
+
+// Run schedule per club, relative to now (Europe/Berlin): run 1 this evening,
+// run 2 in three days — both upcoming (end_time in the future) after seeding.
+const RUN_SCHEDULE = [
+  { dayOffset: 0, startHour: 18, endHour: 20 },
+  { dayOffset: 3, startHour: 7, endHour: 9 },
+];
+
+const berlinDateTime = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Berlin",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23",
+});
+const berlinOffset = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Berlin", timeZoneName: "shortOffset" });
+
+/** Berlin wall-clock date and UTC offset for `date`, e.g. { date: "2026-12-09", offset: "+01:00" }. */
+function berlinDateAndOffset(date) {
+  const parts = Object.fromEntries(berlinDateTime.formatToParts(date).map((p) => [p.type, p.value]));
+  const tz = berlinOffset.formatToParts(date).find((p) => p.type === "timeZoneName").value; // "GMT+1"
+  let offset = "+00:00";
+  const m = tz.match(/^GMT([+-])(\d{1,2})(?::(\d{2}))?$/);
+  if (m) offset = `${m[1]}${m[2].padStart(2, "0")}:${m[3] ?? "00"}`;
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, offset };
+}
+
+/** ISO datetime at a Berlin wall-clock hour on the given day, e.g. "2026-12-09T18:00:00+01:00". */
+function berlinRunTime(dayOffset, hour, now) {
+  const { date, offset } = berlinDateAndOffset(new Date(now + dayOffset * 86_400_000));
+  return `${date}T${String(hour).padStart(2, "0")}:00:00${offset}`;
+}
 
 const sqlString = (value) => `'${String(value).replaceAll("'", "''")}'`;
 
@@ -135,11 +189,20 @@ async function seedSql() {
       `INSERT OR REPLACE INTO editions (id, city, start_date, end_date) VALUES (${sqlString(EDITION.id)}, ${sqlString(EDITION.city)}, ${sqlString(EDITION.startDate)}, ${sqlString(EDITION.endDate)})`
     );
   }
+  const now = Date.now();
   for (const club of CLUBS) {
     const passwordHash = await hashClubPassword(club.password);
     statements.push(
       `INSERT OR REPLACE INTO run_clubs (id, edition_id, name, description, logo_url, username, password_hash) VALUES (${sqlString(club.id)}, ${sqlString(EDITION.id)}, ${sqlString(club.name)}, ${sqlString(club.description)}, ${club.logoUrl ? sqlString(club.logoUrl) : "NULL"}, ${sqlString(club.username)}, ${sqlString(passwordHash)})`
     );
+    club.runs.forEach((run, i) => {
+      const startIso = berlinRunTime(RUN_SCHEDULE[i].dayOffset, RUN_SCHEDULE[i].startHour, now);
+      const endIso = berlinRunTime(RUN_SCHEDULE[i].dayOffset, RUN_SCHEDULE[i].endHour, now);
+      const runId = `run-${club.id}-${i + 1}`;
+      statements.push(
+        `INSERT OR REPLACE INTO runs (id, club_id, title, date, start_time, end_time, meeting_point, qr_token) VALUES (${sqlString(runId)}, ${sqlString(club.id)}, ${sqlString(run.title)}, ${sqlString(startIso.slice(0, 10))}, ${sqlString(startIso)}, ${sqlString(endIso)}, ${sqlString(run.meetingPoint)}, ${sqlString(`seed-${runId}`)})`
+      );
+    });
   }
   return statements.join(";\n") + ";\n";
 }
@@ -166,8 +229,8 @@ async function main() {
       stdio: "inherit",
     }
   );
-  console.log(`Seeded edition ${EDITION.id} and ${CLUBS.length} run clubs into ${remote ? "live" : "local"} D1:`);
-  for (const club of CLUBS) console.log(`  ${club.username} / ${club.password} (${club.name})`);
+  console.log(`Seeded edition ${EDITION.id}, ${CLUBS.length} run clubs and ${CLUBS.length * RUN_SCHEDULE.length} runs into ${remote ? "live" : "local"} D1:`);
+  for (const club of CLUBS) console.log(`  ${club.username} / ${club.password} (${club.name}, ${club.runs.length} runs)`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
