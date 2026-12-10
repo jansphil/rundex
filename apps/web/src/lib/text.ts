@@ -43,6 +43,30 @@ export function timeWindow(startTime: string, endTime: string): string {
   return `${startTime.slice(11, 16)}–${endTime.slice(11, 16)}`;
 }
 
+/** Month short name + day number of a run date (YYYY-MM-DD), for run row date blocks. */
+export function runDateParts(date: string): { month: string; day: string } {
+  const d = new Date(`${date}T12:00:00`);
+  return {
+    month: d.toLocaleDateString("en", { month: "short" }).toUpperCase(),
+    day: String(d.getDate()),
+  };
+}
+
+/** Long human date of a run (e.g. "Friday, March 6, 2027") from its YYYY-MM-DD date. */
+export function runLongDate(date: string): string {
+  return new Date(`${date}T12:00:00`).toLocaleDateString("en", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+/** Google Maps search URL for a meeting point address. */
+export function mapsUrl(meetingPoint: string): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(meetingPoint)}`;
+}
+
 /** Clear message for the ?auth=... redirect reason after a magic-link verify. */
 export function authMessage(reason: string): string {
   switch (reason) {

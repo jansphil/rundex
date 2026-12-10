@@ -4,6 +4,7 @@ import DiscoveryApp, { parseDiscoveryRoute, type DiscoveryRoute } from "./discov
 import PassportApp from "./passport/PassportApp";
 import { publicApi, runnerApi, type Edition, type Me } from "./lib/api";
 import { authMessage, editionHeading, editionStatusLabel, editionStatusText, tagline } from "./lib/text";
+import SiteHeader from "./SiteHeader";
 
 // Runner login/profile flow (ticket #3): request an email magic link, land
 // back via the verify redirect with a session cookie, see and set the
@@ -120,17 +121,25 @@ export default function App() {
   if (route.name !== "home") return <DiscoveryApp route={route} />;
 
   return (
-    <main>
-      <h1>rundex</h1>
-      <p>{tagline()}</p>
-      {edition && (
-        <p data-edition-status={edition.status}>
-          {editionHeading(edition)} · <strong>{editionStatusLabel(edition.status)}</strong>
-        </p>
-      )}
-      {edition && <p role="status">{editionStatusText(edition.status)}</p>}
-      <nav aria-label="Discovery">
-        <a href="#/clubs">Run clubs</a> · <a href="#/runs">Upcoming runs</a>
+    <>
+      <SiteHeader />
+      <main>
+      <div className="hero-login bleed">
+        <h1>
+          Gotta run <em>’em all.</em>
+        </h1>
+        <p className="lede">{tagline()} — explore the city with local run clubs and collect a stamp from every crew you run with.</p>
+        {edition && (
+          <p data-edition-status={edition.status}>
+            {editionHeading(edition)} · <strong>{editionStatusLabel(edition.status)}</strong>
+          </p>
+        )}
+        {edition && <p role="status">{editionStatusText(edition.status)}</p>}
+      </div>
+
+      <nav aria-label="Discovery" className="discovery-nav">
+        <a href="#/clubs">Run clubs</a>
+        <a href="#/runs">Upcoming runs</a>
       </nav>
 
       {notice && <p role="status">{notice}</p>}
@@ -139,7 +148,7 @@ export default function App() {
       {view === "loading" && <p>Loading…</p>}
 
       {view === "login" && (
-        <section aria-label="Log in">
+        <section aria-label="Log in" className="login-card">
           <h2>Log in as a Runner</h2>
           {sentTo ? (
             <div>
@@ -175,6 +184,7 @@ export default function App() {
       )}
 
       <ClubApp />
-    </main>
+      </main>
+    </>
   );
 }

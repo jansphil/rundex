@@ -17,7 +17,7 @@ export function StampDetailView({ detail }: { detail: ClubDetail }) {
   }
   const collectedDate = stamp.scannedAt.slice(0, 10);
   return (
-    <section aria-label="Stamp detail" className="stamp-detail" data-club={stamp.clubId}>
+    <section aria-label="Stamp detail" className="stamp-detail card" data-club={stamp.clubId}>
       {detail.club.logoUrl ? <img src={detail.club.logoUrl} alt="" className="club-logo vivid stamp-in" /> : null}
       <h2>{detail.club.name} — stamp</h2>
       <p>
@@ -54,7 +54,12 @@ export default function StampDetail({ clubId }: { clubId: string }) {
   return (
     <main>
       <p>
-        <a href="#/">← Back to passport</a>
+        <a className="back" href="#/">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M19 12H5m7-7-7 7 7 7" />
+          </svg>
+          Back to passport
+        </a>
       </p>
       {error && <p role="alert">{error}</p>}
       {!detail && !error && <p>Loading…</p>}

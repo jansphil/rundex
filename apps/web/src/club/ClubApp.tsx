@@ -24,9 +24,9 @@ export default function ClubApp() {
     setClub(null);
   };
 
-  if (loading) return <section aria-label="Run Club area">Loading…</section>;
+  if (loading) return <section aria-label="Run Club area" className="club-app">Loading…</section>;
   return (
-    <section aria-label="Run Club area">
+    <section aria-label="Run Club area" className="club-app">
       <h2>Run Club area</h2>
       {error && <p role="alert">{error}</p>}
       {club ? <ClubRuns club={club} onLogout={onLogout} setError={setError} /> : <ClubLogin onLogin={setClub} setError={setError} />}
