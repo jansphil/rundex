@@ -9,6 +9,14 @@ import { editionHeading } from "../lib/text";
 // ones vivid. Until the first stamp a dismissible hint explains scanning;
 // after the Edition ends the Passport is locked read-only.
 
+/** Progress line under the stamp count (prototype progress-message). */
+function progressMessage(collected: number, total: number): string {
+  const remaining = total - collected;
+  if (remaining === 0) return "All stamps collected. You ran them all!";
+  if (collected === 0) return `Your first stamp is waiting. ${remaining} clubs to discover.`;
+  return `${collected} collected, only ${remaining === 1 ? "one more" : `${remaining} more`} to go!`;
+}
+
 export function PassportHome({ passport, onSelectClub }: { passport: PassportBody; onSelectClub: (clubId: string) => void }) {
   const [hintDismissed, setHintDismissed] = useState(false);
   const showHint = passport.collected === 0 && !hintDismissed && !passport.locked;
@@ -24,6 +32,7 @@ export function PassportHome({ passport, onSelectClub }: { passport: PassportBod
           <p>Run together. Collect the memories.</p>
         </div>
 
+        <div className="layout">
         <div className="passport">
           {passport.edition && (
             <div className="passport-top">
@@ -33,7 +42,7 @@ export function PassportHome({ passport, onSelectClub }: { passport: PassportBod
                 </strong>{" "}
                 stamps collected
               </h2>
-              <p>Every club has a stamp with your name on it.</p>
+              <p>{progressMessage(passport.collected, passport.total)}</p>
               <p className="rally-dates">{editionHeading(passport.edition)}</p>
             </div>
           )}
@@ -56,6 +65,13 @@ export function PassportHome({ passport, onSelectClub }: { passport: PassportBod
               </button>
             </div>
           )}
+
+          <p className="passport-invitation">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+              <path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4" />
+            </svg>
+            <span>Tap a stamp to meet its club.</span>
+          </p>
 
           <ul className="stamps" aria-label="Run clubs of the edition">
             {passport.clubs.map((club) => (
@@ -81,6 +97,35 @@ export function PassportHome({ passport, onSelectClub }: { passport: PassportBod
             Scan to collect a stamp
           </a>
           <p className="hint">At a run club? Scan their QR code to collect the stamp.</p>
+        </div>
+
+        <aside className="side">
+          <h2>Good runs. Great company.</h2>
+          <p>Your next favorite running buddy might be waiting at a new club.</p>
+          <div className="steps">
+            <div className="step">
+              <b>1</b>
+              <div>
+                <strong>Find a club</strong>
+                <span>Choose an upcoming run.</span>
+              </div>
+            </div>
+            <div className="step">
+              <b>2</b>
+              <div>
+                <strong>Show up &amp; run</strong>
+                <span>All paces are welcome in this rally.</span>
+              </div>
+            </div>
+            <div className="step">
+              <b>3</b>
+              <div>
+                <strong>Scan &amp; collect</strong>
+                <span>Scan the club's QR code to add their stamp.</span>
+              </div>
+            </div>
+          </div>
+        </aside>
         </div>
       </div>
     </section>

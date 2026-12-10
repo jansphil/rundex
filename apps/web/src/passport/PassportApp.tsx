@@ -9,6 +9,7 @@ import RunDetail from "./RunDetail";
 import { ProfileView } from "./ProfileTab";
 import { useTheme, type Theme } from "./theme";
 import SiteHeader from "../SiteHeader";
+import SiteFooter from "../SiteFooter";
 
 // Runner-facing Passport app (spec issue #18, ADR-0002): the Passport is the
 // home screen; tabs for Passport, Runs, Camera (raised center button) and
@@ -103,6 +104,7 @@ export default function PassportApp({ profile, onProfileChange, onLogout }: { pr
         </a>
       </nav>
       </main>
+      <SiteFooter />
     </>
   );
 }
