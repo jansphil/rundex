@@ -8,6 +8,7 @@ import StampDetail from "./StampDetail";
 import RunDetail from "./RunDetail";
 import { ProfileView } from "./ProfileTab";
 import { useTheme, type Theme } from "./theme";
+import SiteHeader from "../SiteHeader";
 
 // Runner-facing Passport app (spec issue #18, ADR-0002): the Passport is the
 // home screen; tabs for Passport, Runs, Camera (raised center button) and
@@ -61,14 +62,15 @@ export default function PassportApp({ profile, onProfileChange, onLogout }: { pr
   const selectClub = (clubId: string) => navigate(`#/clubs/${encodeURIComponent(clubId)}`);
   const showStamp = (clubId: string) => navigate(`#/stamps/${encodeURIComponent(clubId)}`);
 
-  if (route.name === "club") return <ClubDetail clubId={route.id} onShowStamp={showStamp} />;
-  if (route.name === "stamp") return <StampDetail clubId={route.clubId} />;
-  if (route.name === "run") return <RunDetail runId={route.id} />;
+  if (route.name === "club") return <><SiteHeader /><ClubDetail clubId={route.id} onShowStamp={showStamp} /></>;
+  if (route.name === "stamp") return <><SiteHeader /><StampDetail clubId={route.clubId} /></>;
+  if (route.name === "run") return <><SiteHeader /><RunDetail runId={route.id} /></>;
 
   const tab = route.tab;
   return (
-    <main>
-      <h1>rundex</h1>
+    <>
+      <SiteHeader />
+      <main>
       {passportError && <p role="alert">{passportError}</p>}
 
       {tab === "passport" && passport && <PassportHome passport={passport} onSelectClub={selectClub} />}
@@ -94,12 +96,13 @@ export default function PassportApp({ profile, onProfileChange, onLogout }: { pr
           Runs
         </a>
         <a href="#/camera" className={`camera-tab ${tab === "camera" ? "active" : ""}`} data-tab="camera" aria-label="Scan QR code">
-          Camera
+          Scan
         </a>
         <a href="#/profile" className={tab === "profile" ? "active" : ""} data-tab="profile">
           Profile
         </a>
       </nav>
-    </main>
+      </main>
+    </>
   );
 }
