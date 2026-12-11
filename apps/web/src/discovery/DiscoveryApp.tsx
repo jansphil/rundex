@@ -241,7 +241,7 @@ export function RunList({ runs }: { runs: PublicRun[] }) {
         const { month, day } = runDateParts(run.date);
         return (
           <li key={run.id}>
-            <a className="run-link" href={`#/runs/${run.id}`}>
+            <a className="run-link" href={`#/clubs/${encodeURIComponent(run.clubId)}`}>
               <span className="run-date">
                 <span>{month}</span>
                 <strong>{day}</strong>

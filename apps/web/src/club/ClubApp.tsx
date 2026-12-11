@@ -175,7 +175,6 @@ function ClubRuns({
             <li key={run.id}>
               <strong>{run.title}</strong> · {run.date}, {run.startTime.slice(11, 16)}–{run.endTime.slice(11, 16)}{" "}
               {run.meetingPoint ? `· Meeting point: ${run.meetingPoint}` : ""}{" "}
-              <a className="qr-link" href={`/club/runs/${run.id}/qr`}>Show QR</a>{" "}
               <button type="button" onClick={() => startEdit(run)}>
                 Edit
               </button>{" "}

@@ -1,6 +1,6 @@
-import { useState } from "react";
 import type { PassportBody } from "../lib/api";
 import { editionHeading } from "../lib/text";
+import { StampShape } from "./StampShape";
 
 // Passport home screen (spec issue #18, user stories 1–6, 21), styled after
 // the rundex prototype: a maroon hero ("Gotta run 'em all.") holding the
@@ -17,9 +17,15 @@ function progressMessage(collected: number, total: number): string {
   return `${collected} collected, only ${remaining === 1 ? "one more" : `${remaining} more`} to go!`;
 }
 
-export function PassportHome({ passport, onSelectClub }: { passport: PassportBody; onSelectClub: (clubId: string) => void }) {
-  const [hintDismissed, setHintDismissed] = useState(false);
-  const showHint = passport.collected === 0 && !hintDismissed && !passport.locked;
+export function PassportHome({
+  passport,
+  onSelectClub,
+  onSimulate,
+}: {
+  passport: PassportBody;
+  onSelectClub: (clubId: string) => void;
+  onSimulate?: () => void;
+}) {
   const progress = passport.total > 0 ? Math.round((passport.collected / passport.total) * 100) : 0;
 
   return (
@@ -57,15 +63,6 @@ export function PassportHome({ passport, onSelectClub }: { passport: PassportBod
             </p>
           )}
 
-          {showHint && (
-            <div role="status" className="passport-hint">
-              <p>Scan a run club's QR code at a run to collect your first stamp.</p>
-              <button type="button" onClick={() => setHintDismissed(true)}>
-                Got it
-              </button>
-            </div>
-          )}
-
           <p className="passport-invitation">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
               <path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4" />
@@ -84,19 +81,25 @@ export function PassportHome({ passport, onSelectClub }: { passport: PassportBod
                   aria-label={club.stamped ? "Stamped run club" : "Unstamped run club"}
                   onClick={() => onSelectClub(club.id)}
                 >
-                  {club.logoUrl ? <img src={club.logoUrl} alt="" /> : <span className="passport-logo-placeholder" aria-hidden="true" />}
+                  {club.logoUrl ? (
+                    <StampShape logoUrl={club.logoUrl} stamped={club.stamped} />
+                  ) : (
+                    <span className="passport-logo-placeholder" aria-hidden="true" />
+                  )}
                 </button>
               </li>
             ))}
           </ul>
 
-          <a className="scan" href="#/camera">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M7 12h10" />
-            </svg>
-            Scan to collect a stamp
-          </a>
-          <p className="hint">At a run club? Scan their QR code to collect the stamp.</p>
+          {onSimulate && !passport.locked && (
+            <button type="button" className="scan" onClick={onSimulate}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M7 12h10" />
+              </svg>
+              Simulate stamp collection
+            </button>
+          )}
+          <p className="hint">Demo: collecting a stamp here is simulated and stored only in this browser.</p>
         </div>
 
         <aside className="side">

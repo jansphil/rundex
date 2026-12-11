@@ -5,15 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "prebuild": "node scripts/vendor-qrcode.mjs",
-    "build": "vite build",
     "preview": "vite preview",
-    "test": "npm run prebuild && vitest run",
-    "typecheck": "tsc -p tsconfig.json"
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "vite build"
   },
   "dependencies": {
     "@rundex/domain": "*",
-    "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

@@ -86,7 +86,7 @@ describe("club detail", () => {
 });
 
 describe("run list", () => {
-  it("lists upcoming runs with title, club, time window and meeting point, linking to the detail", () => {
+  it("lists upcoming runs with title, club, time window and meeting point, linking to the club", () => {
     const html = renderToStaticMarkup(<RunList runs={runs} />);
     expect(html).toContain("Morning run at the Rhine");
     expect(html).toContain("Evening run through the old town");
@@ -95,7 +95,7 @@ describe("run list", () => {
     expect(html).toContain("2027-03-06");
     expect(html).toContain("07:00–09:00");
     expect(html).toContain("Rheinufer, Burgplatz");
-    expect(html).toContain('href="#/runs/run-1"');
+    expect(html).toContain('href="#/clubs/club-a"');
   });
 });
 

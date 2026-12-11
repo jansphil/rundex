@@ -55,7 +55,7 @@ const CONFETTI: Array<[number, number, number]> = [
   [-73, -67, 325],
 ];
 
-function Celebration({ result, onDone }: { result: ScanResultBody; onDone: () => void }) {
+export function Celebration({ result, onDone }: { result: ScanResultBody; onDone: () => void }) {
   if (result.result !== "stamped" || !result.stamp) return null;
   return (
     <div className="celebration" role="dialog" aria-modal="true" aria-labelledby="celebration-title">
