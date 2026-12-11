@@ -2,7 +2,14 @@
 // Seeds the local dev D1 database with the current Edition and the run clubs
 // (Paobu seeds clubs directly in the database — there is no admin UI).
 //
-// Usage: npm run seed:clubs:local -w @rundex/db
+// Usage:
+//   npm run seed:clubs:local -w @rundex/db   # local D1 used by `wrangler dev`
+//   npm run seed:clubs -w @rundex/db         # live D1 (apps/worker/wrangler.toml)
+//   RUNDEX_EDITION_ID=edition-demo-2026-12 npm run seed:clubs -w @rundex/db
+//                                            # attach clubs to an existing edition
+//
+// WARNING: INSERT OR REPLACE overwrites the edition and club rows — against
+// the live DB this resets the seeded clubs' passwords to the -dev values.
 //
 // The PBKDF2 functions below are a plain-JS copy of packages/domain/src/password.ts
 // so this script runs on bare Node; packages/domain/test/password.test.ts
@@ -71,9 +78,21 @@ export async function verifyClubPassword(password, stored) {
 }
 
 // Dev-only club accounts. Paobu manages real credentials directly in the DB.
-const EDITION = { id: "edition-2027-03", city: "Düsseldorf", startDate: "2027-03-01", endDate: "2027-03-31" };
+// The edition defaults to the March 2027 Düsseldorf edition; set
+// RUNDEX_EDITION_ID to attach the clubs to an existing edition instead (the
+// app only shows clubs of the edition active today, so seeding the upcoming
+// 2027-03 edition leaves the live app unchanged until March).
+const EDITION = {
+  id: process.env.RUNDEX_EDITION_ID ?? "edition-2027-03",
+  city: "Düsseldorf",
+  startDate: "2027-03-01",
+  endDate: "2027-03-31",
+};
 
 // Logos are static assets in apps/web/public/logos, served at /logos/<file>.
+// Each club also gets two runs (see RUN_SCHEDULE below): one this evening and
+// one in three days, so the upcoming-runs lists and the scan flow work right
+// after seeding.
 const CLUBS = [
   {
     id: "club-rheinufer",
@@ -82,6 +101,10 @@ const CLUBS = [
     logoUrl: "/logos/rheinufer.svg",
     username: "rheinufer",
     password: "rheinufer-dev",
+    runs: [
+      { title: "Sundowner am Rheinufer", meetingPoint: "Rheinufer, Burgplatz" },
+      { title: "Morgenlauf am Rhein", meetingPoint: "Rheinufer, Burgplatz" },
+    ],
   },
   {
     id: "club-altstadt",
@@ -90,6 +113,10 @@ const CLUBS = [
     logoUrl: "/logos/altstadt.svg",
     username: "altstadt",
     password: "altstadt-dev",
+    runs: [
+      { title: "Altstadt-Runde", meetingPoint: "Altstadt, Marktplatz" },
+      { title: "Lichterlauf durch die Altstadt", meetingPoint: "Altstadt, Marktplatz" },
+    ],
   },
   {
     id: "club-nachtlaeufer",
@@ -98,6 +125,10 @@ const CLUBS = [
     logoUrl: "/logos/nachtlaeufer.svg",
     username: "nachtlaeufer",
     password: "nachtlaeufer-dev",
+    runs: [
+      { title: "Nachtlauf durch die City", meetingPoint: "Königsallee, Jan-Wellem-Platz" },
+      { title: "Mitternachtsrunde", meetingPoint: "Königsallee, Jan-Wellem-Platz" },
+    ],
   },
   {
     id: "club-huegelpark",
@@ -106,20 +137,72 @@ const CLUBS = [
     logoUrl: "/logos/huegelpark.svg",
     username: "huegelpark",
     password: "huegelpark-dev",
+    runs: [
+      { title: "After-Work-Hügel", meetingPoint: "Hügelpark, Nordtor" },
+      { title: "Hügelpark-Trails", meetingPoint: "Hügelpark, Nordtor" },
+    ],
   },
 ];
+
+// Run schedule per club, relative to now (Europe/Berlin): run 1 this evening,
+// run 2 in three days — both upcoming (end_time in the future) after seeding.
+const RUN_SCHEDULE = [
+  { dayOffset: 0, startHour: 18, endHour: 20 },
+  { dayOffset: 3, startHour: 7, endHour: 9 },
+];
+
+const berlinDateTime = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Berlin",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23",
+});
+const berlinOffset = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Berlin", timeZoneName: "shortOffset" });
+
+/** Berlin wall-clock date and UTC offset for `date`, e.g. { date: "2026-12-09", offset: "+01:00" }. */
+function berlinDateAndOffset(date) {
+  const parts = Object.fromEntries(berlinDateTime.formatToParts(date).map((p) => [p.type, p.value]));
+  const tz = berlinOffset.formatToParts(date).find((p) => p.type === "timeZoneName").value; // "GMT+1"
+  let offset = "+00:00";
+  const m = tz.match(/^GMT([+-])(\d{1,2})(?::(\d{2}))?$/);
+  if (m) offset = `${m[1]}${m[2].padStart(2, "0")}:${m[3] ?? "00"}`;
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, offset };
+}
+
+/** ISO datetime at a Berlin wall-clock hour on the given day, e.g. "2026-12-09T18:00:00+01:00". */
+function berlinRunTime(dayOffset, hour, now) {
+  const { date, offset } = berlinDateAndOffset(new Date(now + dayOffset * 86_400_000));
+  return `${date}T${String(hour).padStart(2, "0")}:00:00${offset}`;
+}
 
 const sqlString = (value) => `'${String(value).replaceAll("'", "''")}'`;
 
 async function seedSql() {
-  const statements = [
-    `INSERT OR REPLACE INTO editions (id, city, start_date, end_date) VALUES (${sqlString(EDITION.id)}, ${sqlString(EDITION.city)}, ${sqlString(EDITION.startDate)}, ${sqlString(EDITION.endDate)})`,
-  ];
+  const statements = [];
+  // With RUNDEX_EDITION_ID the edition already exists — don't overwrite its dates.
+  if (!process.env.RUNDEX_EDITION_ID) {
+    statements.push(
+      `INSERT OR REPLACE INTO editions (id, city, start_date, end_date) VALUES (${sqlString(EDITION.id)}, ${sqlString(EDITION.city)}, ${sqlString(EDITION.startDate)}, ${sqlString(EDITION.endDate)})`
+    );
+  }
+  const now = Date.now();
   for (const club of CLUBS) {
     const passwordHash = await hashClubPassword(club.password);
     statements.push(
       `INSERT OR REPLACE INTO run_clubs (id, edition_id, name, description, logo_url, username, password_hash) VALUES (${sqlString(club.id)}, ${sqlString(EDITION.id)}, ${sqlString(club.name)}, ${sqlString(club.description)}, ${club.logoUrl ? sqlString(club.logoUrl) : "NULL"}, ${sqlString(club.username)}, ${sqlString(passwordHash)})`
     );
+    club.runs.forEach((run, i) => {
+      const startIso = berlinRunTime(RUN_SCHEDULE[i].dayOffset, RUN_SCHEDULE[i].startHour, now);
+      const endIso = berlinRunTime(RUN_SCHEDULE[i].dayOffset, RUN_SCHEDULE[i].endHour, now);
+      const runId = `run-${club.id}-${i + 1}`;
+      statements.push(
+        `INSERT OR REPLACE INTO runs (id, club_id, title, date, start_time, end_time, meeting_point, qr_token) VALUES (${sqlString(runId)}, ${sqlString(club.id)}, ${sqlString(run.title)}, ${sqlString(startIso.slice(0, 10))}, ${sqlString(startIso)}, ${sqlString(endIso)}, ${sqlString(run.meetingPoint)}, ${sqlString(`seed-${runId}`)})`
+      );
+    });
   }
   return statements.join(";\n") + ";\n";
 }
@@ -131,19 +214,23 @@ async function main() {
   writeFileSync(file, sql);
   // Local D1 state is keyed by database_id: packages/db/wrangler.toml uses a
   // placeholder id, apps/worker/wrangler.toml the real one that `wrangler dev`
-  // serves. Set RUNDEX_WRANGLER_CONFIG=../../apps/worker/wrangler.toml (or run
-  // from apps/worker) to seed the database the dev worker actually reads.
-  const config = process.env.RUNDEX_WRANGLER_CONFIG;
+  // and the deployed worker use. --remote seeds the live database (no --local,
+  // worker config by default); locally it seeds the database the dev worker
+  // reads when RUNDEX_WRANGLER_CONFIG=../../apps/worker/wrangler.toml is set.
+  const remote = process.argv.includes("--remote");
+  const config = process.env.RUNDEX_WRANGLER_CONFIG ?? (remote ? "../../apps/worker/wrangler.toml" : undefined);
+  // wrangler 4.x defaults d1 execute to LOCAL — remote mode must say --remote
+  // explicitly, otherwise the seed silently lands in the local dev database.
   execFileSync(
     "npx",
-    ["wrangler", "d1", "execute", "rundex-db", "--local", ...(config ? ["--config", config] : []), "--file", file],
+    ["wrangler", "d1", "execute", "rundex-db", ...(remote ? ["--remote"] : ["--local"]), ...(config ? ["--config", config] : []), "--file", file],
     {
       cwd: new URL("..", import.meta.url),
       stdio: "inherit",
     }
   );
-  console.log(`Seeded edition ${EDITION.id} and ${CLUBS.length} run clubs into local D1:`);
-  for (const club of CLUBS) console.log(`  ${club.username} / ${club.password} (${club.name})`);
+  console.log(`Seeded edition ${EDITION.id}, ${CLUBS.length} run clubs and ${CLUBS.length * RUN_SCHEDULE.length} runs into ${remote ? "live" : "local"} D1:`);
+  for (const club of CLUBS) console.log(`  ${club.username} / ${club.password} (${club.name}, ${club.runs.length} runs)`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
