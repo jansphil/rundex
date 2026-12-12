@@ -121,9 +121,9 @@ const detail: ClubDetail = {
 };
 
 describe("club detail (stories 10, 15)", () => {
-  it("stamped club: stamp card on top, then details, then upcoming runs", () => {
+  it("stamped club: memento on top, then details, then upcoming runs", () => {
     const html = renderToStaticMarkup(<ClubDetailView detail={detail} />);
-    const stampIdx = html.indexOf("Stamp collected");
+    const stampIdx = html.indexOf("In your passport");
     const detailsIdx = html.indexOf("About this club");
     const runsIdx = html.indexOf("Upcoming runs");
     expect(stampIdx).toBeGreaterThanOrEqual(0);
@@ -138,7 +138,7 @@ describe("club detail (stories 10, 15)", () => {
 
   it("unstamped club: logo and name, upcoming runs above the fold, details card below, no stamp card", () => {
     const html = renderToStaticMarkup(<ClubDetailView detail={{ ...detail, stamp: null }} />);
-    expect(html).not.toContain("Stamp collected");
+    expect(html).not.toContain("In your passport");
     expect(html).toContain("Laufclub Rheinufer");
     expect(html.indexOf("Upcoming runs")).toBeLessThan(html.indexOf("About this club"));
     expect(html).toContain("Meeting point: Rheinufer, Burgplatz");

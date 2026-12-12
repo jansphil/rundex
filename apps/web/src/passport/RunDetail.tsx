@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { passportApi, publicApi, type ClubDetail, type PublicRun } from "../lib/api";
 import { mapsUrl, runLongDate, timeWindow } from "../lib/text";
+import { StampShape } from "./StampShape";
 
 /** Club passport status shown as a memento panel on the run page (prototype delight.js). */
 export interface RunMemento {
@@ -21,7 +22,7 @@ export function RunDetailView({ run, memento }: { run: PublicRun; memento?: RunM
     <article aria-label={`Run ${run.title}`}>
       {memento && (
         <aside className={`rundex-memento ${memento.stamped ? "collected" : "uncollected"}`} aria-label={`${memento.name} passport status`}>
-          <div className="rundex-memento-mark">{memento.logoUrl ? <img src={memento.logoUrl} alt="" /> : null}</div>
+          <div className="rundex-memento-mark">{<StampShape logoUrl={memento.logoUrl} stamped={memento.stamped} />}</div>
           <div className="rundex-memento-copy">
             <strong>{memento.name}</strong>
             <p>{memento.stamped ? "Stamp collected — this crew is in your passport." : "No stamp from this crew yet."}</p>
@@ -115,7 +116,7 @@ export default function RunDetail({ runId }: { runId: string }) {
   }, [runId]);
 
   return (
-    <main>
+    <main className="detail-main">
       <p>
         <a className="back" href="#/">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">

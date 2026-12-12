@@ -243,11 +243,6 @@ export default function App() {
       )}
       {edition && <p role="status">{editionStatusText(edition.status)}</p>}
 
-      <nav aria-label="Discovery" className="discovery-nav">
-        <a href="#/clubs">Run clubs</a>
-        <a href="#/runs">Upcoming runs</a>
-      </nav>
-
       <section className="welcome-intro" aria-label="About the rally">
         <div className="intro-heading">
           <h2>

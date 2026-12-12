@@ -156,13 +156,6 @@ export default function PassportApp({ profile, onProfileChange, onLogout }: { pr
       )}
       {tab === "passport" && !passport && !passportError && <p>Loading your passport…</p>}
       {tab === "runs" && <RunsTab onSelectClub={selectClub} />}
-      {tab === "passport" && (
-        <p className="logout-row">
-          <button type="button" onClick={onLogout}>
-            Log out
-          </button>
-        </p>
-      )}
 
       {simulateOpen && effectivePassport && (
         <div className="dialog-back open" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) { setSimulateOpen(false); setSimulateClub(null); } }}>
@@ -210,7 +203,7 @@ export default function PassportApp({ profile, onProfileChange, onLogout }: { pr
         </div>
       )}
       </main>
-      <SiteFooter />
+      <SiteFooter onLogout={onLogout} />
     </>
   );
 }

@@ -2179,22 +2179,6 @@ button[type="button"] {
   }
 }
 
-.logout-row {
-  margin-top: 40px;
-}
-
-.logout-row button {
-  background: transparent;
-  color: var(--muted);
-  border: 0;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  font-family: inherit;
-  font-size: 14px;
-  cursor: pointer;
-  padding: 8px 0;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .press-stamp,
   .press-impression,
@@ -2207,4 +2191,34 @@ button[type="button"] {
   .press-particle {
     display: none;
   }
+}
+
+/* Detail pages (club/run/stamp) use the prototype's narrower 940px column. */
+.detail-main {
+  max-width: 940px;
+  padding-bottom: 80px;
+}
+
+/* Footer-styled Log out action. */
+.footer-action {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-family: inherit;
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  font-weight: 900;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.footer-action:hover {
+  color: var(--ink);
+}
+
+.rundex-memento-mark .stamp-shape {
+  width: 56px;
+  height: 56px;
 }
