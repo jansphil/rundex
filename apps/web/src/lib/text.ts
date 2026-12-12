@@ -5,7 +5,10 @@ export function tagline(): string {
 }
 
 export function editionHeading(edition: Edition): string {
-  return `${edition.city} · ${edition.startDate} – ${edition.endDate}`;
+  // Local date formatting (not raw ISO): e.g. "Düsseldorf · March 1 – March 31".
+  const start = new Date(`${edition.startDate}T12:00:00`).toLocaleDateString("en", { day: "numeric", month: "long" });
+  const end = new Date(`${edition.endDate}T12:00:00`).toLocaleDateString("en", { day: "numeric", month: "long" });
+  return `${edition.city} · ${start} – ${end}`;
 }
 
 /**

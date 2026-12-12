@@ -141,12 +141,6 @@ main {
   color: var(--peach);
 }
 
-.passport-area .intro p {
-  color: var(--blush);
-  font-size: 18px;
-  margin: 0;
-}
-
 /* --- Passport card --- */
 
 .passport {
@@ -169,18 +163,26 @@ main {
 }
 
 .passport-top .rally-dates {
-  margin-top: 8px;
+  margin: 8px 0 0;
   color: var(--ink);
   font-size: 14px;
   font-weight: 700;
+}
+
+/* Progress bar with the collected/total count at its end. */
+.progress-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 24px 0 26px;
 }
 
 .progress {
   height: 8px;
   border-radius: 8px;
   background: var(--progress-track);
-  margin: 24px 0 27px;
   overflow: hidden;
+  flex: 1;
 }
 
 .progress i {
@@ -188,6 +190,19 @@ main {
   background: var(--ink-soft);
   height: 100%;
   transition: width 0.3s;
+}
+
+.progress-count {
+  flex: none;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.progress-count strong {
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 800;
 }
 
 /* Stamp grid: logo-only cells, dull when unstamped, vivid when stamped. */
@@ -1036,6 +1051,17 @@ button[type="button"] {
 .steps {
   display: grid;
   gap: 20px;
+  position: relative;
+}
+
+/* Vertical dotted line connecting the step numbers. */
+.steps::before {
+  content: "";
+  position: absolute;
+  left: 15px;
+  top: 18px;
+  bottom: 18px;
+  border-left: 2px dotted var(--salmon);
 }
 
 .step {
@@ -1045,6 +1071,8 @@ button[type="button"] {
 }
 
 .step b {
+  position: relative;
+  z-index: 1;
   background: var(--card);
   color: var(--ink);
   border-radius: 50%;
@@ -1067,20 +1095,14 @@ button[type="button"] {
   line-height: 1.4;
 }
 
-.passport-invitation {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: -5px 0 3px;
-  color: var(--ink);
-  font-size: 13px;
+.steps-note {
+  margin: 22px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--line-strong);
+  font-size: 14px;
   font-weight: 700;
-}
-
-.passport-invitation svg {
-  width: 17px;
-  height: 17px;
-  flex: none;
+  color: var(--ink-soft);
+  line-height: 1.5;
 }
 
 /* --- Celebration overlay after a successful scan --- */
@@ -1817,18 +1839,7 @@ button[type="button"] {
   color: var(--muted);
 }
 
-.site-footer .wordmark {
-  font-size: 22px;
-  font-weight: 900;
-  letter-spacing: -0.04em;
-  color: var(--ink);
-}
-
-.site-footer .wordmark span {
-  color: var(--salmon);
-}
-
-.site-footer > span:not(.wordmark) {
+.site-footer .tagline {
   font-size: 0.65rem;
   letter-spacing: 0.08em;
   font-weight: 900;

@@ -36,7 +36,6 @@ export function PassportHome({
           <h1>
             Gotta run <em>’em all.</em>
           </h1>
-          <p>Run together. Collect the memories.</p>
         </div>
 
         <div className="layout">
@@ -44,18 +43,21 @@ export function PassportHome({
           {passport.edition && (
             <div className="passport-top">
               <h2 className="passport-count" data-testid="stamp-count">
-                <strong>
-                  {passport.collected}/{passport.total}
-                </strong>{" "}
-                stamps collected
+                {progressMessage(passport.collected, passport.total)}
               </h2>
-              <p>{progressMessage(passport.collected, passport.total)}</p>
               <p className="rally-dates">{editionHeading(passport.edition)}</p>
             </div>
           )}
 
-          <div className="progress" aria-hidden="true">
-            <i style={{ width: `${progress}%` }} />
+          <div className="progress-row">
+            <div className="progress" aria-hidden="true">
+              <i style={{ width: `${progress}%` }} />
+            </div>
+            <span className="progress-count">
+              <strong>
+                {passport.collected}/{passport.total}
+              </strong>
+            </span>
           </div>
 
           {passport.locked && (
@@ -63,13 +65,6 @@ export function PassportHome({
               This edition has ended — your passport is locked read-only.
             </p>
           )}
-
-          <p className="passport-invitation">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-              <path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4" />
-            </svg>
-            <span>Tap a stamp to meet its club.</span>
-          </p>
 
           <ul className="stamps" aria-label="Run clubs of the edition">
             {passport.clubs.map((club) => (
@@ -128,6 +123,7 @@ export function PassportHome({
               </div>
             </div>
           </div>
+          <p className="steps-note">Collect all the stamps and you're eligible for prizes.</p>
         </aside>
         </div>
       </div>

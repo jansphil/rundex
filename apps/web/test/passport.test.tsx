@@ -41,11 +41,32 @@ const lockedPassport: PassportBody = {
 };
 
 describe("passport home (stories 1–6, 21)", () => {
-  it("shows the edition header and the stamp count", () => {
+  it("shows the edition header with local dates and the stamp count at the progress bar", () => {
     const html = renderToStaticMarkup(<PassportHome passport={oneStamp} onSelectClub={() => {}} />);
     expect(html).toContain("Düsseldorf");
-    expect(html).toContain("2027-03-01 – 2027-03-31");
+    expect(html).toContain("March 1 – March 31");
     expect(html).toContain("1/2");
+    expect(html).toContain('class="progress-count"');
+  });
+
+  it("heads the passport card with the motivational line, not a label", () => {
+    const html = renderToStaticMarkup(<PassportHome passport={oneStamp} onSelectClub={() => {}} />);
+    expect(html).toContain("1 collected, only one more to go!");
+    expect(html).not.toContain("Stamps collected");
+    expect(renderToStaticMarkup(<PassportHome passport={emptyPassport} onSelectClub={() => {}} />)).toContain(
+      "Your first stamp is waiting. 2 clubs to discover."
+    );
+  });
+
+  it("drops the intro subtitle and the tap-a-stamp invitation", () => {
+    const html = renderToStaticMarkup(<PassportHome passport={oneStamp} onSelectClub={() => {}} />);
+    expect(html).not.toContain("Run together. Collect the memories.");
+    expect(html).not.toContain("Tap a stamp to meet its club.");
+  });
+
+  it("mentions the prize eligibility after the steps", () => {
+    const html = renderToStaticMarkup(<PassportHome passport={oneStamp} onSelectClub={() => {}} />);
+    expect(html).toContain("eligible for prizes");
   });
 
   it("renders the logo-only grid with dull vs vivid cells and no club names", () => {
