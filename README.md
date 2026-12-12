@@ -34,6 +34,16 @@ cd apps/worker
 npx wrangler d1 migrations apply rundex-db --local
 ```
 
+For schema-only changes on the live database, applying the migrations is enough — no
+reseed needed (the seed uses `INSERT OR REPLACE` and would clobber changes):
+
+```sh
+cd apps/worker
+npx wrangler d1 migrations apply rundex-db
+```
+
+CI applies the migrations remotely on every deploy to `main` anyway.
+
 `wrangler dev` then serves the app at `http://127.0.0.1:8787/` and the
 health endpoint at `/api/health` (reports `ok` and the edition count from local D1).
 
@@ -62,7 +72,8 @@ worker serves via its assets binding). `run_clubs.logo_url` stores that path —
 add a new club logo by dropping the SVG there and reseeding.
 
 Club accounts then log in at `/` with their shared username + password and can
-create/edit/delete their own runs via `apps/web` (API: `/api/club/*` in
+create/edit/delete their own runs (title, date, start/end time, meeting point, optional
+distance and pace) via `apps/web` (API: `/api/club/*` in
 `apps/worker/src/club.ts`). Each run gets a unique QR scan token at creation.
 
 ## Test

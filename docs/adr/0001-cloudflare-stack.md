@@ -13,7 +13,7 @@ The web app runs entirely on Cloudflare's free tier: a single Worker serves the 
 ## Consequences
 
 - Magic links go out via **SMTP2GO** (free 300 emails/day, EU hosting, strong deliverability), with a console-log fallback in local dev when no API key is configured.
-- Repo layout is npm workspaces: `apps/web` (Vite + React SPA, client-side QR rendering), `apps/worker` (API + static assets, `wrangler.toml`), `packages/domain` (pure TS domain logic, unit-tested without infrastructure), `packages/db` (D1 migrations + queries).
+- Repo layout is npm workspaces: `apps/web` (Vite + React SPA), `apps/worker` (API + static assets, `wrangler.toml`), `packages/domain` (pure TS domain logic, unit-tested without infrastructure), `packages/db` (D1 migrations + queries).
 - Auth splits by persona: runners use single-use ~15-minute magic links with opaque HttpOnly-cookie sessions stored in D1; run clubs use a shared username + password hashed with WebCrypto (PBKDF2) in the Worker, resets done manually by Paobu in the DB.
 - Tests: `@cloudflare/vitest-pool-workers` for HTTP-level e2e tests against local in-memory D1, plain vitest for `packages/domain`.
 - Deploy: GitHub Actions on push to `main` via `wrangler deploy`; secrets only in GitHub Actions secrets. Production URL starts on `*.workers.dev`, moving to a subdomain of `paoburunning.com` (e.g. `rundex.paoburunning.com`) as a one-line `wrangler.toml` change.
