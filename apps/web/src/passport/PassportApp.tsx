@@ -134,7 +134,13 @@ export default function PassportApp({ profile, onProfileChange, onLogout }: { pr
     return (
       <>
         <SiteHeader />
-        <ClubDetail clubId={route.id} onShowStamp={showStamp} collecting={collecting === route.id} onCollectDone={() => setCollecting(null)} />
+        <ClubDetail
+          clubId={route.id}
+          onShowStamp={showStamp}
+          collecting={collecting === route.id}
+          onCollectDone={() => setCollecting(null)}
+          demoStamped={demoStamps.includes(route.id)}
+        />
       </>
     );
   if (route.name === "stamp") return <><SiteHeader /><StampDetail clubId={route.clubId} /></>;
