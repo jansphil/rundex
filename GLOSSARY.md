@@ -21,7 +21,7 @@ A person registered in the app who participates in the **Challenge** and collect
 _Avoid_: User, participant, athlete, member
 
 **Run**:
-A single running event organized by a **Run Club**, with a defined start and end time during which its **QR Code** is valid.
+A single running event organized by a **Run Club**, with a defined start and end time during which its **QR Code** is valid, plus an optional distance and pace description shown to runners.
 _Avoid_: Session, meetup, race
 
 **Meeting Point**:
