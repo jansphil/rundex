@@ -314,6 +314,18 @@ export function RunDetail({ run }: { run: PublicRun }) {
               <span className="label">Time</span>
               <span className="value">{timeWindow(run.startTime, run.endTime)}</span>
             </div>
+            {run.distance && (
+              <div className="fact">
+                <span className="label">Distance</span>
+                <span className="value">{run.distance}</span>
+              </div>
+            )}
+            {run.pace && (
+              <div className="fact">
+                <span className="label">Pace</span>
+                <span className="value">{run.pace}</span>
+              </div>
+            )}
           </div>
         </section>
         {run.meetingPoint && (
@@ -336,6 +348,8 @@ function RunFacts({ run }: { run: PublicRun }) {
   return (
     <p className="run-details">
       {run.date} · {timeWindow(run.startTime, run.endTime)} (Europe/Berlin)
+      {run.distance ? ` · ${run.distance}` : ""}
+      {run.pace ? ` · ${run.pace}` : ""}
       {run.meetingPoint ? ` · Meeting point: ${run.meetingPoint}` : ""}
     </p>
   );

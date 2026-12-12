@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { applyD1Migrations, env } from "cloudflare:test";
 import migrationSql from "../migrations/0001_initial.sql";
 import magicLinksSql from "../migrations/0002_magic_links.sql";
+import distancePaceSql from "../migrations/0006_run_distance_pace.sql";
 import {
   insertEdition,
   insertRunClub,
@@ -31,6 +32,13 @@ beforeAll(async () => {
     {
       name: "0002_magic_links.sql",
       queries: magicLinksSql
+        .split(";")
+        .map((q) => q.trim())
+        .filter(Boolean),
+    },
+    {
+      name: "0006_run_distance_pace.sql",
+      queries: distancePaceSql
         .split(";")
         .map((q) => q.trim())
         .filter(Boolean),

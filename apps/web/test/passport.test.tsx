@@ -73,6 +73,8 @@ const runs: PublicRun[] = [
     startTime: "2027-03-06T07:00:00+01:00",
     endTime: "2027-03-06T09:00:00+01:00",
     meetingPoint: "Rheinufer, Burgplatz",
+    distance: "5 km",
+    pace: "6:00–7:00 min/km",
     clubId: "club-a",
     clubName: "Laufclub Rheinufer",
   },

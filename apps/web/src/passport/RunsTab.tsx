@@ -34,6 +34,8 @@ export function RunsList({ edition, runs, onSelectClub }: { edition: Edition | n
                 <span className="run-host">{run.clubName}</span>
                 <p className="run-details">
                   {run.date} · {timeWindow(run.startTime, run.endTime)}
+                  {run.distance ? ` · ${run.distance}` : ""}
+                  {run.pace ? ` · ${run.pace}` : ""}
                   {run.meetingPoint ? ` · ${run.meetingPoint}` : ""}
                 </p>
               </div>

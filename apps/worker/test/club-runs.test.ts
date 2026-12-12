@@ -17,6 +17,8 @@ interface RunJson {
   startTime: string;
   endTime: string;
   meetingPoint: string | null;
+  distance: string | null;
+  pace: string | null;
   qrToken: string;
 }
 
@@ -83,6 +85,8 @@ const validRun = {
   startTime: "07:00",
   endTime: "09:00",
   meetingPoint: "Rheinufer, Burgplatz",
+  distance: "5 km",
+  pace: "6:00–7:00 min/km",
 };
 
 async function createRun(cookie: string, overrides: Record<string, unknown> = {}): Promise<{ status: number; body: RunJson | null }> {
@@ -160,6 +164,8 @@ describe("club run CRUD", () => {
       startTime: "2027-03-06T07:00:00+01:00",
       endTime: "2027-03-06T09:00:00+01:00",
       meetingPoint: "Rheinufer, Burgplatz",
+      distance: "5 km",
+      pace: "6:00–7:00 min/km",
     });
     expect(body!.id).toBeTruthy();
     expect(body!.qrToken).toMatch(/^[0-9a-f]{64}$/);
@@ -214,6 +220,8 @@ describe("club run CRUD", () => {
     const edited = (await edit.json()) as RunJson;
     expect(edited.title).toBe("Edited run");
     expect(edited.startTime).toBe("2027-03-06T18:00:00+01:00");
+    expect(edited.distance).toBe("5 km");
+    expect(edited.pace).toBe("6:00–7:00 min/km");
     expect(edited.qrToken).toBe(created.qrToken); // QR token is stable across edits
 
     const del = await SELF.fetch(`http://localhost/api/club/runs/${created.id}`, {

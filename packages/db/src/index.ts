@@ -49,6 +49,8 @@ export interface Run {
   startTime: string;
   endTime: string;
   meetingPoint: string | null;
+  distance: string | null;
+  pace: string | null;
   qrToken: string;
 }
 
@@ -60,6 +62,8 @@ export interface RunInput {
   startTime: string;
   endTime: string;
   meetingPoint?: string | null;
+  distance?: string | null;
+  pace?: string | null;
   qrToken: string;
 }
 
@@ -112,9 +116,9 @@ export async function insertRunner(db: D1Database, runner: RunnerInput): Promise
 export async function insertRun(db: D1Database, run: RunInput): Promise<void> {
   await db
     .prepare(
-      "INSERT INTO runs (id, club_id, title, date, start_time, end_time, meeting_point, qr_token) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+      "INSERT INTO runs (id, club_id, title, date, start_time, end_time, meeting_point, distance, pace, qr_token) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     )
-    .bind(run.id, run.clubId, run.title, run.date, run.startTime, run.endTime, run.meetingPoint ?? null, run.qrToken)
+    .bind(run.id, run.clubId, run.title, run.date, run.startTime, run.endTime, run.meetingPoint ?? null, run.distance ?? null, run.pace ?? null, run.qrToken)
     .run();
 }
 
@@ -160,6 +164,8 @@ interface RunRow {
   start_time: string;
   end_time: string;
   meeting_point: string | null;
+  distance: string | null;
+  pace: string | null;
   qr_token: string;
 }
 
@@ -172,12 +178,14 @@ function runFromRow(row: RunRow): Run {
     startTime: row.start_time,
     endTime: row.end_time,
     meetingPoint: row.meeting_point,
+    distance: row.distance,
+    pace: row.pace,
     qrToken: row.qr_token,
   };
 }
 
 /** Column list shared by every Run lookup (single source for runFromRow). */
-const RUN_SELECT = "SELECT id, club_id, title, date, start_time, end_time, meeting_point, qr_token FROM runs";
+const RUN_SELECT = "SELECT id, club_id, title, date, start_time, end_time, meeting_point, distance, pace, qr_token FROM runs";
 
 /**
  * Looks up a Run by its QR scan token. The token is the whole point of the
@@ -340,6 +348,8 @@ export interface RunPatch {
   startTime: string;
   endTime: string;
   meetingPoint?: string | null;
+  distance?: string | null;
+  pace?: string | null;
 }
 
 /** Updates a run scoped to its owning club. The QR token never changes. */
@@ -351,9 +361,9 @@ export async function updateRunForClub(
 ): Promise<void> {
   await db
     .prepare(
-      "UPDATE runs SET title = ?, date = ?, start_time = ?, end_time = ?, meeting_point = ? WHERE id = ? AND club_id = ?"
+      "UPDATE runs SET title = ?, date = ?, start_time = ?, end_time = ?, meeting_point = ?, distance = ?, pace = ? WHERE id = ? AND club_id = ?"
     )
-    .bind(patch.title, patch.date, patch.startTime, patch.endTime, patch.meetingPoint ?? null, runId, clubId)
+    .bind(patch.title, patch.date, patch.startTime, patch.endTime, patch.meetingPoint ?? null, patch.distance ?? null, patch.pace ?? null, runId, clubId)
     .run();
 }
 
@@ -430,6 +440,8 @@ export interface PublicRun {
   startTime: string;
   endTime: string;
   meetingPoint: string | null;
+  distance: string | null;
+  pace: string | null;
   clubId: string;
   clubName: string;
 }
@@ -441,6 +453,8 @@ interface PublicRunRow {
   start_time: string;
   end_time: string;
   meeting_point: string | null;
+  distance: string | null;
+  pace: string | null;
   club_id: string;
   club_name: string;
 }
@@ -453,13 +467,15 @@ function publicRunFromRow(row: PublicRunRow): PublicRun {
     startTime: row.start_time,
     endTime: row.end_time,
     meetingPoint: row.meeting_point,
+    distance: row.distance,
+    pace: row.pace,
     clubId: row.club_id,
     clubName: row.club_name,
   };
 }
 
 const PUBLIC_RUN_SELECT = `SELECT r.id, r.title, r.date, r.start_time, r.end_time, r.meeting_point,
-       r.club_id, c.name AS club_name
+       r.distance, r.pace, r.club_id, c.name AS club_name
   FROM runs r JOIN run_clubs c ON c.id = r.club_id`;
 
 /**

@@ -4,7 +4,7 @@ import { clubApi, type Club, type Run, type RunPayload } from "../lib/api";
 // Run Club area: shared username + password login, then create/edit/delete
 // the club's own runs. All times are local Europe/Berlin.
 
-const emptyForm: RunPayload = { title: "", date: "", startTime: "", endTime: "", meetingPoint: "" };
+const emptyForm: RunPayload = { title: "", date: "", startTime: "", endTime: "", meetingPoint: "", distance: "", pace: "" };
 
 export default function ClubApp() {
   const [club, setClub] = useState<Club | null>(null);
@@ -133,6 +133,8 @@ function ClubRuns({
       startTime: toTime(run.startTime),
       endTime: toTime(run.endTime),
       meetingPoint: run.meetingPoint ?? "",
+      distance: run.distance ?? "",
+      pace: run.pace ?? "",
     });
   };
 
@@ -187,6 +189,8 @@ function ClubRuns({
           {runs.map((run) => (
             <li key={run.id}>
               <strong>{run.title}</strong> · {run.date}, {run.startTime.slice(11, 16)}–{run.endTime.slice(11, 16)}{" "}
+              {run.distance ? `· ${run.distance}` : ""}
+              {run.pace ? `· ${run.pace}` : ""}
               {run.meetingPoint ? `· Meeting point: ${run.meetingPoint}` : ""}{" "}
               <button type="button" onClick={() => startEdit(run)}>
                 Edit
@@ -238,6 +242,22 @@ function ClubRuns({
             value={form.meetingPoint ?? ""}
             onChange={(e) => setForm({ ...form, meetingPoint: e.target.value })}
             placeholder="e.g. Rheinufer, Burgplatz"
+          />
+        </label>
+        <label>
+          Distance (optional)
+          <input
+            value={form.distance ?? ""}
+            onChange={(e) => setForm({ ...form, distance: e.target.value })}
+            placeholder="e.g. 5 km"
+          />
+        </label>
+        <label>
+          Pace (optional)
+          <input
+            value={form.pace ?? ""}
+            onChange={(e) => setForm({ ...form, pace: e.target.value })}
+            placeholder="e.g. 6:00–7:00 min/km"
           />
         </label>
         <button type="submit" disabled={busy}>
