@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { passportApi, type ClubDetail } from "../lib/api";
 import { runDateParts, timeWindow } from "../lib/text";
 import { StampShape } from "./StampShape";
@@ -20,21 +20,88 @@ const PRESS_PARTICLES: Array<[number, number, number]> = [
 function PressCollect({ detail, onDone }: { detail: ClubDetail; onDone: () => void }) {
   const [final, setFinal] = useState(false);
   const { club } = detail;
-  useEffect(() => {
-    if (final) return;
-    const t = window.setTimeout(() => {
+  const panelRef = useRef<HTMLElement>(null);
+  const stampRef = useRef<HTMLSpanElement>(null);
+  const finalMarkRef = useRef<HTMLDivElement>(null);
+  const copyRef = useRef<HTMLDivElement>(null);
+  const startedRef = useRef(false);
+
+  // Prototype club-press.js showFinal: the press slam hands off to a ghost of
+  // the stamp that flies (FLIP) into its final place in the memento panel,
+  // while the panel height and copy ease in. Skipped under reduced motion.
+  const finalize = useCallback(
+    (skipMotion: boolean) => {
+      if (startedRef.current) return;
+      startedRef.current = true;
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const start = stampRef.current?.getBoundingClientRect();
+      const startHeight = panelRef.current?.getBoundingClientRect().height ?? 0;
+      const ghost = stampRef.current?.cloneNode(true) as HTMLElement | undefined;
       setFinal(true);
       onDone();
-    }, 2400);
+      if (skipMotion || reduce || !start || !ghost) return;
+      window.requestAnimationFrame(() => {
+        const panel = panelRef.current;
+        const mark = finalMarkRef.current;
+        const copy = copyRef.current;
+        if (!panel || !mark || typeof panel.animate !== "function") return;
+        const end = mark.getBoundingClientRect();
+        const endHeight = panel.getBoundingClientRect().height;
+        ghost.setAttribute("aria-hidden", "true");
+        Object.assign(ghost.style, {
+          position: "fixed",
+          left: `${start.left}px`,
+          top: `${start.top}px`,
+          width: `${start.width}px`,
+          height: `${start.height}px`,
+          zIndex: "30",
+          pointerEvents: "none",
+          margin: "0",
+        });
+        document.body.appendChild(ghost);
+        mark.style.visibility = "hidden";
+        panel.animate([{ height: `${startHeight}px` }, { height: `${endHeight}px` }], {
+          duration: 650,
+          easing: "cubic-bezier(.16,1,.3,1)",
+        });
+        copy?.animate(
+          [
+            { opacity: 0, transform: "translateY(8px)" },
+            { opacity: 1, transform: "translateY(0)" },
+          ],
+          { duration: 450, delay: 150, easing: "ease-out", fill: "both" }
+        );
+        const scale = mark.offsetWidth / start.width;
+        const dx = end.left + end.width / 2 - (start.left + start.width / 2);
+        const dy = end.top + end.height / 2 - (start.top + start.height / 2);
+        const flight = ghost.animate(
+          [
+            { transform: "translate(0,0) scale(1) rotate(0deg)" },
+            { transform: `translate(${dx}px,${dy}px) scale(${scale}) rotate(-7deg)` },
+          ],
+          { duration: 650, easing: "cubic-bezier(.16,1,.3,1)", fill: "forwards" }
+        );
+        const finish = () => {
+          ghost.remove();
+          mark.style.visibility = "";
+        };
+        flight.finished.then(finish, finish);
+      });
+    },
+    [onDone]
+  );
+
+  useEffect(() => {
+    const t = window.setTimeout(() => finalize(false), 2400);
     return () => window.clearTimeout(t);
-  }, [final, onDone]);
+  }, [finalize]);
 
   if (!final) {
     return (
-      <aside className="rundex-memento pressing" aria-label={`${club.name} passport status`}>
+      <aside className="rundex-memento pressing" ref={panelRef} aria-label={`${club.name} passport status`}>
         <div className="press-stage" aria-hidden="true">
           <span className="press-impression" />
-          <span className="press-stamp">
+          <span className="press-stamp" ref={stampRef}>
             <StampShape logoUrl={club.logoUrl} stamped={true} />
           </span>
           {PRESS_PARTICLES.map(([x, y, r], i) => (
@@ -45,18 +112,18 @@ function PressCollect({ detail, onDone }: { detail: ClubDetail; onDone: () => vo
           <div className="press-copy">Stamp collected!</div>
           <p className="press-sub">{club.name} is joining your passport.</p>
         </div>
-        <button type="button" className="press-skip" onClick={() => { setFinal(true); onDone(); }}>
+        <button type="button" className="press-skip" onClick={() => finalize(true)}>
           Skip animation
         </button>
       </aside>
     );
   }
   return (
-    <aside className="rundex-memento collected" aria-label={`${club.name} passport status`}>
-      <div className="rundex-memento-mark">
+    <aside className="rundex-memento collected" ref={panelRef} aria-label={`${club.name} passport status`}>
+      <div className="rundex-memento-mark" ref={finalMarkRef}>
         <StampShape logoUrl={club.logoUrl} stamped={true} />
       </div>
-      <div className="rundex-memento-copy">
+      <div className="rundex-memento-copy" ref={copyRef}>
         <strong>In your passport</strong>
         <p>Collected {new Date().toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric" })}.</p>
         <a href="#/">See your passport</a>
