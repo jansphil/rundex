@@ -6,10 +6,10 @@ describe("placeholder UI text", () => {
     expect(tagline()).toBe("gotta run 'em all");
   });
 
-  it("heads the current edition with city and dates", () => {
+  it("heads the current edition with city and locally formatted dates", () => {
     expect(
       editionHeading({ id: "edition-2027-03", city: "Düsseldorf", startDate: "2027-03-01", endDate: "2027-03-31" })
-    ).toBe("Düsseldorf · 2027-03-01 – 2027-03-31");
+    ).toBe("Düsseldorf · March 1 – March 31");
   });
 });
 
