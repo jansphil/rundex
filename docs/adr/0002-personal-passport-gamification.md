@@ -10,7 +10,7 @@ The runner experience is built around a personal **Passport** — a logo-only gr
 
 ## Consequences
 
-- The Passport is the runner's home screen; runs discovery, scanning, and profile are separate tabs.
+- The Passport is the runner's home screen; upcoming runs are listed underneath it, and club/run details open as hash-routed pages (`#/clubs/:id`, `#/runs/:id`) — there is no tab bar or bottom navigation.
 - Club identity on the grid relies on recognizable logos — club logos must be distinctive enough to identify by sight.
 - Motivational feedback is a fixed, hard-coded message pool cycled in order, one message per collected stamp.
 - Post-edition, the Passport locks read-only; no completion banner or prize UI is ever shown in the app.
