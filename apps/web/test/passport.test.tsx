@@ -60,14 +60,6 @@ describe("passport home (stories 1–6, 21)", () => {
     expect(html).not.toContain("Altstadt");
   });
 
-  it("shows the dismissible empty-state hint only before the first stamp", () => {
-    const empty = renderToStaticMarkup(<PassportHome passport={emptyPassport} onSelectClub={() => {}} />);
-    expect(empty).toContain("QR code");
-    expect(empty).toContain("Got it");
-    const started = renderToStaticMarkup(<PassportHome passport={oneStamp} onSelectClub={() => {}} />);
-    expect(started).not.toContain("Got it");
-  });
-
   it("locks read-only when the edition has ended", () => {
     const html = renderToStaticMarkup(<PassportHome passport={lockedPassport} onSelectClub={() => {}} />);
     expect(html).toContain("locked read-only");

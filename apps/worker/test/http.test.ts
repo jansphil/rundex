@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { clearSessionCookie, escapeHtml, getCookie, redirect, sessionCookie, sha256Hex } from "../src/http";
 
 // Unit seam for the shared worker HTTP helpers (apps/worker/src/http.ts) that
-// the auth/club/scan/qrView handlers all use. The workers pool runs these in
+// the auth/club/scan handlers all use. The workers pool runs these in
 // workerd like the e2e tests.
 
 describe("shared http helpers", () => {

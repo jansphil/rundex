@@ -245,42 +245,69 @@ main {
   cursor: pointer;
 }
 
-.stamp-link img {
-  width: 96px;
-  height: 96px;
-  object-fit: contain;
+.stamp-shape {
+  width: 104px;
+  height: 104px;
   transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.stamp-edge {
+  fill: var(--card);
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+
+.stamp-face {
+  fill: #fff;
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+
+:root[data-theme="dark"] .stamp-face {
+  fill: var(--card-warm);
+}
+
+.stamp-logo {
+  clip-path: circle(19px at 60px 60px);
+}
+
+.stamp-word {
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  fill: var(--ink);
+}
+
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .stamp-link:hover img {
+  .stamp-link:hover .stamp-shape {
     transform: rotate(6deg);
   }
 }
 
-.stamp:nth-child(6n + 1) .stamp-link img {
+.stamp:nth-child(6n + 1) .stamp-link .stamp-shape {
   transform: rotate(-9deg);
 }
-.stamp:nth-child(6n + 2) .stamp-link img {
+.stamp:nth-child(6n + 2) .stamp-link .stamp-shape {
   transform: rotate(7deg);
 }
-.stamp:nth-child(6n + 3) .stamp-link img {
+.stamp:nth-child(6n + 3) .stamp-link .stamp-shape {
   transform: rotate(-5deg);
 }
-.stamp:nth-child(6n + 4) .stamp-link img {
+.stamp:nth-child(6n + 4) .stamp-link .stamp-shape {
   transform: rotate(8deg);
 }
-.stamp:nth-child(6n + 5) .stamp-link img {
+.stamp:nth-child(6n + 5) .stamp-link .stamp-shape {
   transform: rotate(-7deg);
 }
-.stamp:nth-child(6n) .stamp-link img {
+.stamp:nth-child(6n) .stamp-link .stamp-shape {
   transform: rotate(6deg);
 }
 
-.stamp-link[data-stamped="false"] img,
+.stamp-link[data-stamped="false"] .stamp-shape,
 .club-logo.dull {
   filter: grayscale(1);
-  opacity: 0.28;
+  opacity: 0.35;
 }
 
 .stamp-empty {
@@ -973,7 +1000,11 @@ button[type="button"] {
     min-height: 92px;
   }
 
-  .stamp-link img,
+  .stamp-shape {
+    width: 88px;
+    height: 88px;
+  }
+
   .passport-logo-placeholder {
     width: 80px;
     height: 80px;
@@ -1893,6 +1924,77 @@ button[type="button"] {
   font-weight: 900;
 }
 
+/* --- Simulate-collection dialog (prototype demo) --- */
+
+.dialog-back {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: rgba(40, 23, 21, 0.55);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.dialog-back.open {
+  display: flex;
+}
+
+.dialog {
+  width: min(440px, 100%);
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 28px;
+  color: var(--text);
+}
+
+.dialog h2 {
+  font-size: 25px;
+  font-weight: 800;
+  margin: 0 0 10px;
+}
+
+.dialog p {
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.dialog button.choice {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: var(--card-warm);
+  border: 0;
+  border-radius: 8px;
+  padding: 14px;
+  margin: 8px 0;
+  color: var(--text);
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.dialog button.choice:hover {
+  background: var(--line-strong);
+}
+
+.dialog .close {
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  margin-top: 12px;
+  color: var(--ink);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* Upcoming runs underneath the passport on the home tab. */
+.passport-runs {
+  margin-top: 48px;
+}
+
 /* --- Club workspace (admin design) --- */
 
 .club-app .login-form {
@@ -1944,11 +2046,6 @@ button[type="button"] {
   border-radius: var(--radius);
   padding: 24px 28px;
   margin-bottom: 20px;
-}
-
-.club-app .qr-link {
-  font-weight: 800;
-  text-underline-offset: 3px;
 }
 
 /* --- Responsive additions --- */
