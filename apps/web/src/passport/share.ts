@@ -38,13 +38,13 @@ export async function renderPassportImage(passport: PassportBody, runnerName: st
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas 2D is not available");
 
-  const dark = document.documentElement.dataset.theme === "dark";
-  ctx.fillStyle = dark ? "#16181d" : "#ffffff";
+  // Light-only design: the shared passport image is always on white.
+  ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, width, height);
-  ctx.fillStyle = dark ? "#f5f6f8" : "#16181d";
-  ctx.font = "bold 28px system-ui, sans-serif";
+  ctx.fillStyle = "#6b3029";
+  ctx.font = "bold 28px 'Nunito Sans', system-ui, sans-serif";
   ctx.fillText(runnerName, GAP, 48);
-  ctx.font = "20px system-ui, sans-serif";
+  ctx.font = "20px 'Nunito Sans', system-ui, sans-serif";
   const edition = passport.edition;
   ctx.fillText(edition ? editionHeading(edition) : "rundex", GAP, 80);
   ctx.fillText(`${passport.collected}/${passport.total} stamps`, GAP, 110);
@@ -53,12 +53,12 @@ export async function renderPassportImage(passport: PassportBody, runnerName: st
     clubs.map(async (club, i) => {
       const x = GAP + (i % COLS) * (CELL + GAP);
       const y = headerHeight + Math.floor(i / COLS) * (CELL + GAP);
-      ctx.fillStyle = dark ? "#262a31" : "#eef0f3";
+      ctx.fillStyle = "#f4efed";
       ctx.fillRect(x, y, CELL, CELL);
       const img = await loadLogo(club.logoUrl);
       if (img) {
         if (!club.stamped) {
-          // Dull: grey/dimmed in both themes; vivid stamps stay full-color.
+          // Dull: grey/dimmed; vivid stamps stay full-color.
           ctx.save();
           ctx.globalAlpha = 0.35;
           ctx.filter = "grayscale(1)";

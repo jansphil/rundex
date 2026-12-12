@@ -21,33 +21,8 @@
   --focus-warm: #b45447;
   --selection: #e8c5c0;
   --progress-track: #eadedc;
-  --tab-bg: #fdfbfa;
   --shadow: 0 12px 35px rgba(0, 0, 0, 0.08);
   --radius: 16px;
-}
-
-:root[data-theme="dark"] {
-  --ink: #f2dedb;
-  --ink-deep: #ffffff;
-  --ink-soft: #f1bd86;
-  --text: #f5eae8;
-  --muted: #d8c2be;
-  --faint: #c9a9a3;
-  --paper: #221715;
-  --card: #2e1e1b;
-  --card-warm: #3a2622;
-  --card-blush: #33211e;
-  --line: #452e2a;
-  --line-strong: #553832;
-  --salmon: #e09a80;
-  --peach: #f1bd86;
-  --blush: #d8b4ab;
-  --focus: #e8a84e;
-  --focus-warm: #e8a84e;
-  --selection: #6b3029;
-  --progress-track: #452e2a;
-  --tab-bg: #2a1b18;
-  --shadow: 0 12px 35px rgba(0, 0, 0, 0.45);
 }
 
 * {
@@ -93,7 +68,7 @@ h3 {
 main {
   max-width: 1064px;
   margin: 0 auto;
-  padding: 36px 28px 120px;
+  padding: 36px 28px 60px;
 }
 
 /* --- Brand header --- */
@@ -252,30 +227,22 @@ main {
 }
 
 .stamp-edge {
-  fill: var(--card);
+  fill: #fff;
   stroke: var(--ink);
   stroke-width: 2.5;
 }
 
 .stamp-face {
   fill: #fff;
-  stroke: var(--line-strong);
+  stroke: var(--salmon);
   stroke-width: 1.5;
   stroke-dasharray: 3 3;
 }
 
-:root[data-theme="dark"] .stamp-face {
-  fill: var(--card-warm);
-}
-
-.stamp-logo {
-  clip-path: circle(19px at 60px 60px);
-}
-
 .stamp-word {
-  font-size: 8.5px;
+  font-size: 8px;
   font-weight: 900;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   fill: var(--ink);
 }
 
@@ -394,50 +361,6 @@ main {
   animation: stamp-in 0.45s ease-out;
 }
 
-/* --- Bottom tab bar with raised center scan button --- */
-
-.tab-bar {
-  position: fixed;
-  z-index: 5;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(12px, 5vw, 64px);
-  padding: 10px 20px calc(10px + env(safe-area-inset-bottom));
-  background: var(--tab-bg);
-  box-shadow: 0 -4px 22px rgba(0, 0, 0, 0.08);
-}
-
-.tab-bar a {
-  display: grid;
-  place-items: center;
-  color: var(--ink);
-  font-weight: 700;
-  font-size: 14px;
-  text-decoration: none;
-  padding: 12px;
-  border-radius: 10px;
-}
-
-.tab-bar a.active {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-.tab-bar .camera-tab {
-  width: 56px;
-  height: 56px;
-  padding: 0;
-  transform: translateY(-14px);
-  background: var(--ink);
-  color: #fff;
-  border-radius: 50%;
-  box-shadow: 0 6px 18px rgba(107, 48, 41, 0.4);
-}
-
 /* --- Run rows (runs tab, club detail, discovery) --- */
 
 .runs-list,
@@ -501,10 +424,6 @@ main {
   color: #4b4140;
   font-weight: 700;
   font-size: 14px;
-}
-
-:root[data-theme="dark"] .run-host {
-  color: var(--text);
 }
 
 .run-details {
@@ -966,7 +885,7 @@ button[type="button"] {
 
 @media (max-width: 720px) {
   main {
-    padding: 26px 18px 110px;
+    padding: 26px 18px 60px;
   }
 
   .site-header {

@@ -1,25 +1,19 @@
 import { useState } from "react";
 import type { Me, PassportBody } from "../lib/api";
 import { sharePassport } from "./share";
-import { themeLabel, type Theme } from "./theme";
 
-// Profile tab (spec issue #18, user stories 18–20): name, email, a Share
-// passport action, logout, and the dark/light mode toggle (follows the system
-// theme unless overridden).
+// Profile tab (spec issue #18, user stories 18–19): name, email, a Share
+// passport action, and logout.
 
 export function ProfileView({
   profile,
   onProfileChange,
   passport,
-  theme,
-  onCycleTheme,
   onLogout,
 }: {
   profile: Me;
   onProfileChange: (profile: Me) => void;
   passport: PassportBody | null;
-  theme: Theme;
-  onCycleTheme: () => void;
   onLogout: () => void;
 }) {
   const [sharing, setSharing] = useState(false);
@@ -90,11 +84,6 @@ export function ProfileView({
         {sharing ? "Preparing…" : "Share passport"}
       </button>
       {shareError && <p role="alert">{shareError}</p>}
-      <p>
-        <button type="button" onClick={onCycleTheme} aria-label="Toggle dark/light mode">
-          Theme: {themeLabel(theme)}
-        </button>
-      </p>
       <button type="button" onClick={onLogout}>
         Log out
       </button>

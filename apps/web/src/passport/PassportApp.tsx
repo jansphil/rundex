@@ -7,7 +7,6 @@ import ClubDetail from "./ClubDetail";
 import StampDetail from "./StampDetail";
 import RunDetail from "./RunDetail";
 import { ProfileView } from "./ProfileTab";
-import { useTheme, type Theme } from "./theme";
 import SiteHeader from "../SiteHeader";
 import SiteFooter from "../SiteFooter";
 
@@ -36,8 +35,6 @@ export function parsePassportRoute(hash: string): Route {
   return { name: "tabs", tab: "passport" };
 }
 
-const THEME_CYCLE: Record<Theme, Theme> = { system: "light", light: "dark", dark: "system" };
-
 // Demo-only simulated stamp collection (prototype behavior): collected demo
 // stamps live in this browser's localStorage and are merged over the API
 // passport. The QR display page is gone, so collecting is simulated here.
@@ -56,7 +53,6 @@ export default function PassportApp({ profile, onProfileChange, onLogout }: { pr
   const [route, setRoute] = useState<Route>(() => parsePassportRoute(window.location.hash));
   const [passport, setPassport] = useState<PassportBody | null>(null);
   const [passportError, setPassportError] = useState<string | null>(null);
-  const [theme, setTheme] = useTheme();
   // Public club list (names for the simulate dialog) and upcoming runs shown
   // underneath the passport on the home tab.
   const [clubs, setClubs] = useState<PublicClub[]>([]);
@@ -139,30 +135,8 @@ export default function PassportApp({ profile, onProfileChange, onLogout }: { pr
       {tab === "runs" && <RunsTab onSelectClub={selectClub} />}
       {tab === "camera" && <CameraTab locked={passport?.locked ?? false} onShowStamp={showStamp} />}
       {tab === "profile" && (
-        <ProfileView
-          profile={profile}
-          onProfileChange={onProfileChange}
-          passport={passport}
-          theme={theme}
-          onCycleTheme={() => setTheme(THEME_CYCLE[theme])}
-          onLogout={onLogout}
-        />
+        <ProfileView profile={profile} onProfileChange={onProfileChange} passport={passport} onLogout={onLogout} />
       )}
-
-      <nav aria-label="Tabs" className="tab-bar">
-        <a href="#/" className={tab === "passport" ? "active" : ""} data-tab="passport">
-          Passport
-        </a>
-        <a href="#/runs" className={tab === "runs" ? "active" : ""} data-tab="runs">
-          Runs
-        </a>
-        <a href="#/camera" className={`camera-tab ${tab === "camera" ? "active" : ""}`} data-tab="camera" aria-label="Scan QR code">
-          Scan
-        </a>
-        <a href="#/profile" className={tab === "profile" ? "active" : ""} data-tab="profile">
-          Profile
-        </a>
-      </nav>
 
       {simulateOpen && effectivePassport && (
         <div className="dialog-back open" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) setSimulateOpen(false); }}>
