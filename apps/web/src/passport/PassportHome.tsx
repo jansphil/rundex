@@ -21,10 +21,12 @@ export function PassportHome({
   passport,
   onSelectClub,
   onSimulate,
+  justCollected,
 }: {
   passport: PassportBody;
   onSelectClub: (clubId: string) => void;
   onSimulate?: () => void;
+  justCollected?: string | null;
 }) {
   const progress = passport.total > 0 ? Math.round((passport.collected / passport.total) * 100) : 0;
 
@@ -72,7 +74,7 @@ export function PassportHome({
 
           <ul className="stamps" aria-label="Run clubs of the edition">
             {passport.clubs.map((club) => (
-              <li key={club.id} className="stamp">
+              <li key={club.id} className={`stamp${justCollected === club.id ? " just-collected" : ""}`}>
                 <button
                   type="button"
                   className="stamp-link"

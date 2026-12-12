@@ -32,6 +32,7 @@ export function RunDetailView({ run, memento }: { run: PublicRun; memento?: RunM
         </aside>
       )}
       <div className="run-hero">
+        {memento?.logoUrl ? <img src={memento.logoUrl} alt="" className="club-logo vivid" /> : null}
         <div>
           <h1>{run.title}</h1>
           <p className="club-name">
