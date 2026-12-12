@@ -1,6 +1,69 @@
 import { useEffect, useState } from "react";
 import { passportApi, type ClubDetail } from "../lib/api";
 import { runDateParts, timeWindow } from "../lib/text";
+import { StampShape } from "./StampShape";
+
+// Prototype collect animation (club-press.js): when a stamp is simulated, the
+// club page's memento panel slams the stamp in (press-impact), rings out
+// and bursts particles, then finalizes into the collected state.
+const PRESS_PARTICLES: Array<[number, number, number]> = [
+  [0, -82, 20],
+  [72, -58, 55],
+  [96, 0, 95],
+  [72, 65, 145],
+  [0, 85, 190],
+  [-72, 65, 235],
+  [-96, 0, 280],
+  [-72, -58, 325],
+];
+
+function PressCollect({ detail, onDone }: { detail: ClubDetail; onDone: () => void }) {
+  const [final, setFinal] = useState(false);
+  const { club } = detail;
+  useEffect(() => {
+    if (final) return;
+    const t = window.setTimeout(() => {
+      setFinal(true);
+      onDone();
+    }, 2400);
+    return () => window.clearTimeout(t);
+  }, [final, onDone]);
+
+  if (!final) {
+    return (
+      <aside className="rundex-memento pressing" aria-label={`${club.name} passport status`}>
+        <div className="press-stage" aria-hidden="true">
+          <span className="press-impression" />
+          <span className="press-stamp">
+            <StampShape logoUrl={club.logoUrl} stamped={true} />
+          </span>
+          {PRESS_PARTICLES.map(([x, y, r], i) => (
+            <span key={i} className="press-particle" style={{ ["--x" as never]: `${x}px`, ["--y" as never]: `${y}px`, ["--r" as never]: `${r}deg` }} />
+          ))}
+        </div>
+        <div role="status" aria-live="polite">
+          <div className="press-copy">Stamp collected!</div>
+          <p className="press-sub">{club.name} is joining your passport.</p>
+        </div>
+        <button type="button" className="press-skip" onClick={() => { setFinal(true); onDone(); }}>
+          Skip animation
+        </button>
+      </aside>
+    );
+  }
+  return (
+    <aside className="rundex-memento collected" aria-label={`${club.name} passport status`}>
+      <div className="rundex-memento-mark">
+        <StampShape logoUrl={club.logoUrl} stamped={true} />
+      </div>
+      <div className="rundex-memento-copy">
+        <strong>In your passport</strong>
+        <p>Collected {new Date().toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric" })}.</p>
+        <a href="#/">See your passport</a>
+      </div>
+    </aside>
+  );
+}
 
 // Club detail page (spec issue #18, user stories 9–10, 15), styled after the
 // prototype club page: hero with the tilted club logo and name, upcoming runs
@@ -33,7 +96,17 @@ export function StampCard({ detail, onShowStamp }: { detail: ClubDetail; onShowS
   );
 }
 
-export function ClubDetailView({ detail, onShowStamp }: { detail: ClubDetail; onShowStamp?: (clubId: string) => void }) {
+export function ClubDetailView({
+  detail,
+  onShowStamp,
+  collecting,
+  onCollectDone,
+}: {
+  detail: ClubDetail;
+  onShowStamp?: (clubId: string) => void;
+  collecting?: boolean;
+  onCollectDone?: () => void;
+}) {
   const { club, runs, stamp } = detail;
   const header = (
     <div className="club-hero">
@@ -87,7 +160,9 @@ export function ClubDetailView({ detail, onShowStamp }: { detail: ClubDetail; on
   );
   return (
     <section aria-label={`Run club ${club.name}`}>
-      {stamp ? (
+      {collecting && onCollectDone ? (
+        <PressCollect detail={detail} onDone={onCollectDone} />
+      ) : stamp ? (
         // Stamped (story 15): stamp card on top, then club details, then runs.
         <>
           <StampCard detail={detail} onShowStamp={onShowStamp} />
@@ -108,7 +183,17 @@ export function ClubDetailView({ detail, onShowStamp }: { detail: ClubDetail; on
   );
 }
 
-export default function ClubDetail({ clubId, onShowStamp }: { clubId: string; onShowStamp?: (clubId: string) => void }) {
+export default function ClubDetail({
+  clubId,
+  onShowStamp,
+  collecting,
+  onCollectDone,
+}: {
+  clubId: string;
+  onShowStamp?: (clubId: string) => void;
+  collecting?: boolean;
+  onCollectDone?: () => void;
+}) {
   const [detail, setDetail] = useState<ClubDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -133,7 +218,7 @@ export default function ClubDetail({ clubId, onShowStamp }: { clubId: string; on
       </p>
       {error && <p role="alert">{error}</p>}
       {!detail && !error && <p>Loading…</p>}
-      {detail && <ClubDetailView detail={detail} onShowStamp={onShowStamp} />}
+      {detail && <ClubDetailView detail={detail} onShowStamp={onShowStamp} collecting={collecting} onCollectDone={onCollectDone} />}
     </main>
   );
 }

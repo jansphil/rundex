@@ -4,7 +4,6 @@ import { PassportHome } from "../src/passport/PassportHome";
 import { RunsList } from "../src/passport/RunsTab";
 import { ClubDetailView } from "../src/passport/ClubDetail";
 import { StampDetailView } from "../src/passport/StampDetail";
-import { ScanResultView } from "../src/passport/CameraTab";
 import { RunDetailView } from "../src/passport/RunDetail";
 import { parsePassportRoute } from "../src/passport/PassportApp";
 import type { ClubDetail, PassportBody, PublicRun, ScanResultBody } from "../src/lib/api";
@@ -162,50 +161,12 @@ describe("stamp detail (stories 12, 14)", () => {
   });
 });
 
-describe("scan result (stories 12–13, 16–17)", () => {
-  const stamped: ScanResultBody = {
-    result: "stamped",
-    stamp: { id: "s1", clubId: "club-a", runId: "run-1", scannedAt: "2027-03-06T08:12:00+01:00" },
-    club: { id: "club-a", name: "Laufclub Rheinufer", logoUrl: "/logos/rheinufer.svg" },
-    run: { id: "run-1", title: "Morning run", date: "2027-03-06", startTime: "2027-03-06T07:00:00+01:00", endTime: "2027-03-06T09:00:00+01:00", meetingPoint: "Rheinufer, Burgplatz" },
-    message: "First stamp — gotta run 'em all!",
-    collected: 1,
-    total: 2,
-  };
-
-  it("stamped: stamp-in animation with the motivational message and a link to the stamp detail", () => {
-    const html = renderToStaticMarkup(<ScanResultView result={stamped} onShowStamp={() => {}} />);
-    expect(html).toContain('data-result="stamped"');
-    expect(html).toContain("stamp-in");
-    expect(html).toContain("First stamp");
-    expect(html).toContain("em all!");
-    expect(html).toContain("View stamp");
-  });
-
-  it("already-collected: friendly duplicate message, not an error", () => {
-    const html = renderToStaticMarkup(
-      <ScanResultView result={{ result: "already-collected", club: stamped.club }} onShowStamp={() => {}} />
-    );
-    expect(html).toContain('data-result="already-collected"');
-    expect(html).toContain("Already collected");
-    expect(html).toContain("Laufclub Rheinufer");
-  });
-
-  it("not-live and invalid: point to the runs tab", () => {
-    for (const result of ["not-live", "invalid"] as const) {
-      const html = renderToStaticMarkup(<ScanResultView result={{ result }} onShowStamp={() => {}} />);
-      expect(html).toContain(`data-result="${result}"`);
-      expect(html).toContain("Runs tab");
-    }
-  });
-});
-
 describe("passport routing", () => {
   it("parses tab and detail routes", () => {
     expect(parsePassportRoute("")).toEqual({ name: "tabs", tab: "passport" });
     expect(parsePassportRoute("#/runs")).toEqual({ name: "tabs", tab: "runs" });
-    expect(parsePassportRoute("#/camera")).toEqual({ name: "tabs", tab: "camera" });
-    expect(parsePassportRoute("#/profile")).toEqual({ name: "tabs", tab: "profile" });
+    expect(parsePassportRoute("#/camera")).toEqual({ name: "tabs", tab: "passport" });
+    expect(parsePassportRoute("#/profile")).toEqual({ name: "tabs", tab: "passport" });
     expect(parsePassportRoute("#/clubs/club-a")).toEqual({ name: "club", id: "club-a" });
     expect(parsePassportRoute("#/stamps/club-a")).toEqual({ name: "stamp", clubId: "club-a" });
     expect(parsePassportRoute("#/runs/run-1")).toEqual({ name: "run", id: "run-1" });
