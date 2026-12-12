@@ -90,6 +90,8 @@ beforeAll(async () => {
     startTime: upcoming.iso,
     endTime: upcomingEnd.iso,
     meetingPoint: "Rheinufer, Burgplatz",
+    distance: "5 km",
+    pace: "6:00–7:00 min/km",
     qrToken: "a".repeat(64),
   });
   await insertRun(env.DB, {
@@ -100,6 +102,8 @@ beforeAll(async () => {
     startTime: past.iso,
     endTime: pastEnd.iso,
     meetingPoint: "Somewhere old",
+    distance: null,
+    pace: null,
     qrToken: "b".repeat(64),
   });
   await insertRun(env.DB, {
@@ -110,6 +114,8 @@ beforeAll(async () => {
     startTime: later.iso,
     endTime: laterEnd.iso,
     meetingPoint: null,
+    distance: null,
+    pace: null,
     qrToken: "c".repeat(64),
   });
 });
@@ -156,7 +162,7 @@ describe("public discovery API (no login)", () => {
     expect(ids).toEqual(["run-upcoming-a", "run-later-b"]);
     for (const run of body.runs) {
       expect(Object.keys(run).sort()).toEqual(
-        ["clubId", "clubName", "date", "endTime", "id", "meetingPoint", "startTime", "title"]
+        ["clubId", "clubName", "date", "distance", "endTime", "id", "meetingPoint", "pace", "startTime", "title"]
       );
     }
   });
@@ -170,6 +176,8 @@ describe("public discovery API (no login)", () => {
       title: "Morning run at the Rhine",
       clubName: "Laufclub Rheinufer",
       meetingPoint: "Rheinufer, Burgplatz",
+    distance: "5 km",
+    pace: "6:00–7:00 min/km",
     });
     expect(run).not.toHaveProperty("qrToken");
   });

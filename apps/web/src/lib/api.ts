@@ -14,6 +14,8 @@ export interface Run {
   startTime: string;
   endTime: string;
   meetingPoint: string | null;
+  distance: string | null;
+  pace: string | null;
   qrToken: string;
 }
 
@@ -22,6 +24,8 @@ export interface RunPayload {
   date: string;
   startTime: string; // HH:MM, Europe/Berlin
   endTime: string; // HH:MM, Europe/Berlin
+  distance?: string;
+  pace?: string;
   meetingPoint?: string;
 }
 
@@ -87,6 +91,8 @@ export interface PublicRun {
   /** ISO datetime with Europe/Berlin offset. */
   endTime: string;
   meetingPoint: string | null;
+  distance: string | null;
+  pace: string | null;
   clubId: string;
   clubName: string;
   /**

@@ -64,6 +64,8 @@ function publicRun(run: Run) {
     startTime: run.startTime,
     endTime: run.endTime,
     meetingPoint: run.meetingPoint,
+    distance: run.distance,
+    pace: run.pace,
     qrToken: run.qrToken,
   };
 }
@@ -132,6 +134,8 @@ interface RunBody {
   start: string;
   end: string;
   meetingPoint: string | null;
+  distance: string | null;
+  pace: string | null;
 }
 
 /** Validates a run payload; times are HH:MM local Europe/Berlin on `date`. */
@@ -144,10 +148,13 @@ function parseRunBody(body: unknown): { run: RunBody; window: { startTime: strin
   const end = typeof b.endTime === "string" ? b.endTime : "";
   const meetingPoint =
     typeof b.meetingPoint === "string" && b.meetingPoint.trim() !== "" ? b.meetingPoint.trim() : null;
+  // Distance and pace are optional free text (e.g. "5 km", "6:00-7:00 min/km").
+  const distance = typeof b.distance === "string" && b.distance.trim() !== "" ? b.distance.trim() : null;
+  const pace = typeof b.pace === "string" && b.pace.trim() !== "" ? b.pace.trim() : null;
   if (!title || !date || !start || !end) return null;
   const window = berlinRunWindow(date, start, end);
   if (!window) return null;
-  return { run: { title, date, start, end, meetingPoint }, window };
+  return { run: { title, date, start, end, meetingPoint, distance, pace }, window };
 }
 
 async function readRunBody(request: Request): Promise<unknown> {
@@ -176,6 +183,8 @@ export async function handleCreateRun(request: Request, env: ClubEnv): Promise<R
     startTime: parsed.window.startTime,
     endTime: parsed.window.endTime,
     meetingPoint: parsed.run.meetingPoint,
+    distance: parsed.run.distance,
+    pace: parsed.run.pace,
     qrToken: randomHex(32), // unique QR scan token, generated at creation
   };
   await insertRun(env.DB, run);
@@ -209,6 +218,8 @@ export async function handleUpdateRun(request: Request, env: ClubEnv, runId: str
     startTime: parsed.window.startTime,
     endTime: parsed.window.endTime,
     meetingPoint: parsed.run.meetingPoint,
+    distance: parsed.run.distance,
+    pace: parsed.run.pace,
   });
   const updated = await getRunForClub(env.DB, auth.club.id, runId);
   return Response.json(publicRun(updated!));

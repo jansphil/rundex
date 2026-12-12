@@ -60,6 +60,18 @@ export function RunDetailView({ run, memento, fromClub }: { run: PublicRun; meme
               <span className="label">Time</span>
               <span className="value">{timeWindow(run.startTime, run.endTime)}</span>
             </div>
+            {run.distance && (
+              <div className="fact">
+                <span className="label">Distance</span>
+                <span className="value">{run.distance}</span>
+              </div>
+            )}
+            {run.pace && (
+              <div className="fact">
+                <span className="label">Pace</span>
+                <span className="value">{run.pace}</span>
+              </div>
+            )}
           </div>
           {run.qrToken && (
             <p className="dev-collect-link">

@@ -67,6 +67,8 @@ async function seedRun(clubId: string, window: { startTime: string; endTime: str
     startTime: window.startTime,
     endTime: window.endTime,
     meetingPoint: null,
+    distance: null,
+    pace: null,
     qrToken,
   });
   return runId;
@@ -253,6 +255,8 @@ describe("scan-to-stamp (ticket #5)", () => {
         startTime: "07:00",
         endTime: "09:00",
         meetingPoint: "Altstadt, Marktplatz",
+        distance: null,
+        pace: null,
       }),
     });
     expect(edit.status).toBe(200);

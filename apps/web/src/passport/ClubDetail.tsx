@@ -206,6 +206,8 @@ export function ClubDetailView({
                     <h3>{run.title}</h3>
                     <p className="run-details">
                       {run.date} · {timeWindow(run.startTime, run.endTime)}
+                      {run.distance ? ` · ${run.distance}` : ""}
+                      {run.pace ? ` · ${run.pace}` : ""}
                       {run.meetingPoint ? ` · Meeting point: ${run.meetingPoint}` : ""}
                     </p>
                   </div>
