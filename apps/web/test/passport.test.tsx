@@ -132,8 +132,8 @@ describe("club detail (stories 10, 15)", () => {
     expect(html).toContain("2027-03-06");
     expect(html).toContain("Morning run");
     expect(html).toContain("Rheinufer, Burgplatz");
-    // Run titles link to the run detail page (#/runs/:id).
-    expect(html).toContain('href="#/runs/run-1"');
+    // Run titles link to the run detail page with club context (#/runs/:id?from=clubs/:id).
+    expect(html).toContain('href="#/runs/run-1?from=clubs/club-a"');
   });
 
   it("unstamped club: logo and name, upcoming runs above the fold, details card below, no stamp card", () => {
@@ -169,6 +169,7 @@ describe("passport routing", () => {
     expect(parsePassportRoute("#/profile")).toEqual({ name: "tabs", tab: "passport" });
     expect(parsePassportRoute("#/clubs/club-a")).toEqual({ name: "club", id: "club-a" });
     expect(parsePassportRoute("#/stamps/club-a")).toEqual({ name: "stamp", clubId: "club-a" });
-    expect(parsePassportRoute("#/runs/run-1")).toEqual({ name: "run", id: "run-1" });
+    expect(parsePassportRoute("#/runs/run-1")).toEqual({ name: "run", id: "run-1", fromClub: undefined });
+    expect(parsePassportRoute("#/runs/run-1?from=clubs/club-a")).toEqual({ name: "run", id: "run-1", fromClub: "club-a" });
   });
 });

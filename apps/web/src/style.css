@@ -2,6 +2,8 @@
    palette: burgundy ink on warm paper, Nunito Sans, white cards). */
 
 :root {
+  --drift: 0px;
+  --turn: 0deg;
   --ink: #6b3029;
   --ink-deep: #48201c;
   --ink-soft: #713329;
@@ -221,8 +223,8 @@ main {
 }
 
 .stamp-shape {
-  width: 104px;
-  height: 104px;
+  width: 96px;
+  height: 112px;
   transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -240,7 +242,7 @@ main {
 }
 
 .stamp-word {
-  font-size: 8px;
+  font-size: 7.5px;
   font-weight: 900;
   letter-spacing: 0.1em;
   fill: var(--ink);
@@ -920,8 +922,8 @@ button[type="button"] {
   }
 
   .stamp-shape {
-    width: 88px;
-    height: 88px;
+    width: 80px;
+    height: 93px;
   }
 
   .passport-logo-placeholder {
@@ -1440,7 +1442,7 @@ button[type="button"] {
   background: #f8f6f1;
   color: #6b3029;
   padding: 29px;
-  transform: rotate(5deg);
+  transform: rotate(5deg) translateY(calc(var(--drift) * 0.28));
   box-shadow: 0 22px 50px rgba(0, 0, 0, 0.25);
   overflow: hidden;
 }
@@ -1667,7 +1669,7 @@ button[type="button"] {
   font-weight: 900;
   font-size: 0.75rem;
   text-align: center;
-  transform: rotate(-6deg);
+  transform: rotate(-6deg) translateY(calc(var(--drift) * -0.5));
   box-shadow: 0 7px 15px rgba(112, 72, 59, 0.13);
 }
 
@@ -1683,7 +1685,7 @@ button[type="button"] {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  transform: rotate(3deg);
+  transform: rotate(3deg) translateY(calc(var(--drift) * 0.35));
   box-shadow: 0 7px 15px rgba(112, 72, 59, 0.13);
 }
 
@@ -1713,6 +1715,7 @@ button[type="button"] {
   font-weight: 900;
   line-height: 0.85;
   letter-spacing: -0.03em;
+  transform: translateY(calc(var(--drift) * 0.4));
 }
 
 .miles-seal {
@@ -1725,7 +1728,7 @@ button[type="button"] {
   text-align: center;
   font-weight: 900;
   line-height: 1;
-  transform: rotate(-12deg);
+  transform: rotate(calc(-12deg + var(--turn)));
 }
 
 .miles-seal b {
@@ -1742,7 +1745,7 @@ button[type="button"] {
 
 .collect-stamp {
   width: 150px;
-  transform: rotate(-12deg);
+  transform: rotate(calc(-12deg + var(--turn))) translateY(calc(var(--drift) * 0.5));
 }
 
 .collect-stamp img {
@@ -1792,19 +1795,19 @@ button[type="button"] {
 .last-stamps div:nth-child(1) {
   left: 8%;
   top: 5%;
-  transform: rotate(-15deg);
+  transform: rotate(calc(-15deg + var(--turn))) translateY(var(--drift));
 }
 
 .last-stamps div:nth-child(2) {
   left: 47%;
   top: 0;
-  transform: rotate(14deg);
+  transform: rotate(14deg) translateY(calc(var(--drift) * -0.5));
 }
 
 .last-stamps div:nth-child(3) {
   left: 30%;
   top: 48%;
-  transform: rotate(7deg);
+  transform: rotate(calc(7deg - var(--turn)));
 }
 
 .last-stamps img {
@@ -2061,7 +2064,7 @@ button[type="button"] {
 }
 
 .press-stamp .stamp-shape {
-  width: 128px;
+  width: 110px;
   height: 128px;
 }
 
@@ -2219,6 +2222,116 @@ button[type="button"] {
 }
 
 .rundex-memento-mark .stamp-shape {
-  width: 56px;
+  width: 48px;
   height: 56px;
+}
+
+/* --- Toast (prototype collection feedback) --- */
+
+.toast {
+  position: fixed;
+  z-index: 11;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--ink-deep);
+  color: #fff;
+  padding: 14px 20px;
+  border-radius: 8px;
+  display: none;
+  white-space: nowrap;
+}
+
+.toast.show {
+  display: block;
+}
+
+/* --- Club workspace: split login + workspace label (runclub admin design) --- */
+
+.club-app .top-label {
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  margin: 0 0 20px;
+}
+
+.club-login {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+  align-items: center;
+  background: var(--card);
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  margin-bottom: 20px;
+}
+
+.club-login-intro {
+  background: #6b3029;
+  color: #fff;
+  padding: clamp(40px, 6vw, 80px) clamp(24px, 4vw, 56px);
+}
+
+.club-edition {
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  font-weight: 900;
+  color: #f5ded9;
+  margin: 0;
+}
+
+.club-edition span {
+  color: var(--peach);
+  margin-left: 8px;
+}
+
+.club-login-intro h2 {
+  font-size: clamp(2.4rem, 5vw, 4rem);
+  line-height: 0.96;
+  letter-spacing: -0.04em;
+  margin: 32px 0 20px;
+  font-weight: 900;
+}
+
+.club-login-intro h2 span {
+  color: var(--peach);
+}
+
+.club-login-intro p:last-child {
+  font-size: 1.05rem;
+  line-height: 1.55;
+  max-width: 390px;
+  color: #f4dfdc;
+  margin: 0;
+}
+
+.club-login-form-wrap {
+  padding: 32px;
+  display: grid;
+  place-items: center;
+}
+
+.club-login .login-form {
+  width: min(100%, 390px);
+  box-shadow: none;
+  padding: 0;
+}
+
+.club-login .login-form h3 {
+  font-size: 2rem;
+  margin: 0 0 6px;
+  letter-spacing: -0.03em;
+}
+
+.club-login .login-form > p {
+  color: var(--muted);
+  margin: 0 0 24px;
+}
+
+@media (max-width: 800px) {
+  .club-login {
+    grid-template-columns: 1fr;
+  }
 }

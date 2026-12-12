@@ -17,7 +17,7 @@ export interface RunMemento {
 // right. Dev aid: in dev mode the API also returns the run's QR scan token
 // to logged-in runners, shown here as a "collect" link.
 
-export function RunDetailView({ run, memento }: { run: PublicRun; memento?: RunMemento }) {
+export function RunDetailView({ run, memento, fromClub }: { run: PublicRun; memento?: RunMemento; fromClub?: string }) {
   return (
     <article aria-label={`Run ${run.title}`}>
       {memento && (
@@ -91,7 +91,7 @@ export function RunDetailView({ run, memento }: { run: PublicRun; memento?: RunM
   );
 }
 
-export default function RunDetail({ runId }: { runId: string }) {
+export default function RunDetail({ runId, fromClub }: { runId: string; fromClub?: string }) {
   const [run, setRun] = useState<PublicRun | null>(null);
   const [memento, setMemento] = useState<RunMemento | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -118,16 +118,16 @@ export default function RunDetail({ runId }: { runId: string }) {
   return (
     <main className="detail-main">
       <p>
-        <a className="back" href="#/">
+        <a className="back" href={fromClub ? `#/clubs/${encodeURIComponent(fromClub)}` : "#/"}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <path d="M19 12H5m7-7-7 7 7 7" />
           </svg>
-          Back to passport
+          {fromClub ? (run?.clubName ?? "Back to club") : "Back to passport"}
         </a>
       </p>
       {error && <p role="alert">{error}</p>}
       {!run && !error && <p>Loading…</p>}
-      {run && <RunDetailView run={run} memento={memento ?? undefined} />}
+      {run && <RunDetailView run={run} memento={memento ?? undefined} fromClub={fromClub} />}
     </main>
   );
 }

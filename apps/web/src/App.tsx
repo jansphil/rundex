@@ -45,6 +45,33 @@ export default function App() {
   // the stamp is applied right after.
   const [scanToken, setScanToken] = useState<string | null>(null);
 
+  // Prototype welcome.js: subtle scroll-drift parallax on the hero and step
+  // artwork via --drift/--turn CSS variables (skipped for reduced motion).
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const scenes = Array.from(document.querySelectorAll<HTMLElement>(".hero-art, .step-art, .last-stamps"));
+    let ticking = false;
+    const update = () => {
+      ticking = false;
+      const height = window.innerHeight;
+      for (const scene of scenes) {
+        const rect = scene.getBoundingClientRect();
+        const progress = Math.max(-1, Math.min(1, (height / 2 - (rect.top + rect.height / 2)) / (height / 2)));
+        scene.style.setProperty("--drift", `${(progress * 18).toFixed(1)}px`);
+        scene.style.setProperty("--turn", `${(progress * 3).toFixed(2)}deg`);
+      }
+    };
+    const onScroll = () => {
+      if (!ticking) {
+        ticking = true;
+        window.requestAnimationFrame(update);
+      }
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [view]);
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const auth = params.get("auth");

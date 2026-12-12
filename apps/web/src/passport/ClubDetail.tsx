@@ -130,7 +130,7 @@ export function ClubDetailView({
             const { month, day } = runDateParts(run.date);
             return (
               <li key={run.id}>
-                <a className="run-link" href={`#/runs/${encodeURIComponent(run.id)}`}>
+                <a className="run-link" href={`#/runs/${encodeURIComponent(run.id)}?from=clubs/${encodeURIComponent(club.id)}`}>
                   <span className="run-date">
                     <span>{month}</span>
                     <strong>{day}</strong>
