@@ -52,6 +52,21 @@ export function runDateParts(date: string): { month: string; day: string } {
   };
 }
 
+/** Weekday name of a run date (e.g. "Saturday"), for prototype run-row details. */
+export function runWeekday(date: string): string {
+  return new Date(`${date}T12:00:00`).toLocaleDateString("en", { weekday: "short" });
+}
+
+/** Short collect date for dialog run choices (e.g. "Mar 6"). */
+export function runShortDate(date: string): string {
+  return new Date(`${date}T12:00:00`).toLocaleDateString("en", { month: "short", day: "numeric" });
+}
+
+/** Stamp collection date as shown on memento panels (e.g. "6 March 2027"). */
+export function stampCollectedDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric" });
+}
+
 /** Long human date of a run (e.g. "Friday, March 6, 2027") from its YYYY-MM-DD date. */
 export function runLongDate(date: string): string {
   return new Date(`${date}T12:00:00`).toLocaleDateString("en", {

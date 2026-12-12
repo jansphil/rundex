@@ -833,18 +833,6 @@ button[type="button"] {
   font-weight: 700;
 }
 
-/* --- Camera tab --- */
-
-.camera-preview {
-  width: 100%;
-  max-width: 20rem;
-  aspect-ratio: 1;
-  background: var(--card-warm);
-  border-radius: var(--radius);
-  object-fit: cover;
-  margin-bottom: 20px;
-}
-
 .scan-result {
   text-align: left;
 }
