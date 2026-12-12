@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { passportApi, publicApi, type ClubDetail, type PublicRun } from "../lib/api";
 import { mapsUrl, runLongDate, timeWindow } from "../lib/text";
+import { StampShape } from "./StampShape";
 
 /** Club passport status shown as a memento panel on the run page (prototype delight.js). */
 export interface RunMemento {
@@ -16,12 +17,12 @@ export interface RunMemento {
 // right. Dev aid: in dev mode the API also returns the run's QR scan token
 // to logged-in runners, shown here as a "collect" link.
 
-export function RunDetailView({ run, memento }: { run: PublicRun; memento?: RunMemento }) {
+export function RunDetailView({ run, memento, fromClub }: { run: PublicRun; memento?: RunMemento; fromClub?: string }) {
   return (
     <article aria-label={`Run ${run.title}`}>
       {memento && (
         <aside className={`rundex-memento ${memento.stamped ? "collected" : "uncollected"}`} aria-label={`${memento.name} passport status`}>
-          <div className="rundex-memento-mark">{memento.logoUrl ? <img src={memento.logoUrl} alt="" /> : null}</div>
+          <div className="rundex-memento-mark">{<StampShape logoUrl={memento.logoUrl} stamped={memento.stamped} />}</div>
           <div className="rundex-memento-copy">
             <strong>{memento.name}</strong>
             <p>{memento.stamped ? "Stamp collected — this crew is in your passport." : "No stamp from this crew yet."}</p>
@@ -90,7 +91,7 @@ export function RunDetailView({ run, memento }: { run: PublicRun; memento?: RunM
   );
 }
 
-export default function RunDetail({ runId }: { runId: string }) {
+export default function RunDetail({ runId, fromClub }: { runId: string; fromClub?: string }) {
   const [run, setRun] = useState<PublicRun | null>(null);
   const [memento, setMemento] = useState<RunMemento | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -115,18 +116,18 @@ export default function RunDetail({ runId }: { runId: string }) {
   }, [runId]);
 
   return (
-    <main>
+    <main className="detail-main">
       <p>
-        <a className="back" href="#/">
+        <a className="back" href={fromClub ? `#/clubs/${encodeURIComponent(fromClub)}` : "#/"}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <path d="M19 12H5m7-7-7 7 7 7" />
           </svg>
-          Back to passport
+          {fromClub ? (run?.clubName ?? "Back to club") : "Back to passport"}
         </a>
       </p>
       {error && <p role="alert">{error}</p>}
       {!run && !error && <p>Loading…</p>}
-      {run && <RunDetailView run={run} memento={memento ?? undefined} />}
+      {run && <RunDetailView run={run} memento={memento ?? undefined} fromClub={fromClub} />}
     </main>
   );
 }

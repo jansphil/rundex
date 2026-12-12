@@ -27,7 +27,7 @@ export default function ClubApp() {
   if (loading) return <section aria-label="Run Club area" className="club-app">Loading…</section>;
   return (
     <section aria-label="Run Club area" className="club-app">
-      <h2>Run Club area</h2>
+      <p className="top-label">RUN CLUB WORKSPACE</p>
       {error && <p role="alert">{error}</p>}
       {club ? <ClubRuns club={club} onLogout={onLogout} setError={setError} /> : <ClubLogin onLogin={setClub} setError={setError} />}
     </section>
@@ -54,9 +54,20 @@ function ClubLogin({ onLogin, setError }: { onLogin: (club: Club) => void; setEr
   };
 
   return (
-    <form onSubmit={submit} aria-label="Run Club login" className="login-form card">
-      <h2>Run Club log in</h2>
-      <p>Log in with your club's shared username and password.</p>
+    <div className="club-login">
+      <div className="club-login-intro">
+        <p className="club-edition">
+          RUNDEX <span>✳</span> RUN CLUB RALLY
+        </p>
+        <h2>
+          Run club <span>workspace.</span>
+        </h2>
+        <p>Create and manage your club's runs for the rally. Each run gets its own collect link.</p>
+      </div>
+      <div className="club-login-form-wrap">
+        <form onSubmit={submit} aria-label="Run Club login" className="login-form card">
+          <h3>Log in</h3>
+          <p>Log in with your club's shared username and password.</p>
       <label>
         Username
         <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required />
@@ -71,10 +82,12 @@ function ClubLogin({ onLogin, setError }: { onLogin: (club: Club) => void; setEr
           required
         />
       </label>
-      <button type="submit" disabled={busy}>
-        {busy ? "Logging in…" : "Log in"}
-      </button>
-    </form>
+          <button type="submit" disabled={busy}>
+            {busy ? "Logging in…" : "Log in"}
+          </button>
+        </form>
+      </div>
+    </div>
   );
 }
 

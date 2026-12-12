@@ -52,7 +52,7 @@ export default function StampDetail({ clubId }: { clubId: string }) {
   }, [clubId]);
 
   return (
-    <main>
+    <main className="detail-main">
       <p>
         <a className="back" href="#/">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">

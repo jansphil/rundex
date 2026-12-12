@@ -75,24 +75,25 @@ export function StampCard({ detail, onShowStamp }: { detail: ClubDetail; onShowS
   if (!stamp) return null;
   const collectedDate = stamp.scannedAt.slice(0, 10);
   return (
-    <section aria-label="Your stamp" className="stamp-card" data-club={stamp.clubId} data-stamped="true">
-      <h3>Stamp collected</h3>
-      <p>
-        Collected on <strong>{collectedDate}</strong>
-        {stamp.runTitle ? (
-          <>
-            {" "}
-            at <em>{stamp.runTitle}</em>
-          </>
-        ) : null}
-        {stamp.meetingPoint ? <> · {stamp.meetingPoint}</> : null}
-      </p>
-      {onShowStamp && (
-        <button type="button" onClick={() => onShowStamp(stamp.clubId)}>
-          View stamp
-        </button>
-      )}
-    </section>
+    <aside aria-label="Your stamp" className="rundex-memento collected" data-club={stamp.clubId} data-stamped="true">
+      <div className="rundex-memento-mark">
+        <StampShape logoUrl={detail.club.logoUrl} stamped={true} />
+      </div>
+      <div className="rundex-memento-copy">
+        <strong>In your passport</strong>
+        <p>
+          Collected on <strong>{collectedDate}</strong>
+          {stamp.runTitle ? (
+            <>
+              {" "}
+              at <em>{stamp.runTitle}</em>
+            </>
+          ) : null}
+          {stamp.meetingPoint ? <> · {stamp.meetingPoint}</> : null}
+        </p>
+        {onShowStamp && <a href={`#/stamps/${encodeURIComponent(stamp.clubId)}`}>View stamp</a>}
+      </div>
+    </aside>
   );
 }
 
@@ -129,7 +130,7 @@ export function ClubDetailView({
             const { month, day } = runDateParts(run.date);
             return (
               <li key={run.id}>
-                <a className="run-link" href={`#/runs/${encodeURIComponent(run.id)}`}>
+                <a className="run-link" href={`#/runs/${encodeURIComponent(run.id)}?from=clubs/${encodeURIComponent(club.id)}`}>
                   <span className="run-date">
                     <span>{month}</span>
                     <strong>{day}</strong>
@@ -207,7 +208,7 @@ export default function ClubDetail({
   }, [clubId]);
 
   return (
-    <main>
+    <main className="detail-main">
       <p>
         <a className="back" href="#/">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">

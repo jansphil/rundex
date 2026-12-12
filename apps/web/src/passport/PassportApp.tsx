@@ -18,7 +18,7 @@ type Route =
   | { name: "tabs"; tab: Tab }
   | { name: "club"; id: string }
   | { name: "stamp"; clubId: string }
-  | { name: "run"; id: string };
+  | { name: "run"; id: string; fromClub?: string };
 
 export function parsePassportRoute(hash: string): Route {
   const h = hash.replace(/^#\/?/, "");
@@ -26,8 +26,8 @@ export function parsePassportRoute(hash: string): Route {
   if (clubMatch) return { name: "club", id: clubMatch[1] };
   const stampMatch = h.match(/^stamps\/([A-Za-z0-9-]+)$/);
   if (stampMatch) return { name: "stamp", clubId: stampMatch[1] };
-  const runMatch = h.match(/^runs\/([A-Za-z0-9-]+)$/);
-  if (runMatch) return { name: "run", id: runMatch[1] };
+  const runMatch = h.match(/^runs\/([A-Za-z0-9-]+)(?:\?from=clubs\/([A-Za-z0-9-]+))?$/);
+  if (runMatch) return { name: "run", id: runMatch[1], fromClub: runMatch[2] };
   if (h === "runs") return { name: "tabs", tab: h };
   return { name: "tabs", tab: "passport" };
 }
@@ -63,6 +63,18 @@ export default function PassportApp({ profile, onProfileChange, onLogout }: { pr
   // the stamp that pulses on the passport grid afterwards.
   const [collecting, setCollecting] = useState<string | null>(null);
   const [justCollected, setJustCollected] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  // Prototype toast: after a simulated collect, confirm on the passport.
+  useEffect(() => {
+    if (!justCollected) return;
+    setToast("Stamp collected! Keep the good runs going.");
+    const t = window.setTimeout(() => {
+      setToast(null);
+      setJustCollected(null);
+    }, 3000);
+    return () => window.clearTimeout(t);
+  }, [justCollected]);
 
   useEffect(() => {
     const onHashChange = () => setRoute(parsePassportRoute(window.location.hash));
@@ -126,7 +138,13 @@ export default function PassportApp({ profile, onProfileChange, onLogout }: { pr
       </>
     );
   if (route.name === "stamp") return <><SiteHeader /><StampDetail clubId={route.clubId} /></>;
-  if (route.name === "run") return <><SiteHeader /><RunDetail runId={route.id} /></>;
+  if (route.name === "run")
+    return (
+      <>
+        <SiteHeader />
+        <RunDetail runId={route.id} fromClub={route.fromClub} />
+      </>
+    );
 
   const tab = route.tab;
   return (
@@ -155,14 +173,39 @@ export default function PassportApp({ profile, onProfileChange, onLogout }: { pr
         </section>
       )}
       {tab === "passport" && !passport && !passportError && <p>Loading your passport…</p>}
-      {tab === "runs" && <RunsTab onSelectClub={selectClub} />}
-      {tab === "passport" && (
-        <p className="logout-row">
-          <button type="button" onClick={onLogout}>
-            Log out
-          </button>
-        </p>
+      {tab === "passport" && effectivePassport && clubs.length > 0 && (
+        <section aria-label="Meet the clubs" className="passport-runs">
+          <div className="section-title">
+            <div>
+              <h2>Meet the clubs</h2>
+              <p>Find your next crew. One run at a time.</p>
+            </div>
+            <span className="tag">{clubs.length} CLUBS TO DISCOVER</span>
+          </div>
+          <ul aria-label="Run clubs of the edition" className="club-list">
+            {clubs.map((club) => {
+              const stamped = effectivePassport.clubs.find((c) => c.id === club.id)?.stamped ?? false;
+              return (
+                <li key={club.id}>
+                  <a className="club-row" href={`#/clubs/${encodeURIComponent(club.id)}`}>
+                    <span className="badge" aria-hidden="true">
+                      {club.logoUrl ? <img src={club.logoUrl} alt="" /> : null}
+                    </span>
+                    <div>
+                      <h3>
+                        <strong>{club.name}</strong>
+                      </h3>
+                      {club.description ? <p>{club.description}</p> : null}
+                    </div>
+                    <span className={`status${stamped ? " done" : ""}`}>{stamped ? "✓ Collected" : "To discover"}</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
+      {tab === "runs" && <RunsTab onSelectClub={selectClub} />}
 
       {simulateOpen && effectivePassport && (
         <div className="dialog-back open" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) { setSimulateOpen(false); setSimulateClub(null); } }}>
@@ -209,8 +252,13 @@ export default function PassportApp({ profile, onProfileChange, onLogout }: { pr
           </div>
         </div>
       )}
+      {toast && (
+        <div className="toast show" role="status">
+          {toast}
+        </div>
+      )}
       </main>
-      <SiteFooter />
+      <SiteFooter onLogout={onLogout} />
     </>
   );
 }
