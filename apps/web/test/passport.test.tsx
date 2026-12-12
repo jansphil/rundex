@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PassportHome } from "../src/passport/PassportHome";
-import { RunsList } from "../src/passport/RunsTab";
+import { RunsList } from "../src/passport/RunsList";
 import { ClubDetailView } from "../src/passport/ClubDetail";
-import { StampDetailView } from "../src/passport/StampDetail";
 import { RunDetailView } from "../src/passport/RunDetail";
 import { parsePassportRoute } from "../src/passport/PassportApp";
-import type { ClubDetail, PassportBody, PublicRun, ScanResultBody } from "../src/lib/api";
+import type { ClubDetail, PassportBody, PublicRun } from "../src/lib/api";
 
 // Runner-facing Passport UI (spec issue #18): presentational components render
 // as static markup, like the discovery pages — semantic HTML for a
@@ -80,31 +79,52 @@ const runs: PublicRun[] = [
   },
 ];
 
-describe("runs tab (stories 8–9)", () => {
-  it("lists future runs with club, time window and meeting point, linking to the club", () => {
-    const html = renderToStaticMarkup(<RunsList edition={edition} runs={runs} onSelectClub={() => {}} />);
+describe("upcoming runs list (prototype run rows)", () => {
+  it("lists runs in the prototype format, linking to the run detail page", () => {
+    const html = renderToStaticMarkup(<RunsList runs={runs} />);
     expect(html).toContain("Morning run");
-    expect(html).toContain("Laufclub Rheinufer");
-    expect(html).toContain("07:00–09:00");
-    expect(html).toContain("Rheinufer, Burgplatz");
-    expect(html).toContain("#/clubs/club-a");
+    expect(html).toContain("Laufclub Rheinufer · Rheinufer, Burgplatz");
+    // 2027-03-06 is a Saturday; details line: weekday, time window, distance, pace.
+    expect(html).toContain("Sat, 07:00–09:00 · 5 km · 6:00–7:00 min/km");
+    expect(html).toContain('href="#/runs/run-1"');
+    expect(html).not.toContain("#/clubs/club-a");
   });
 });
 
-describe("run detail (dev collect link)", () => {
-  it("shows the collect QR code link when the API returned a dev qrToken", () => {
-    const html = renderToStaticMarkup(<RunDetailView run={{ ...runs[0], qrToken: "abc123" }} />);
-    expect(html).toContain("Morning run");
-    expect(html).toContain("Laufclub Rheinufer");
-    expect(html).toContain('href="/scan/abc123"');
-    expect(html).toContain("Collect QR code (dev)");
-  });
-
-  it("hides the collect link when there is no dev qrToken (production / logged out)", () => {
+describe("run detail (prototype run page)", () => {
+  it("shows the hero, date line, distance/pace facts and the meeting point card", () => {
     const html = renderToStaticMarkup(<RunDetailView run={runs[0]} />);
     expect(html).toContain("Morning run");
+    expect(html).toContain('href="#/clubs/club-a"');
+    expect(html).toContain("Saturday, March 6, 2027");
+    expect(html).toContain("07:00–09:00");
+    expect(html).toContain("Distance");
+    expect(html).toContain("5 km");
+    expect(html).toContain("Pace");
+    expect(html).toContain("6:00–7:00 min/km");
+    expect(html).toContain("Meeting point");
+    expect(html).toContain("Rheinufer, Burgplatz");
+    expect(html).toContain("Open in Google Maps");
+    // No dev collect link, no date/time facts duplicating the date line.
     expect(html).not.toContain("/scan/");
     expect(html).not.toContain("Collect QR code");
+  });
+
+  it("shows the collected/uncollected memento in the prototype wording", () => {
+    const collected = renderToStaticMarkup(
+      <RunDetailView
+        run={runs[0]}
+        memento={{ clubId: "club-a", name: "Laufclub Rheinufer", logoUrl: null, stamped: true, collectedAt: "2027-03-06T08:12:00+01:00", runTitle: "Morning run" }}
+      />
+    );
+    expect(collected).toContain("In your passport");
+    expect(collected).toContain("Collected March 6, 2027.");
+    expect(collected).toContain("Run: Morning run");
+    const uncollected = renderToStaticMarkup(
+      <RunDetailView run={runs[0]} memento={{ clubId: "club-a", name: "Laufclub Rheinufer", logoUrl: null, stamped: false }} />
+    );
+    expect(uncollected).toContain("A stamp to discover");
+    expect(uncollected).toContain("Run with Laufclub Rheinufer and collect their stamp.");
   });
 });
 
@@ -123,54 +143,54 @@ const detail: ClubDetail = {
 };
 
 describe("club detail (stories 10, 15)", () => {
-  it("stamped club: memento on top, then details, then upcoming runs", () => {
+  it("stamped club: hero, about, memento, then upcoming runs — prototype order", () => {
     const html = renderToStaticMarkup(<ClubDetailView detail={detail} />);
+    const nameIdx = html.indexOf("Laufclub Rheinufer");
+    const detailsIdx = html.indexOf("About the club");
     const stampIdx = html.indexOf("In your passport");
-    const detailsIdx = html.indexOf("About this club");
     const runsIdx = html.indexOf("Upcoming runs");
-    expect(stampIdx).toBeGreaterThanOrEqual(0);
-    expect(stampIdx).toBeLessThan(detailsIdx);
-    expect(detailsIdx).toBeLessThan(runsIdx);
-    expect(html).toContain("2027-03-06");
-    expect(html).toContain("Morning run");
-    expect(html).toContain("Rheinufer, Burgplatz");
+    expect(nameIdx).toBeGreaterThanOrEqual(0);
+    expect(nameIdx).toBeLessThan(detailsIdx);
+    expect(detailsIdx).toBeLessThan(stampIdx);
+    expect(stampIdx).toBeLessThan(runsIdx);
+    expect(html).toContain("Collected March 6, 2027.");
+    expect(html).toContain("Run: Morning run");
+    expect(html).toContain("Morning runs along the Rhine.");
     // Run titles link to the run detail page with club context (#/runs/:id?from=clubs/:id).
     expect(html).toContain('href="#/runs/run-1?from=clubs/club-a"');
   });
 
-  it("unstamped club: logo and name, upcoming runs above the fold, details card below, no stamp card", () => {
+  it("unstamped club: same order, with the uncollected memento panel", () => {
     const html = renderToStaticMarkup(<ClubDetailView detail={{ ...detail, stamp: null }} />);
+    expect(html).toContain("A stamp to discover");
+    expect(html).toContain("Run with Laufclub Rheinufer and collect their stamp.");
     expect(html).not.toContain("In your passport");
-    expect(html).toContain("Laufclub Rheinufer");
-    expect(html.indexOf("Upcoming runs")).toBeLessThan(html.indexOf("About this club"));
-    expect(html).toContain("Meeting point: Rheinufer, Burgplatz");
+    const detailsIdx = html.indexOf("About the club");
+    const stampIdx = html.indexOf("A stamp to discover");
+    const runsIdx = html.indexOf("Upcoming runs");
+    expect(detailsIdx).toBeLessThan(stampIdx);
+    expect(stampIdx).toBeLessThan(runsIdx);
     expect(html).toContain("Morning runs along the Rhine.");
   });
-});
 
-describe("stamp detail (stories 12, 14)", () => {
-  it("shows the date collected, the run and its meeting point", () => {
-    const html = renderToStaticMarkup(<StampDetailView detail={detail} />);
-    expect(html).toContain("2027-03-06");
-    expect(html).toContain("Morning run");
-    expect(html).toContain("Rheinufer, Burgplatz");
-    expect(html).toContain("stamp-in");
-  });
-
-  it("handles a club without a stamp", () => {
-    const html = renderToStaticMarkup(<StampDetailView detail={{ ...detail, stamp: null }} />);
-    expect(html).toContain("No stamp collected");
+  it("treats a demo-collected stamp as collected", () => {
+    const html = renderToStaticMarkup(
+      <ClubDetailView detail={{ ...detail, stamp: null }} demoStamp={{ collectedAt: "2027-03-07T09:00:00+01:00", runTitle: "Morning run", runDate: "2027-03-06" }} />
+    );
+    expect(html).toContain("In your passport");
+    expect(html).toContain("Collected March 7, 2027.");
+    expect(html).toContain("Run: Morning run");
   });
 });
 
 describe("passport routing", () => {
-  it("parses tab and detail routes", () => {
-    expect(parsePassportRoute("")).toEqual({ name: "tabs", tab: "passport" });
-    expect(parsePassportRoute("#/runs")).toEqual({ name: "tabs", tab: "runs" });
-    expect(parsePassportRoute("#/camera")).toEqual({ name: "tabs", tab: "passport" });
-    expect(parsePassportRoute("#/profile")).toEqual({ name: "tabs", tab: "passport" });
+  it("parses home, club and run routes", () => {
+    expect(parsePassportRoute("")).toEqual({ name: "home" });
+    expect(parsePassportRoute("#/")).toEqual({ name: "home" });
+    expect(parsePassportRoute("#/runs")).toEqual({ name: "home" });
+    expect(parsePassportRoute("#/camera")).toEqual({ name: "home" });
+    expect(parsePassportRoute("#/profile")).toEqual({ name: "home" });
     expect(parsePassportRoute("#/clubs/club-a")).toEqual({ name: "club", id: "club-a" });
-    expect(parsePassportRoute("#/stamps/club-a")).toEqual({ name: "stamp", clubId: "club-a" });
     expect(parsePassportRoute("#/runs/run-1")).toEqual({ name: "run", id: "run-1", fromClub: undefined });
     expect(parsePassportRoute("#/runs/run-1?from=clubs/club-a")).toEqual({ name: "run", id: "run-1", fromClub: "club-a" });
   });

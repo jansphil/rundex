@@ -5,9 +5,8 @@ import { StampShape } from "./StampShape";
 // Passport home screen (spec issue #18, user stories 1–6, 21), styled after
 // the rundex prototype: a maroon hero ("Gotta run 'em all.") holding the
 // white passport card with the stamp count, progress bar, the logo-only
-// stamp grid and the scan call-to-action. Unstamped logos are dull, stamped
-// ones vivid. Until the first stamp a dismissible hint explains scanning;
-// after the Edition ends the Passport is locked read-only.
+// stamp grid and the simulate call-to-action. Unstamped logos are dull,
+// stamped ones vivid. After the Edition ends the Passport is locked read-only.
 
 /** Progress line under the stamp count (prototype progress-message). */
 function progressMessage(collected: number, total: number): string {
@@ -101,7 +100,6 @@ export function PassportHome({
               Simulate stamp collection
             </button>
           )}
-          <p className="hint">Demo: collecting a stamp here is simulated and stored only in this browser.</p>
         </div>
 
         <aside className="side">

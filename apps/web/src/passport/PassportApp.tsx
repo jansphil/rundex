@@ -1,35 +1,27 @@
 import { useEffect, useState } from "react";
 import { passportApi, publicApi, type Me, type PassportBody, type PublicClub, type PublicRun } from "../lib/api";
+import { runShortDate } from "../lib/text";
 import { PassportHome } from "./PassportHome";
-import RunsTab, { RunsList } from "./RunsTab";
+import { RunsList } from "./RunsList";
 import ClubDetail from "./ClubDetail";
-import StampDetail from "./StampDetail";
 import RunDetail from "./RunDetail";
 import SiteHeader from "../SiteHeader";
 import SiteFooter from "../SiteFooter";
 
 // Runner-facing Passport app (spec issue #18, ADR-0002): the Passport is the
-// home screen with the Runs list; hash routes #/clubs/:id, #/stamps/:clubId
-// and #/runs/:id render the club, stamp and run detail pages.
+// home screen with the upcoming runs underneath; hash routes #/clubs/:id and
+// #/runs/:id render the club and run detail pages. Discovery through the
+// passport only — no separate club list on the passport page.
 
-type Tab = "passport" | "runs";
-
-type Route =
-  | { name: "tabs"; tab: Tab }
-  | { name: "club"; id: string }
-  | { name: "stamp"; clubId: string }
-  | { name: "run"; id: string; fromClub?: string };
+type Route = { name: "home" } | { name: "club"; id: string } | { name: "run"; id: string; fromClub?: string };
 
 export function parsePassportRoute(hash: string): Route {
   const h = hash.replace(/^#\/?/, "");
   const clubMatch = h.match(/^clubs\/([A-Za-z0-9-]+)$/);
   if (clubMatch) return { name: "club", id: clubMatch[1] };
-  const stampMatch = h.match(/^stamps\/([A-Za-z0-9-]+)$/);
-  if (stampMatch) return { name: "stamp", clubId: stampMatch[1] };
   const runMatch = h.match(/^runs\/([A-Za-z0-9-]+)(?:\?from=clubs\/([A-Za-z0-9-]+))?$/);
   if (runMatch) return { name: "run", id: runMatch[1], fromClub: runMatch[2] };
-  if (h === "runs") return { name: "tabs", tab: h };
-  return { name: "tabs", tab: "passport" };
+  return { name: "home" };
 }
 
 // Demo-only simulated stamp collection (prototype behavior): collected demo
@@ -47,34 +39,48 @@ function loadDemoStamps(): string[] {
   }
 }
 
+function loadDemoStampDetails(clubId: string): { collectedAt: string; runTitle: string | null; runDate: string | null } | null {
+  try {
+    const details = JSON.parse(localStorage.getItem(DEMO_DETAILS_KEY) ?? "{}");
+    const entry = details?.[clubId];
+    if (!entry || typeof entry.collectedAt !== "string") return null;
+    return { collectedAt: entry.collectedAt, runTitle: entry.runTitle ?? null, runDate: entry.runDate ?? null };
+  } catch {
+    return null;
+  }
+}
+
 export default function PassportApp({ profile, onProfileChange, onLogout }: { profile: Me; onProfileChange: (p: Me) => void; onLogout: () => void }) {
   const [route, setRoute] = useState<Route>(() => parsePassportRoute(window.location.hash));
   const [passport, setPassport] = useState<PassportBody | null>(null);
   const [passportError, setPassportError] = useState<string | null>(null);
   // Public club list (names for the simulate dialog) and upcoming runs shown
-  // underneath the passport on the home tab.
+  // underneath the passport on the home screen.
   const [clubs, setClubs] = useState<PublicClub[]>([]);
   const [runs, setRuns] = useState<PublicRun[]>([]);
   const [demoStamps, setDemoStamps] = useState<string[]>(() => loadDemoStamps());
   const [simulateOpen, setSimulateOpen] = useState(false);
   // Two-step simulate dialog: pick a club, then the run you joined.
   const [simulateClub, setSimulateClub] = useState<string | null>(null);
-  // Club currently playing the collect "press" animation on its page, and
-  // the stamp that pulses on the passport grid afterwards.
+  // Club currently playing the collect "press" animation on its page, the
+  // run chosen in the dialog, and the stamp that pulses on the passport grid
+  // when the runner comes back.
   const [collecting, setCollecting] = useState<string | null>(null);
+  const [collectRunTitle, setCollectRunTitle] = useState<string | null>(null);
   const [justCollected, setJustCollected] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  // Prototype toast: after a simulated collect, confirm on the passport.
+  // Prototype toast: after a simulated collect, confirm on the passport once
+  // the runner is back on it (the club page plays the press animation first).
   useEffect(() => {
-    if (!justCollected) return;
+    if (!justCollected || route.name !== "home") return;
     setToast("Stamp collected! Keep the good runs going.");
     const t = window.setTimeout(() => {
       setToast(null);
       setJustCollected(null);
     }, 3000);
     return () => window.clearTimeout(t);
-  }, [justCollected]);
+  }, [justCollected, route]);
 
   useEffect(() => {
     const onHashChange = () => setRoute(parsePassportRoute(window.location.hash));
@@ -121,6 +127,7 @@ export default function PassportApp({ profile, onProfileChange, onLogout }: { pr
     setSimulateClub(null);
     setJustCollected(clubId);
     setCollecting(clubId);
+    setCollectRunTitle(run?.title ?? null);
     navigate(`#/clubs/${encodeURIComponent(clubId)}`);
   }
 
@@ -128,7 +135,6 @@ export default function PassportApp({ profile, onProfileChange, onLogout }: { pr
     window.location.hash = hash;
   };
   const selectClub = (clubId: string) => navigate(`#/clubs/${encodeURIComponent(clubId)}`);
-  const showStamp = (clubId: string) => navigate(`#/stamps/${encodeURIComponent(clubId)}`);
 
   if (route.name === "club")
     return (
@@ -136,30 +142,28 @@ export default function PassportApp({ profile, onProfileChange, onLogout }: { pr
         <SiteHeader />
         <ClubDetail
           clubId={route.id}
-          onShowStamp={showStamp}
           collecting={collecting === route.id}
           onCollectDone={() => setCollecting(null)}
-          demoStamped={demoStamps.includes(route.id)}
+          collectRunTitle={collecting === route.id ? collectRunTitle : null}
+          demoStamp={demoStamps.includes(route.id) ? loadDemoStampDetails(route.id) : null}
         />
       </>
     );
-  if (route.name === "stamp") return <><SiteHeader /><StampDetail clubId={route.clubId} /></>;
   if (route.name === "run")
     return (
       <>
         <SiteHeader />
-        <RunDetail runId={route.id} fromClub={route.fromClub} />
+        <RunDetail runId={route.id} fromClub={route.fromClub} isDemoStamped={(clubId) => demoStamps.includes(clubId)} />
       </>
     );
 
-  const tab = route.tab;
   return (
     <>
       <SiteHeader />
       <main>
       {passportError && <p role="alert">{passportError}</p>}
 
-      {tab === "passport" && effectivePassport && (
+      {effectivePassport && (
         <PassportHome
           passport={effectivePassport}
           onSelectClub={selectClub}
@@ -167,51 +171,18 @@ export default function PassportApp({ profile, onProfileChange, onLogout }: { pr
           justCollected={justCollected}
         />
       )}
-      {tab === "passport" && effectivePassport && runs.length > 0 && (
+      {effectivePassport && runs.length > 0 && (
         <section aria-label="Upcoming runs" className="passport-runs">
           <div className="section-title">
             <div>
               <h2>Upcoming runs</h2>
-              <p>Show up, run together, collect the story.</p>
+              <p>Find a run and meet a new crew.</p>
             </div>
           </div>
-          <RunsList edition={effectivePassport.edition} runs={runs} onSelectClub={selectClub} />
+          <RunsList runs={runs} />
         </section>
       )}
-      {tab === "passport" && !passport && !passportError && <p>Loading your passport…</p>}
-      {tab === "passport" && effectivePassport && clubs.length > 0 && (
-        <section aria-label="Meet the clubs" className="passport-runs">
-          <div className="section-title">
-            <div>
-              <h2>Meet the clubs</h2>
-              <p>Find your next crew. One run at a time.</p>
-            </div>
-            <span className="tag">{clubs.length} CLUBS TO DISCOVER</span>
-          </div>
-          <ul aria-label="Run clubs of the edition" className="club-list">
-            {clubs.map((club) => {
-              const stamped = effectivePassport.clubs.find((c) => c.id === club.id)?.stamped ?? false;
-              return (
-                <li key={club.id}>
-                  <a className="club-row" href={`#/clubs/${encodeURIComponent(club.id)}`}>
-                    <span className="badge" aria-hidden="true">
-                      {club.logoUrl ? <img src={club.logoUrl} alt="" /> : null}
-                    </span>
-                    <div>
-                      <h3>
-                        <strong>{club.name}</strong>
-                      </h3>
-                      {club.description ? <p>{club.description}</p> : null}
-                    </div>
-                    <span className={`status${stamped ? " done" : ""}`}>{stamped ? "✓ Collected" : "To discover"}</span>
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-      {tab === "runs" && <RunsTab onSelectClub={selectClub} />}
+      {!passport && !passportError && <p>Loading your passport…</p>}
 
       {simulateOpen && effectivePassport && (
         <div className="dialog-back open" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) { setSimulateOpen(false); setSimulateClub(null); } }}>
@@ -243,7 +214,7 @@ export default function PassportApp({ profile, onProfileChange, onLogout }: { pr
                     .filter((r) => r.clubId === simulateClub)
                     .map((r) => (
                       <button key={r.id} type="button" className="choice" onClick={() => simulateCollect(simulateClub, r)}>
-                        {r.title} · {r.date}
+                        {r.title} · {runShortDate(r.date)}
                       </button>
                     ))}
                   <button type="button" className="choice" onClick={() => simulateCollect(simulateClub, null)}>
