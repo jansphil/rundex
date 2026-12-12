@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { passportApi, type ClubDetail } from "../lib/api";
 import { runDateParts, timeWindow } from "../lib/text";
 import { StampShape } from "./StampShape";
@@ -25,10 +25,10 @@ function PressCollect({ detail, onDone }: { detail: ClubDetail; onDone: () => vo
   const finalMarkRef = useRef<HTMLDivElement>(null);
   const copyRef = useRef<HTMLDivElement>(null);
   const startedRef = useRef(false);
+  // Captured at finalize-time, consumed by the layout effect after the final
+  // state commits (prototype club-press.js showFinal: FLIP ghost flight).
+  const flightRef = useRef<{ start: DOMRect; startHeight: number; ghost: HTMLElement } | null>(null);
 
-  // Prototype club-press.js showFinal: the press slam hands off to a ghost of
-  // the stamp that flies (FLIP) into its final place in the memento panel,
-  // while the panel height and copy ease in. Skipped under reduced motion.
   const finalize = useCallback(
     (skipMotion: boolean) => {
       if (startedRef.current) return;
@@ -37,56 +37,12 @@ function PressCollect({ detail, onDone }: { detail: ClubDetail; onDone: () => vo
       const start = stampRef.current?.getBoundingClientRect();
       const startHeight = panelRef.current?.getBoundingClientRect().height ?? 0;
       const ghost = stampRef.current?.cloneNode(true) as HTMLElement | undefined;
+      if (!skipMotion && !reduce && start && ghost) {
+        ghost.style.animation = "none";
+        flightRef.current = { start, startHeight, ghost };
+      }
       setFinal(true);
       onDone();
-      if (skipMotion || reduce || !start || !ghost) return;
-      window.requestAnimationFrame(() => {
-        const panel = panelRef.current;
-        const mark = finalMarkRef.current;
-        const copy = copyRef.current;
-        if (!panel || !mark || typeof panel.animate !== "function") return;
-        const end = mark.getBoundingClientRect();
-        const endHeight = panel.getBoundingClientRect().height;
-        ghost.setAttribute("aria-hidden", "true");
-        Object.assign(ghost.style, {
-          position: "fixed",
-          left: `${start.left}px`,
-          top: `${start.top}px`,
-          width: `${start.width}px`,
-          height: `${start.height}px`,
-          zIndex: "30",
-          pointerEvents: "none",
-          margin: "0",
-        });
-        document.body.appendChild(ghost);
-        mark.style.visibility = "hidden";
-        panel.animate([{ height: `${startHeight}px` }, { height: `${endHeight}px` }], {
-          duration: 650,
-          easing: "cubic-bezier(.16,1,.3,1)",
-        });
-        copy?.animate(
-          [
-            { opacity: 0, transform: "translateY(8px)" },
-            { opacity: 1, transform: "translateY(0)" },
-          ],
-          { duration: 450, delay: 150, easing: "ease-out", fill: "both" }
-        );
-        const scale = mark.offsetWidth / start.width;
-        const dx = end.left + end.width / 2 - (start.left + start.width / 2);
-        const dy = end.top + end.height / 2 - (start.top + start.height / 2);
-        const flight = ghost.animate(
-          [
-            { transform: "translate(0,0) scale(1) rotate(0deg)" },
-            { transform: `translate(${dx}px,${dy}px) scale(${scale}) rotate(-7deg)` },
-          ],
-          { duration: 650, easing: "cubic-bezier(.16,1,.3,1)", fill: "forwards" }
-        );
-        const finish = () => {
-          ghost.remove();
-          mark.style.visibility = "";
-        };
-        flight.finished.then(finish, finish);
-      });
     },
     [onDone]
   );
@@ -95,6 +51,59 @@ function PressCollect({ detail, onDone }: { detail: ClubDetail; onDone: () => vo
     const t = window.setTimeout(() => finalize(false), 2400);
     return () => window.clearTimeout(t);
   }, [finalize]);
+
+  useLayoutEffect(() => {
+    if (!final) return;
+    const flight = flightRef.current;
+    flightRef.current = null;
+    if (!flight) return;
+    const panel = panelRef.current;
+    const mark = finalMarkRef.current;
+    const copy = copyRef.current;
+    if (!panel || !mark || typeof panel.animate !== "function") return;
+    const { start, startHeight, ghost } = flight;
+    const end = mark.getBoundingClientRect();
+    const endHeight = panel.getBoundingClientRect().height;
+    ghost.setAttribute("aria-hidden", "true");
+    Object.assign(ghost.style, {
+      position: "fixed",
+      left: `${start.left}px`,
+      top: `${start.top}px`,
+      width: `${start.width}px`,
+      height: `${start.height}px`,
+      zIndex: "30",
+      pointerEvents: "none",
+      margin: "0",
+    });
+    document.body.appendChild(ghost);
+    mark.style.visibility = "hidden";
+    panel.animate([{ height: `${startHeight}px` }, { height: `${endHeight}px` }], {
+      duration: 650,
+      easing: "cubic-bezier(.16,1,.3,1)",
+    });
+    copy?.animate(
+      [
+        { opacity: 0, transform: "translateY(8px)" },
+        { opacity: 1, transform: "translateY(0)" },
+      ],
+      { duration: 450, delay: 150, easing: "ease-out", fill: "both" }
+    );
+    const scale = mark.offsetWidth / start.width;
+    const dx = end.left + end.width / 2 - (start.left + start.width / 2);
+    const dy = end.top + end.height / 2 - (start.top + start.height / 2);
+    const flightAnim = ghost.animate(
+      [
+        { transform: "translate(0,0) scale(1) rotate(0deg)" },
+        { transform: `translate(${dx}px,${dy}px) scale(${scale}) rotate(-7deg)` },
+      ],
+      { duration: 650, easing: "cubic-bezier(.16,1,.3,1)", fill: "forwards" }
+    );
+    const finish = () => {
+      ghost.remove();
+      mark.style.visibility = "";
+    };
+    flightAnim.finished.then(finish, finish);
+  }, [final]);
 
   if (!final) {
     return (
@@ -137,28 +146,59 @@ function PressCollect({ detail, onDone }: { detail: ClubDetail; onDone: () => vo
 // as date-block rows, the club details card below; stamped clubs show the
 // stamp card on top.
 
-export function StampCard({ detail, onShowStamp }: { detail: ClubDetail; onShowStamp?: (clubId: string) => void }) {
-  const stamp = detail.stamp;
-  if (!stamp) return null;
-  const collectedDate = stamp.scannedAt.slice(0, 10);
+// Memento panel on the club page (prototype delight.js): always present —
+// collected clubs show "In your passport" (API stamp or demo-collected),
+// uncollected clubs a dull mark with a collect call-to-action.
+export function ClubMemento({
+  detail,
+  demoStamped,
+  onShowStamp,
+}: {
+  detail: ClubDetail;
+  demoStamped?: boolean;
+  onShowStamp?: (clubId: string) => void;
+}) {
+  const { club, stamp } = detail;
+  const collected = !!stamp || !!demoStamped;
   return (
-    <aside aria-label="Your stamp" className="rundex-memento collected" data-club={stamp.clubId} data-stamped="true">
+    <aside
+      aria-label={`${club.name} passport status`}
+      className={`rundex-memento ${collected ? "collected" : "uncollected"}`}
+      data-club={club.id}
+      data-stamped={collected ? "true" : "false"}
+    >
       <div className="rundex-memento-mark">
-        <StampShape logoUrl={detail.club.logoUrl} stamped={true} />
+        <StampShape logoUrl={club.logoUrl} stamped={collected} />
       </div>
       <div className="rundex-memento-copy">
-        <strong>In your passport</strong>
-        <p>
-          Collected on <strong>{collectedDate}</strong>
-          {stamp.runTitle ? (
-            <>
-              {" "}
-              at <em>{stamp.runTitle}</em>
-            </>
-          ) : null}
-          {stamp.meetingPoint ? <> · {stamp.meetingPoint}</> : null}
-        </p>
-        {onShowStamp && <a href={`#/stamps/${encodeURIComponent(stamp.clubId)}`}>View stamp</a>}
+        {collected ? (
+          <>
+            <strong>In your passport</strong>
+            <p>
+              {stamp ? (
+                <>
+                  Collected on <strong>{stamp.scannedAt.slice(0, 10)}</strong>
+                  {stamp.runTitle ? (
+                    <>
+                      {" "}
+                      at <em>{stamp.runTitle}</em>
+                    </>
+                  ) : null}
+                  {stamp.meetingPoint ? <> · {stamp.meetingPoint}</> : null}
+                </>
+              ) : (
+                <>Collected in this browser's demo passport.</>
+              )}
+            </p>
+            {onShowStamp && <a href={`#/stamps/${encodeURIComponent(club.id)}`}>View stamp</a>}
+          </>
+        ) : (
+          <>
+            <strong>{club.name}</strong>
+            <p>No stamp from this crew yet.</p>
+            <a href="#/">Collect their stamp</a>
+          </>
+        )}
       </div>
     </aside>
   );
@@ -169,16 +209,19 @@ export function ClubDetailView({
   onShowStamp,
   collecting,
   onCollectDone,
+  demoStamped,
 }: {
   detail: ClubDetail;
   onShowStamp?: (clubId: string) => void;
   collecting?: boolean;
   onCollectDone?: () => void;
+  demoStamped?: boolean;
 }) {
   const { club, runs, stamp } = detail;
+  const collected = !!stamp || !!demoStamped;
   const header = (
     <div className="club-hero">
-      {club.logoUrl ? <img src={club.logoUrl} alt="" className={stamp ? "club-logo vivid" : "club-logo dull"} /> : null}
+      {club.logoUrl ? <img src={club.logoUrl} alt="" className={collected ? "club-logo vivid" : "club-logo dull"} /> : null}
       <div>
         <h2>{club.name}</h2>
         <p className="sub">Run club</p>
@@ -232,21 +275,21 @@ export function ClubDetailView({
     <section aria-label={`Run club ${club.name}`}>
       {collecting && onCollectDone ? (
         <PressCollect detail={detail} onDone={onCollectDone} />
-      ) : stamp ? (
-        // Stamped (story 15): stamp card on top, then club details, then runs.
-        <>
-          <StampCard detail={detail} onShowStamp={onShowStamp} />
-          {header}
-          {detailsCard}
-          {runsCard}
-        </>
       ) : (
-        // Unstamped (story 10): logo and name with upcoming runs (meeting
-        // points) above the fold, the details card below after scrolling.
         <>
           {header}
-          {runsCard}
-          {detailsCard}
+          <ClubMemento detail={detail} demoStamped={demoStamped} onShowStamp={onShowStamp} />
+          {collected ? (
+            <>
+              {detailsCard}
+              {runsCard}
+            </>
+          ) : (
+            <>
+              {runsCard}
+              {detailsCard}
+            </>
+          )}
         </>
       )}
     </section>
@@ -258,11 +301,13 @@ export default function ClubDetail({
   onShowStamp,
   collecting,
   onCollectDone,
+  demoStamped,
 }: {
   clubId: string;
   onShowStamp?: (clubId: string) => void;
   collecting?: boolean;
   onCollectDone?: () => void;
+  demoStamped?: boolean;
 }) {
   const [detail, setDetail] = useState<ClubDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -288,7 +333,9 @@ export default function ClubDetail({
       </p>
       {error && <p role="alert">{error}</p>}
       {!detail && !error && <p>Loading…</p>}
-      {detail && <ClubDetailView detail={detail} onShowStamp={onShowStamp} collecting={collecting} onCollectDone={onCollectDone} />}
+      {detail && (
+        <ClubDetailView detail={detail} onShowStamp={onShowStamp} collecting={collecting} onCollectDone={onCollectDone} demoStamped={demoStamped} />
+      )}
     </main>
   );
 }
