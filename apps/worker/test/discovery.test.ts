@@ -28,7 +28,8 @@ interface PublicRunJson {
   date: string;
   startTime: string;
   endTime: string;
-  meetingPoint: string | null;
+  meetingPointLabel: string | null;
+  meetingPointAddress: string | null;
   clubId: string;
   clubName: string;
 }
@@ -86,10 +87,10 @@ beforeAll(async () => {
     id: "run-upcoming-a",
     clubId: "club-a",
     title: "Morning run at the Rhine",
-    date: upcoming.date,
     startTime: upcoming.iso,
     endTime: upcomingEnd.iso,
-    meetingPoint: "Rheinufer, Burgplatz",
+    meetingPointLabel: "Rheinufer, Burgplatz",
+    meetingPointAddress: "Burgplatz, 40213 Düsseldorf",
     distance: "5 km",
     pace: "6:00–7:00 min/km",
     qrToken: "a".repeat(64),
@@ -98,10 +99,9 @@ beforeAll(async () => {
     id: "run-past-a",
     clubId: "club-a",
     title: "Long gone run",
-    date: past.date,
     startTime: past.iso,
     endTime: pastEnd.iso,
-    meetingPoint: "Somewhere old",
+    meetingPointLabel: "Somewhere old",
     distance: null,
     pace: null,
     qrToken: "b".repeat(64),
@@ -110,10 +110,9 @@ beforeAll(async () => {
     id: "run-later-b",
     clubId: "club-b",
     title: "Evening run through the old town",
-    date: later.date,
     startTime: later.iso,
     endTime: laterEnd.iso,
-    meetingPoint: null,
+    meetingPointLabel: null,
     distance: null,
     pace: null,
     qrToken: "c".repeat(64),
@@ -149,20 +148,21 @@ describe("public discovery API (no login)", () => {
     const morning = body.runs.find((r) => r.id === "run-upcoming-a")!;
     expect(morning.clubName).toBe("Laufclub Rheinufer");
     expect(morning.clubId).toBe("club-a");
-    expect(morning.meetingPoint).toBe("Rheinufer, Burgplatz");
+    expect(morning.meetingPointLabel).toBe("Rheinufer, Burgplatz");
+    expect(morning.meetingPointAddress).toBe("Burgplatz, 40213 Düsseldorf");
     expect(morning.startTime).toContain(morning.date);
     expect(Date.parse(morning.endTime)).toBeGreaterThan(Date.parse(morning.startTime));
 
     const evening = body.runs.find((r) => r.id === "run-later-b")!;
     expect(evening.clubName).toBe("Altstadt Runners");
-    expect(evening.meetingPoint).toBeNull();
+    expect(evening.meetingPointLabel).toBeNull();
 
     // Runs are ordered by date/start time, and the QR token is never public.
     const ids = body.runs.map((r) => r.id);
     expect(ids).toEqual(["run-upcoming-a", "run-later-b"]);
     for (const run of body.runs) {
       expect(Object.keys(run).sort()).toEqual(
-        ["clubId", "clubName", "date", "distance", "endTime", "id", "meetingPoint", "pace", "startTime", "title"]
+        ["clubId", "clubName", "date", "description", "distance", "endTime", "id", "meetingPointAddress", "meetingPointLabel", "pace", "startTime", "title"]
       );
     }
   });
@@ -175,7 +175,7 @@ describe("public discovery API (no login)", () => {
       id: "run-upcoming-a",
       title: "Morning run at the Rhine",
       clubName: "Laufclub Rheinufer",
-      meetingPoint: "Rheinufer, Burgplatz",
+      meetingPointLabel: "Rheinufer, Burgplatz",
     distance: "5 km",
     pace: "6:00–7:00 min/km",
     });

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { passportApi, publicApi, type ClubDetail, type Edition, type PublicClub, type PublicRun } from "../lib/api";
-import { editionStatusLabel, editionStatusText, mapsUrl, runDateParts, runLongDate, timeWindow } from "../lib/text";
+import { appleMapsUrl, editionStatusLabel, editionStatusText, googleMapsUrl, mapQuery, runDateParts, runLongDate, timeWindow } from "../lib/text";
 import SiteHeader from "../SiteHeader";
 import SiteFooter from "../SiteFooter";
 
@@ -305,6 +305,7 @@ export function RunDetail({ run }: { run: PublicRun }) {
             <br />
             {timeWindow(run.startTime, run.endTime)} (Europe/Berlin)
           </p>
+          {run.description && <p className="run-description">{run.description}</p>}
           <div className="facts">
             <div className="fact">
               <span className="label">Date</span>
@@ -328,15 +329,23 @@ export function RunDetail({ run }: { run: PublicRun }) {
             )}
           </div>
         </section>
-        {run.meetingPoint && (
+        {(run.meetingPointLabel || run.meetingPointAddress) && (
           <section className="meeting" aria-label="Meeting point">
             <h2>Meeting point</h2>
-            <p>
-              <strong>{run.meetingPoint}</strong>
+            {run.meetingPointLabel && (
+              <p>
+                <strong>{run.meetingPointLabel}</strong>
+              </p>
+            )}
+            {run.meetingPointAddress && <p className="value">{run.meetingPointAddress}</p>}
+            <p className="map-links">
+              <a className="map" href={googleMapsUrl(mapQuery(run.meetingPointAddress, run.meetingPointLabel))} target="_blank" rel="noopener noreferrer">
+                Open in Google Maps
+              </a>{" "}
+              <a className="map" href={appleMapsUrl(mapQuery(run.meetingPointAddress, run.meetingPointLabel))} target="_blank" rel="noopener noreferrer">
+                Open in Apple Maps
+              </a>
             </p>
-            <a className="map" href={mapsUrl(run.meetingPoint)} target="_blank" rel="noopener noreferrer">
-              Open in Google Maps
-            </a>
           </section>
         )}
       </div>
@@ -350,7 +359,7 @@ function RunFacts({ run }: { run: PublicRun }) {
       {run.date} · {timeWindow(run.startTime, run.endTime)} (Europe/Berlin)
       {run.distance ? ` · ${run.distance}` : ""}
       {run.pace ? ` · ${run.pace}` : ""}
-      {run.meetingPoint ? ` · Meeting point: ${run.meetingPoint}` : ""}
+      {run.meetingPointLabel ? ` · Meeting point: ${run.meetingPointLabel}` : ""}
     </p>
   );
 }

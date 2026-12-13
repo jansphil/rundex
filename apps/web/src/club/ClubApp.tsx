@@ -4,7 +4,7 @@ import { clubApi, type Club, type Run, type RunPayload } from "../lib/api";
 // Run Club area: shared username + password login, then create/edit/delete
 // the club's own runs. All times are local Europe/Berlin.
 
-const emptyForm: RunPayload = { title: "", date: "", startTime: "", endTime: "", meetingPoint: "", distance: "", pace: "" };
+const emptyForm: RunPayload = { title: "", date: "", startTime: "", endTime: "", description: "", meetingPointLabel: "", meetingPointAddress: "", distance: "", pace: "" };
 
 export default function ClubApp() {
   const [club, setClub] = useState<Club | null>(null);
@@ -132,7 +132,9 @@ function ClubRuns({
       date: run.date,
       startTime: toTime(run.startTime),
       endTime: toTime(run.endTime),
-      meetingPoint: run.meetingPoint ?? "",
+      description: run.description ?? "",
+      meetingPointLabel: run.meetingPointLabel ?? "",
+      meetingPointAddress: run.meetingPointAddress ?? "",
       distance: run.distance ?? "",
       pace: run.pace ?? "",
     });
@@ -191,7 +193,7 @@ function ClubRuns({
               <strong>{run.title}</strong> · {run.date}, {run.startTime.slice(11, 16)}–{run.endTime.slice(11, 16)}{" "}
               {run.distance ? `· ${run.distance}` : ""}
               {run.pace ? `· ${run.pace}` : ""}
-              {run.meetingPoint ? `· Meeting point: ${run.meetingPoint}` : ""}{" "}
+              {run.meetingPointLabel ? `· Meeting point: ${run.meetingPointLabel}` : ""}{" "}
               <button type="button" onClick={() => startEdit(run)}>
                 Edit
               </button>{" "}
@@ -237,11 +239,28 @@ function ClubRuns({
           />
         </label>
         <label>
-          Meeting point (optional)
+          Description (optional, max 200 chars)
           <input
-            value={form.meetingPoint ?? ""}
-            onChange={(e) => setForm({ ...form, meetingPoint: e.target.value })}
+            value={form.description ?? ""}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
+            placeholder="e.g. Easy 5k along the Rhine, all paces welcome"
+            maxLength={200}
+          />
+        </label>
+        <label>
+          Meeting point label (optional)
+          <input
+            value={form.meetingPointLabel ?? ""}
+            onChange={(e) => setForm({ ...form, meetingPointLabel: e.target.value })}
             placeholder="e.g. Rheinufer, Burgplatz"
+          />
+        </label>
+        <label>
+          Meeting point address (optional, used for map links)
+          <input
+            value={form.meetingPointAddress ?? ""}
+            onChange={(e) => setForm({ ...form, meetingPointAddress: e.target.value })}
+            placeholder="e.g. Burgplatz, 40213 Düsseldorf"
           />
         </label>
         <label>

@@ -62,10 +62,9 @@ async function seedActiveRun(clubId: string, qrToken: string, id?: string) {
     id: id ?? `run-${qrToken}`,
     clubId,
     title: `Run ${qrToken}`,
-    date: startTime.slice(0, 10),
     startTime,
     endTime,
-    meetingPoint: null,
+    meetingPointLabel: null,
     qrToken,
   });
 }

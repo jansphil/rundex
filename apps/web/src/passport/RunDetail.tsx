@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { passportApi, publicApi, type ClubDetail, type PublicRun } from "../lib/api";
-import { mapsUrl, runLongDate, stampCollectedDate, timeWindow } from "../lib/text";
+import { appleMapsUrl, googleMapsUrl, mapQuery, runLongDate, stampCollectedDate, timeWindow } from "../lib/text";
 import { StampShape } from "./StampShape";
 
 /** Club passport status shown as a memento panel on the run page (prototype delight.js). */
@@ -59,6 +59,7 @@ export function RunDetailView({ run, memento }: { run: PublicRun; memento?: RunM
             <br />
             {timeWindow(run.startTime, run.endTime)}
           </p>
+          {run.description && <p className="run-description">{run.description}</p>}
           <div className="facts">
             {run.distance && (
               <div className="fact">
@@ -74,15 +75,23 @@ export function RunDetailView({ run, memento }: { run: PublicRun; memento?: RunM
             )}
           </div>
         </section>
-        {run.meetingPoint && (
+        {(run.meetingPointLabel || run.meetingPointAddress) && (
           <section className="meeting" aria-label="Meeting point">
             <h2>Meeting point</h2>
-            <p>
-              <strong>{run.meetingPoint}</strong>
+            {run.meetingPointLabel && (
+              <p>
+                <strong>{run.meetingPointLabel}</strong>
+              </p>
+            )}
+            {run.meetingPointAddress && <p className="value">{run.meetingPointAddress}</p>}
+            <p className="map-links">
+              <a className="map" href={googleMapsUrl(mapQuery(run.meetingPointAddress, run.meetingPointLabel))} target="_blank" rel="noopener noreferrer">
+                Open in Google Maps
+              </a>{" "}
+              <a className="map" href={appleMapsUrl(mapQuery(run.meetingPointAddress, run.meetingPointLabel))} target="_blank" rel="noopener noreferrer">
+                Open in Apple Maps
+              </a>
             </p>
-            <a className="map" href={mapsUrl(run.meetingPoint)} target="_blank" rel="noopener noreferrer">
-              Open in Google Maps
-            </a>
           </section>
         )}
       </div>

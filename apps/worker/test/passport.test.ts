@@ -30,15 +30,14 @@ function windowAroundNow(startOffsetMs: number, endOffsetMs: number) {
   };
 }
 
-async function seedRun(clubId: string, window: { startTime: string; endTime: string }, qrToken: string, meetingPoint: string | null = null) {
+async function seedRun(clubId: string, window: { startTime: string; endTime: string }, qrToken: string, meetingPointLabel: string | null = null) {
   await insertRun(env.DB, {
     id: `run-${qrToken}`,
     clubId,
     title: `Run ${qrToken}`,
-    date: window.startTime.slice(0, 10),
     startTime: window.startTime,
     endTime: window.endTime,
-    meetingPoint,
+    meetingPointLabel,
     qrToken,
   });
 }
@@ -128,7 +127,7 @@ describe("POST /api/scan (spec issue #18)", () => {
     const club = body.club as Record<string, unknown>;
     expect(club.name).toBe("Laufclub Rheinufer");
     const run = body.run as Record<string, unknown>;
-    expect(run.meetingPoint).toBe("Rheinufer, Burgplatz");
+    expect(run.meetingPointLabel).toBe("Rheinufer, Burgplatz");
   });
 
   it("already-collected: rescanning the same club in the same edition is friendly, not an error", async () => {
@@ -225,7 +224,7 @@ describe("GET /api/clubs/:id (spec issue #18)", () => {
     expect(body.stamp).toBeNull();
     const runs = body.runs as Record<string, unknown>[];
     expect(runs).toHaveLength(1);
-    expect(runs[0].meetingPoint).toBe("Altstadt, Marktplatz");
+    expect(runs[0].meetingPointLabel).toBe("Altstadt, Marktplatz");
     expect(runs[0].clubName).toBe("Altstadt Runners");
   });
 
@@ -239,7 +238,7 @@ describe("GET /api/clubs/:id (spec issue #18)", () => {
     expect(stamp.clubId).toBe("club-a");
     expect(stamp.runId).toBe("run-token-live-a");
     expect(stamp.runTitle).toBe("Run token-live-a");
-    expect(stamp.meetingPoint).toBe("Rheinufer, Burgplatz");
+    expect(stamp.meetingPointLabel).toBe("Rheinufer, Burgplatz");
     expect(typeof stamp.scannedAt).toBe("string");
     // Upcoming runs of the club are listed too (planning info).
     expect(Array.isArray(body.runs)).toBe(true);

@@ -19,7 +19,7 @@ export function RunRow({ run, href, hideClub = false }: { run: PublicRun; href: 
   const details = [`${runWeekday(run.date)}, ${timeWindow(run.startTime, run.endTime)}`];
   if (run.distance) details.push(run.distance);
   if (run.pace) details.push(run.pace);
-  const host = hideClub ? run.meetingPoint : [run.clubName, run.meetingPoint].filter(Boolean).join(" · ");
+  const host = hideClub ? run.meetingPointLabel : [run.clubName, run.meetingPointLabel].filter(Boolean).join(" · ");
   return (
     <a className="run-link" href={href}>
       <span className="run-date">

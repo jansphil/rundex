@@ -21,12 +21,16 @@ A person registered in the app who participates in the **Challenge** and collect
 _Avoid_: User, participant, athlete, member
 
 **Run**:
-A single running event organized by a **Run Club**, with a defined start and end time during which its **QR Code** is valid, plus an optional distance and pace description shown to runners.
+A single running event organized by a **Run Club**, defined by its start and end instants (ISO datetimes in Europe/Berlin; the calendar date is derived from the start, never stored separately) during which its **QR Code** is valid. Optionally carries a short **Description** (≤ 200 characters), a distance and pace note, and a **Meeting Point**.
 _Avoid_: Session, meetup, race
 
+**Description** (of a Run):
+An optional short free-text summary of a **Run** (at most 200 characters, e.g. "Easy 5k along the Rhine, all paces welcome"), shown on run detail views. Distinct from the Run's title (its name) and its distance/pace notes (logistics).
+_Avoid_: Notes, body text, long description
+
 **Meeting Point**:
-Free-text location of a **Run** (e.g., "Rheinufer, Burgplatz") shown to **Runners** for information only — never enforced.
-_Avoid_: Venue, address, store location
+Where a **Run** gathers, in two parts: a human-readable **label** (e.g., "Rheinufer, Burgplatz") shown to **Runners**, and an optional concrete **address** (e.g., "Burgplatz, 40213 Düsseldorf") used to open the location in Google Maps or Apple Maps (the label is the fallback when no address is set). Informational only — never enforced.
+_Avoid_: Venue, store location
 
 **Stamp**:
 A digital record that a **Runner** has collected from a **Run Club** — at most one per club per runner per **Challenge**.

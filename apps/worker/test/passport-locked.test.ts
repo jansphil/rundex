@@ -59,10 +59,9 @@ beforeAll(async () => {
     id: "run-ended",
     clubId: "club-ended",
     title: "Run token-ended",
-    date: berlinDateOffset(0),
     startTime: new Date(Date.now() - 60_000).toISOString(),
     endTime: new Date(Date.now() + 3_600_000).toISOString(),
-    meetingPoint: null,
+    meetingPointLabel: null,
     qrToken: "token-ended",
   });
   await insertRunner(env.DB, { id: "runner-locked", email: "locked@example.com" });
