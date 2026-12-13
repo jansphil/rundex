@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { clubApi, type Club, type Run, type RunPayload } from "../lib/api";
+import {
+  MAX_RUN_DESCRIPTION_LENGTH,
+  MAX_RUN_DISTANCE_LENGTH,
+  MAX_RUN_MEETING_POINT_LENGTH,
+  MAX_RUN_PACE_LENGTH,
+  MAX_RUN_TITLE_LENGTH,
+  validateRunPayload,
+} from "@rundex/domain";
+import { clubApi, publicApi, type Club, type Edition, type Run, type RunPayload } from "../lib/api";
 
 // Run Club area: shared username + password login, then create/edit/delete
 // the club's own runs. All times are local Europe/Berlin.
@@ -104,6 +112,7 @@ function ClubRuns({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<RunPayload>(emptyForm);
   const [busy, setBusy] = useState(false);
+  const [edition, setEdition] = useState<Edition | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -116,6 +125,11 @@ function ClubRuns({
 
   useEffect(() => {
     void refresh();
+    // The edition window is needed for client-side run validation (public, no login).
+    publicApi
+      .clubs()
+      .then((body) => setEdition(body.edition))
+      .catch(() => setEdition(null));
   }, [refresh]);
 
   const startCreate = () => {
@@ -142,8 +156,14 @@ function ClubRuns({
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    setBusy(true);
     setError(null);
+    // Same shared rules as the API (the server re-checks authoritatively).
+    const validation = validateRunPayload(form, edition ?? undefined);
+    if (!validation.ok) {
+      setError(validation.error);
+      return;
+    }
+    setBusy(true);
     try {
       if (editingId) {
         await clubApi.updateRun(editingId, form);
@@ -209,7 +229,12 @@ function ClubRuns({
       <form onSubmit={submit} aria-label={editingId ? "Edit run" : "Create run"}>
         <label>
           Title
-          <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required />
+          <input
+            value={form.title}
+            onChange={(e) => setForm({ ...form, title: e.target.value })}
+            maxLength={MAX_RUN_TITLE_LENGTH}
+            required
+          />
         </label>
         <label>
           Date
@@ -239,12 +264,15 @@ function ClubRuns({
           />
         </label>
         <label>
-          Description (optional, max 200 chars)
+          Description (optional, max {MAX_RUN_DESCRIPTION_LENGTH} chars){" "}
+          <span aria-label="Description character count">
+            {(form.description ?? "").length}/{MAX_RUN_DESCRIPTION_LENGTH}
+          </span>
           <input
             value={form.description ?? ""}
             onChange={(e) => setForm({ ...form, description: e.target.value })}
             placeholder="e.g. Easy 5k along the Rhine, all paces welcome"
-            maxLength={200}
+            maxLength={MAX_RUN_DESCRIPTION_LENGTH}
           />
         </label>
         <label>
@@ -253,6 +281,7 @@ function ClubRuns({
             value={form.meetingPointLabel ?? ""}
             onChange={(e) => setForm({ ...form, meetingPointLabel: e.target.value })}
             placeholder="e.g. Rheinufer, Burgplatz"
+            maxLength={MAX_RUN_MEETING_POINT_LENGTH}
           />
         </label>
         <label>
@@ -261,6 +290,7 @@ function ClubRuns({
             value={form.meetingPointAddress ?? ""}
             onChange={(e) => setForm({ ...form, meetingPointAddress: e.target.value })}
             placeholder="e.g. Burgplatz, 40213 Düsseldorf"
+            maxLength={MAX_RUN_MEETING_POINT_LENGTH}
           />
         </label>
         <label>
@@ -269,6 +299,7 @@ function ClubRuns({
             value={form.distance ?? ""}
             onChange={(e) => setForm({ ...form, distance: e.target.value })}
             placeholder="e.g. 5 km"
+            maxLength={MAX_RUN_DISTANCE_LENGTH}
           />
         </label>
         <label>
@@ -277,6 +308,7 @@ function ClubRuns({
             value={form.pace ?? ""}
             onChange={(e) => setForm({ ...form, pace: e.target.value })}
             placeholder="e.g. 6:00–7:00 min/km"
+            maxLength={MAX_RUN_PACE_LENGTH}
           />
         </label>
         <button type="submit" disabled={busy}>

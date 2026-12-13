@@ -93,13 +93,13 @@ const validRun = {
   pace: "6:00–7:00 min/km",
 };
 
-async function createRun(cookie: string, overrides: Record<string, unknown> = {}): Promise<{ status: number; body: RunJson | null }> {
+async function createRun(cookie: string, overrides: Record<string, unknown> = {}): Promise<{ status: number; body: (RunJson & { error?: string }) | null }> {
   const res = await SELF.fetch("http://localhost/api/club/runs", {
     method: "POST",
     headers: { "content-type": "application/json", cookie },
     body: JSON.stringify({ ...validRun, ...overrides }),
   });
-  return { status: res.status, body: (await res.json().catch(() => null)) as RunJson | null };
+  return { status: res.status, body: (await res.json().catch(() => null)) as (RunJson & { error?: string }) | null };
 }
 
 describe("club login", () => {
@@ -185,13 +185,44 @@ describe("club run CRUD", () => {
     expect(body!.meetingPointAddress).toBeNull();
   });
 
-  it("rejects invalid runs with 400", async () => {
+  it("rejects invalid runs with 400 and a field-specific error message", async () => {
     const cookie = await loginAsClubA();
-    expect((await createRun(cookie, { title: "" })).status).toBe(400);
-    expect((await createRun(cookie, { endTime: "06:00" })).status).toBe(400); // end before start
-    expect((await createRun(cookie, { date: "06.03.2027" })).status).toBe(400);
-    expect((await createRun(cookie, { startTime: "25:00" })).status).toBe(400);
-    expect((await createRun(cookie, { description: "x".repeat(201) })).status).toBe(400); // description capped at 200 chars
+    const bad = async (overrides: Record<string, unknown>) => {
+      const { status, body } = await createRun(cookie, overrides);
+      expect(status).toBe(400);
+      return body!.error!;
+    };
+    expect(await bad({ title: "" })).toBe("title is required");
+    expect(await bad({ endTime: "06:00" })).toBe("endTime must be after startTime"); // end before start
+    expect(await bad({ date: "06.03.2027" })).toBe("date must be a valid YYYY-MM-DD calendar date");
+    expect(await bad({ startTime: "25:00" })).toBe("startTime and endTime must be valid HH:MM times");
+    expect(await bad({ description: "x".repeat(201) })).toBe("description must be at most 200 characters");
+  });
+
+  it("enforces the length caps on title, meeting point, distance and pace", async () => {
+    const cookie = await loginAsClubA();
+    const bad = async (overrides: Record<string, unknown>) => {
+      const { status, body } = await createRun(cookie, overrides);
+      expect(status).toBe(400);
+      return body!.error!;
+    };
+    expect(await bad({ title: "x".repeat(81) })).toBe("title must be at most 80 characters");
+    expect(await bad({ meetingPointLabel: "x".repeat(201) })).toBe("meeting point label must be at most 200 characters");
+    expect(await bad({ meetingPointAddress: "x".repeat(201) })).toBe("meeting point address must be at most 200 characters");
+    expect(await bad({ distance: "x".repeat(51) })).toBe("distance must be at most 50 characters");
+    expect(await bad({ pace: "x".repeat(51) })).toBe("pace must be at most 50 characters");
+    // Caps accept their exact length, and free text like intervals passes.
+    expect((await createRun(cookie, { title: "x".repeat(80), distance: "5 or 10 km", pace: "6:00–7:00 min/km" })).status).toBe(201);
+  });
+
+  it("rejects runs outside the club's edition, judged by the start date", async () => {
+    const cookie = await loginAsClubA();
+    const outside = await createRun(cookie, { date: "2027-04-01" });
+    expect(outside.status).toBe(400);
+    expect(outside.body!.error!).toBe("run date must be within the edition (2027-03-01 – 2027-03-31)");
+    // Boundary days of the edition are allowed.
+    expect((await createRun(cookie, { date: "2027-03-01", title: "First day run" })).status).toBe(201);
+    expect((await createRun(cookie, { date: "2027-03-31", startTime: "23:00", endTime: "23:59", title: "Last day run" })).status).toBe(201);
   });
 
   it("lists only the club's own runs", async () => {
