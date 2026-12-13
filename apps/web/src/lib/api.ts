@@ -10,10 +10,13 @@ export interface Club {
 export interface Run {
   id: string;
   title: string;
+  /** Calendar date in Europe/Berlin, derived from startTime by the API. */
   date: string;
+  description: string | null;
   startTime: string;
   endTime: string;
-  meetingPoint: string | null;
+  meetingPointLabel: string | null;
+  meetingPointAddress: string | null;
   distance: string | null;
   pace: string | null;
   qrToken: string;
@@ -24,9 +27,11 @@ export interface RunPayload {
   date: string;
   startTime: string; // HH:MM, Europe/Berlin
   endTime: string; // HH:MM, Europe/Berlin
+  description?: string;
   distance?: string;
   pace?: string;
-  meetingPoint?: string;
+  meetingPointLabel?: string;
+  meetingPointAddress?: string;
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -85,12 +90,15 @@ export interface PublicClub {
 export interface PublicRun {
   id: string;
   title: string;
+  /** Calendar date in Europe/Berlin, derived from startTime by the API. */
   date: string;
+  description: string | null;
   /** ISO datetime with Europe/Berlin offset. */
   startTime: string;
   /** ISO datetime with Europe/Berlin offset. */
   endTime: string;
-  meetingPoint: string | null;
+  meetingPointLabel: string | null;
+  meetingPointAddress: string | null;
   distance: string | null;
   pace: string | null;
   clubId: string;
@@ -170,7 +178,16 @@ export interface ScanResultBody {
   result: ScanApiResult;
   stamp?: { id: string; clubId: string; runId: string; scannedAt: string };
   club?: { id: string; name: string; logoUrl: string | null };
-  run?: { id: string; title: string; date: string; startTime: string; endTime: string; meetingPoint: string | null };
+  run?: {
+    id: string;
+    title: string;
+    date: string;
+    description: string | null;
+    startTime: string;
+    endTime: string;
+    meetingPointLabel: string | null;
+    meetingPointAddress: string | null;
+  };
   /** Motivational message from the fixed pool; present on "stamped". */
   message?: string;
   collected?: number;
@@ -183,7 +200,8 @@ export interface StampRecord {
   runId: string;
   runTitle: string | null;
   runDate: string | null;
-  meetingPoint: string | null;
+  meetingPointLabel: string | null;
+  meetingPointAddress: string | null;
 }
 
 export interface ClubDetail {

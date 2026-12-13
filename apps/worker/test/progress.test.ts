@@ -45,10 +45,9 @@ async function seedRun(clubId: string, qrToken: string) {
     id: `run-${qrToken}`,
     clubId,
     title: `Run ${qrToken}`,
-    date: new Date().toISOString().slice(0, 10),
     startTime: new Date(Date.now() - 60_000).toISOString(),
     endTime: new Date(Date.now() + 3_600_000).toISOString(),
-    meetingPoint: null,
+    meetingPointLabel: null,
     qrToken,
   });
 }

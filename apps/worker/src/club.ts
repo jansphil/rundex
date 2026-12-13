@@ -3,7 +3,7 @@
 // D1 club_sessions row (distinct from runner sessions), and club-scoped run
 // CRUD with strict isolation — a club can only touch its own runs.
 
-import { berlinRunWindow, verifyClubPassword } from "@rundex/domain";
+import { berlinDateOfIso, berlinRunWindow, verifyClubPassword } from "@rundex/domain";
 import { clearSessionCookie, getCookie, sessionCookie, sha256Hex } from "./http";
 import {
   deleteClubSession,
@@ -60,10 +60,14 @@ function publicRun(run: Run) {
   return {
     id: run.id,
     title: run.title,
-    date: run.date,
+    // The calendar date is derived from the start instant (Europe/Berlin),
+    // never stored separately.
+    date: berlinDateOfIso(run.startTime),
+    description: run.description,
     startTime: run.startTime,
     endTime: run.endTime,
-    meetingPoint: run.meetingPoint,
+    meetingPointLabel: run.meetingPointLabel,
+    meetingPointAddress: run.meetingPointAddress,
     distance: run.distance,
     pace: run.pace,
     qrToken: run.qrToken,
@@ -133,10 +137,18 @@ interface RunBody {
   date: string;
   start: string;
   end: string;
-  meetingPoint: string | null;
+  description: string | null;
+  meetingPointLabel: string | null;
+  meetingPointAddress: string | null;
   distance: string | null;
   pace: string | null;
 }
+
+/** Max length of a run's short description (GLOSSARY.md: Run). */
+export const MAX_RUN_DESCRIPTION_LENGTH = 200;
+
+const optionalText = (value: unknown): string | null =>
+  typeof value === "string" && value.trim() !== "" ? value.trim() : null;
 
 /** Validates a run payload; times are HH:MM local Europe/Berlin on `date`. */
 function parseRunBody(body: unknown): { run: RunBody; window: { startTime: string; endTime: string } } | null {
@@ -146,15 +158,17 @@ function parseRunBody(body: unknown): { run: RunBody; window: { startTime: strin
   const date = typeof b.date === "string" ? b.date : "";
   const start = typeof b.startTime === "string" ? b.startTime : "";
   const end = typeof b.endTime === "string" ? b.endTime : "";
-  const meetingPoint =
-    typeof b.meetingPoint === "string" && b.meetingPoint.trim() !== "" ? b.meetingPoint.trim() : null;
+  const description = optionalText(b.description);
+  if (description !== null && description.length > MAX_RUN_DESCRIPTION_LENGTH) return null;
+  const meetingPointLabel = optionalText(b.meetingPointLabel);
+  const meetingPointAddress = optionalText(b.meetingPointAddress);
   // Distance and pace are optional free text (e.g. "5 km", "6:00-7:00 min/km").
-  const distance = typeof b.distance === "string" && b.distance.trim() !== "" ? b.distance.trim() : null;
-  const pace = typeof b.pace === "string" && b.pace.trim() !== "" ? b.pace.trim() : null;
+  const distance = optionalText(b.distance);
+  const pace = optionalText(b.pace);
   if (!title || !date || !start || !end) return null;
   const window = berlinRunWindow(date, start, end);
   if (!window) return null;
-  return { run: { title, date, start, end, meetingPoint, distance, pace }, window };
+  return { run: { title, date, start, end, description, meetingPointLabel, meetingPointAddress, distance, pace }, window };
 }
 
 async function readRunBody(request: Request): Promise<unknown> {
@@ -179,10 +193,11 @@ export async function handleCreateRun(request: Request, env: ClubEnv): Promise<R
     id: crypto.randomUUID(),
     clubId: auth.club.id,
     title: parsed.run.title,
-    date: parsed.run.date,
+    description: parsed.run.description,
     startTime: parsed.window.startTime,
     endTime: parsed.window.endTime,
-    meetingPoint: parsed.run.meetingPoint,
+    meetingPointLabel: parsed.run.meetingPointLabel,
+    meetingPointAddress: parsed.run.meetingPointAddress,
     distance: parsed.run.distance,
     pace: parsed.run.pace,
     qrToken: randomHex(32), // unique QR scan token, generated at creation
@@ -214,10 +229,11 @@ export async function handleUpdateRun(request: Request, env: ClubEnv, runId: str
   }
   await updateRunForClub(env.DB, auth.club.id, runId, {
     title: parsed.run.title,
-    date: parsed.run.date,
+    description: parsed.run.description,
     startTime: parsed.window.startTime,
     endTime: parsed.window.endTime,
-    meetingPoint: parsed.run.meetingPoint,
+    meetingPointLabel: parsed.run.meetingPointLabel,
+    meetingPointAddress: parsed.run.meetingPointAddress,
     distance: parsed.run.distance,
     pace: parsed.run.pace,
   });

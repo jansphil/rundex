@@ -80,9 +80,22 @@ export function runLongDate(date: string): string {
   });
 }
 
-/** Google Maps search URL for a meeting point address. */
-export function mapsUrl(meetingPoint: string): string {
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(meetingPoint)}`;
+/**
+ * Map links for a meeting point. The concrete address is preferred; the
+ * free-text label is the fallback when no address was set.
+ */
+export function mapQuery(meetingPointAddress: string | null, meetingPointLabel: string | null): string {
+  return (meetingPointAddress ?? meetingPointLabel ?? "").trim();
+}
+
+/** Google Maps search URL for a meeting point query (address or label). */
+export function googleMapsUrl(query: string): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
+
+/** Apple Maps URL for a meeting point query (address or label). */
+export function appleMapsUrl(query: string): string {
+  return `https://maps.apple.com/?q=${encodeURIComponent(query)}`;
 }
 
 /** Clear message for the ?auth=... redirect reason after a magic-link verify. */

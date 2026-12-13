@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { berlinRunWindow, runWindowStatus } from "../src/index";
+import { berlinDateOfIso, berlinRunWindow, runWindowStatus } from "../src/index";
 
 describe("berlinRunWindow", () => {
   it("interprets date and times in Europe/Berlin (CET, UTC+1, before the March 2027 DST switch)", () => {
@@ -61,5 +61,17 @@ describe("runWindowStatus", () => {
 
   it("is ended after the end time", () => {
     expect(runWindowStatus(window, at("2027-03-06T09:00:01+01:00"))).toBe("ended");
+  });
+});
+
+describe("berlinDateOfIso", () => {
+  it("derives the Europe/Berlin calendar date of a run's start instant", () => {
+    expect(berlinDateOfIso("2027-03-06T07:00:00+01:00")).toBe("2027-03-06");
+  });
+
+  it("converts UTC instants across the Berlin offset (incl. DST)", () => {
+    // 2027-03-28T22:30:00Z is already 2027-03-29 in Berlin (CEST, UTC+2 after the DST switch).
+    expect(berlinDateOfIso("2027-03-28T22:30:00Z")).toBe("2027-03-29");
+    expect(berlinDateOfIso("2027-03-28T21:30:00Z")).toBe("2027-03-28");
   });
 });

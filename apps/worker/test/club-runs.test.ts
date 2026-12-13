@@ -14,9 +14,11 @@ interface RunJson {
   id: string;
   title: string;
   date: string;
+  description: string | null;
   startTime: string;
   endTime: string;
-  meetingPoint: string | null;
+  meetingPointLabel: string | null;
+  meetingPointAddress: string | null;
   distance: string | null;
   pace: string | null;
   qrToken: string;
@@ -84,7 +86,9 @@ const validRun = {
   date: "2027-03-06",
   startTime: "07:00",
   endTime: "09:00",
-  meetingPoint: "Rheinufer, Burgplatz",
+  description: "Easy 5k along the Rhine.",
+  meetingPointLabel: "Rheinufer, Burgplatz",
+  meetingPointAddress: "Burgplatz, 40213 Düsseldorf",
   distance: "5 km",
   pace: "6:00–7:00 min/km",
 };
@@ -161,9 +165,11 @@ describe("club run CRUD", () => {
     expect(body).toMatchObject({
       title: validRun.title,
       date: "2027-03-06",
+      description: "Easy 5k along the Rhine.",
       startTime: "2027-03-06T07:00:00+01:00",
       endTime: "2027-03-06T09:00:00+01:00",
-      meetingPoint: "Rheinufer, Burgplatz",
+      meetingPointLabel: "Rheinufer, Burgplatz",
+      meetingPointAddress: "Burgplatz, 40213 Düsseldorf",
       distance: "5 km",
       pace: "6:00–7:00 min/km",
     });
@@ -173,9 +179,10 @@ describe("club run CRUD", () => {
 
   it("creates a run without a meeting point (optional field)", async () => {
     const cookie = await loginAsClubA();
-    const { status, body } = await createRun(cookie, { meetingPoint: undefined, title: "No meeting point run" });
+    const { status, body } = await createRun(cookie, { meetingPointLabel: undefined, meetingPointAddress: undefined, title: "No meeting point run" });
     expect(status).toBe(201);
-    expect(body!.meetingPoint).toBeNull();
+    expect(body!.meetingPointLabel).toBeNull();
+    expect(body!.meetingPointAddress).toBeNull();
   });
 
   it("rejects invalid runs with 400", async () => {
@@ -184,6 +191,7 @@ describe("club run CRUD", () => {
     expect((await createRun(cookie, { endTime: "06:00" })).status).toBe(400); // end before start
     expect((await createRun(cookie, { date: "06.03.2027" })).status).toBe(400);
     expect((await createRun(cookie, { startTime: "25:00" })).status).toBe(400);
+    expect((await createRun(cookie, { description: "x".repeat(201) })).status).toBe(400); // description capped at 200 chars
   });
 
   it("lists only the club's own runs", async () => {
@@ -214,7 +222,7 @@ describe("club run CRUD", () => {
     const edit = await SELF.fetch(`http://localhost/api/club/runs/${created.id}`, {
       method: "PUT",
       headers: { "content-type": "application/json", cookie },
-      body: JSON.stringify({ ...validRun, title: "Edited run", meetingPoint: "Rheinufer, Burgplatz", startTime: "18:00", endTime: "20:00" }),
+      body: JSON.stringify({ ...validRun, title: "Edited run", startTime: "18:00", endTime: "20:00" }),
     });
     expect(edit.status).toBe(200);
     const edited = (await edit.json()) as RunJson;

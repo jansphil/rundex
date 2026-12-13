@@ -34,6 +34,15 @@ export function berlinDate(now: Date): string {
 }
 
 /**
+ * Calendar date of an offset-aware ISO datetime (e.g. a Run's start_time)
+ * in Europe/Berlin as YYYY-MM-DD. Runs store only their start/end instants;
+ * the display date is always derived from the start, never stored separately.
+ */
+export function berlinDateOfIso(iso: string): string {
+  return berlinDateFormat.format(new Date(iso));
+}
+
+/**
  * Lifecycle of an Edition: "upcoming" before its start date, "active" from
  * start to end date (inclusive), "ended" after the end date — stamps lock.
  */

@@ -90,9 +90,11 @@ const runs: PublicRun[] = [
     id: "run-1",
     title: "Morning run",
     date: "2027-03-06",
+    description: null,
     startTime: "2027-03-06T07:00:00+01:00",
     endTime: "2027-03-06T09:00:00+01:00",
-    meetingPoint: "Rheinufer, Burgplatz",
+    meetingPointLabel: "Rheinufer, Burgplatz",
+    meetingPointAddress: "Burgplatz, 40213 Düsseldorf",
     distance: "5 km",
     pace: "6:00–7:00 min/km",
     clubId: "club-a",
@@ -126,6 +128,8 @@ describe("run detail (prototype run page)", () => {
     expect(html).toContain("Meeting point");
     expect(html).toContain("Rheinufer, Burgplatz");
     expect(html).toContain("Open in Google Maps");
+    expect(html).toContain("Open in Apple Maps");
+    expect(html).toContain("maps.apple.com");
     // No dev collect link, no date/time facts duplicating the date line.
     expect(html).not.toContain("/scan/");
     expect(html).not.toContain("Collect QR code");
@@ -159,7 +163,8 @@ const detail: ClubDetail = {
     runId: "run-1",
     runTitle: "Morning run",
     runDate: "2027-03-06",
-    meetingPoint: "Rheinufer, Burgplatz",
+    meetingPointLabel: "Rheinufer, Burgplatz",
+    meetingPointAddress: "Burgplatz, 40213 Düsseldorf",
   },
 };
 

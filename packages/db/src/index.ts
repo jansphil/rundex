@@ -1,6 +1,8 @@
 // D1 queries for rundex. Tables follow the migration and GLOSSARY.md:
 // editions, run_clubs, runs, runners, sessions, stamps.
 
+import { berlinDateOfIso } from "@rundex/domain";
+
 export interface EditionInput {
   id: string;
   city: string;
@@ -45,10 +47,16 @@ export interface Run {
   id: string;
   clubId: string;
   title: string;
-  date: string;
+  /** Short free-text description (<= 200 chars), shown on run detail views. */
+  description: string | null;
+  /** ISO datetime with Europe/Berlin offset — the run's window start. */
   startTime: string;
+  /** ISO datetime with Europe/Berlin offset — the run's window end. */
   endTime: string;
-  meetingPoint: string | null;
+  /** Human-readable meeting point label (e.g. "Rheinufer, Burgplatz"). */
+  meetingPointLabel: string | null;
+  /** Concrete address for map links (e.g. "Burgplatz, 40213 Duesseldorf"). */
+  meetingPointAddress: string | null;
   distance: string | null;
   pace: string | null;
   qrToken: string;
@@ -58,10 +66,11 @@ export interface RunInput {
   id: string;
   clubId: string;
   title: string;
-  date: string;
+  description?: string | null;
   startTime: string;
   endTime: string;
-  meetingPoint?: string | null;
+  meetingPointLabel?: string | null;
+  meetingPointAddress?: string | null;
   distance?: string | null;
   pace?: string | null;
   qrToken: string;
@@ -116,9 +125,9 @@ export async function insertRunner(db: D1Database, runner: RunnerInput): Promise
 export async function insertRun(db: D1Database, run: RunInput): Promise<void> {
   await db
     .prepare(
-      "INSERT INTO runs (id, club_id, title, date, start_time, end_time, meeting_point, distance, pace, qr_token) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      "INSERT INTO runs (id, club_id, title, description, start_time, end_time, meeting_point_label, meeting_point_address, distance, pace, qr_token) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     )
-    .bind(run.id, run.clubId, run.title, run.date, run.startTime, run.endTime, run.meetingPoint ?? null, run.distance ?? null, run.pace ?? null, run.qrToken)
+    .bind(run.id, run.clubId, run.title, run.description ?? null, run.startTime, run.endTime, run.meetingPointLabel ?? null, run.meetingPointAddress ?? null, run.distance ?? null, run.pace ?? null, run.qrToken)
     .run();
 }
 
@@ -160,10 +169,11 @@ interface RunRow {
   id: string;
   club_id: string;
   title: string;
-  date: string;
+  description: string | null;
   start_time: string;
   end_time: string;
-  meeting_point: string | null;
+  meeting_point_label: string | null;
+  meeting_point_address: string | null;
   distance: string | null;
   pace: string | null;
   qr_token: string;
@@ -174,10 +184,11 @@ function runFromRow(row: RunRow): Run {
     id: row.id,
     clubId: row.club_id,
     title: row.title,
-    date: row.date,
+    description: row.description,
     startTime: row.start_time,
     endTime: row.end_time,
-    meetingPoint: row.meeting_point,
+    meetingPointLabel: row.meeting_point_label,
+    meetingPointAddress: row.meeting_point_address,
     distance: row.distance,
     pace: row.pace,
     qrToken: row.qr_token,
@@ -185,7 +196,8 @@ function runFromRow(row: RunRow): Run {
 }
 
 /** Column list shared by every Run lookup (single source for runFromRow). */
-const RUN_SELECT = "SELECT id, club_id, title, date, start_time, end_time, meeting_point, distance, pace, qr_token FROM runs";
+const RUN_SELECT =
+  "SELECT id, club_id, title, description, start_time, end_time, meeting_point_label, meeting_point_address, distance, pace, qr_token FROM runs";
 
 /**
  * Looks up a Run by its QR scan token. The token is the whole point of the
@@ -320,10 +332,10 @@ export async function deleteClubSession(db: D1Database, tokenHash: string): Prom
   await db.prepare("DELETE FROM club_sessions WHERE id = ?").bind(tokenHash).run();
 }
 
-/** Lists all runs of a Run Club, ordered by date and start time. */
+/** Lists all runs of a Run Club, ordered by start time (ISO datetimes sort chronologically). */
 export async function getRunsForClub(db: D1Database, clubId: string): Promise<Run[]> {
   const { results } = await db
-    .prepare(`${RUN_SELECT} WHERE club_id = ? ORDER BY date, start_time`)
+    .prepare(`${RUN_SELECT} WHERE club_id = ? ORDER BY start_time`)
     .bind(clubId)
     .all<RunRow>();
   return results.map(runFromRow);
@@ -344,10 +356,11 @@ export async function getRunForClub(db: D1Database, clubId: string, runId: strin
 
 export interface RunPatch {
   title: string;
-  date: string;
+  description?: string | null;
   startTime: string;
   endTime: string;
-  meetingPoint?: string | null;
+  meetingPointLabel?: string | null;
+  meetingPointAddress?: string | null;
   distance?: string | null;
   pace?: string | null;
 }
@@ -361,9 +374,9 @@ export async function updateRunForClub(
 ): Promise<void> {
   await db
     .prepare(
-      "UPDATE runs SET title = ?, date = ?, start_time = ?, end_time = ?, meeting_point = ?, distance = ?, pace = ? WHERE id = ? AND club_id = ?"
+      "UPDATE runs SET title = ?, description = ?, start_time = ?, end_time = ?, meeting_point_label = ?, meeting_point_address = ?, distance = ?, pace = ? WHERE id = ? AND club_id = ?"
     )
-    .bind(patch.title, patch.date, patch.startTime, patch.endTime, patch.meetingPoint ?? null, patch.distance ?? null, patch.pace ?? null, runId, clubId)
+    .bind(patch.title, patch.description ?? null, patch.startTime, patch.endTime, patch.meetingPointLabel ?? null, patch.meetingPointAddress ?? null, patch.distance ?? null, patch.pace ?? null, runId, clubId)
     .run();
 }
 
@@ -436,10 +449,13 @@ export async function getClubsForEdition(db: D1Database, editionId: string): Pro
 export interface PublicRun {
   id: string;
   title: string;
+  /** Calendar date in Europe/Berlin, derived from startTime (never stored). */
   date: string;
+  description: string | null;
   startTime: string;
   endTime: string;
-  meetingPoint: string | null;
+  meetingPointLabel: string | null;
+  meetingPointAddress: string | null;
   distance: string | null;
   pace: string | null;
   clubId: string;
@@ -449,10 +465,11 @@ export interface PublicRun {
 interface PublicRunRow {
   id: string;
   title: string;
-  date: string;
+  description: string | null;
   start_time: string;
   end_time: string;
-  meeting_point: string | null;
+  meeting_point_label: string | null;
+  meeting_point_address: string | null;
   distance: string | null;
   pace: string | null;
   club_id: string;
@@ -463,10 +480,12 @@ function publicRunFromRow(row: PublicRunRow): PublicRun {
   return {
     id: row.id,
     title: row.title,
-    date: row.date,
+    date: berlinDateOfIso(row.start_time),
+    description: row.description,
     startTime: row.start_time,
     endTime: row.end_time,
-    meetingPoint: row.meeting_point,
+    meetingPointLabel: row.meeting_point_label,
+    meetingPointAddress: row.meeting_point_address,
     distance: row.distance,
     pace: row.pace,
     clubId: row.club_id,
@@ -474,19 +493,19 @@ function publicRunFromRow(row: PublicRunRow): PublicRun {
   };
 }
 
-const PUBLIC_RUN_SELECT = `SELECT r.id, r.title, r.date, r.start_time, r.end_time, r.meeting_point,
-       r.distance, r.pace, r.club_id, c.name AS club_name
+const PUBLIC_RUN_SELECT = `SELECT r.id, r.title, r.description, r.start_time, r.end_time, r.meeting_point_label,
+       r.meeting_point_address, r.distance, r.pace, r.club_id, c.name AS club_name
   FROM runs r JOIN run_clubs c ON c.id = r.club_id`;
 
 /**
  * Upcoming Runs of an Edition (window not yet over at `nowIso`), ordered by
- * date and start time. julianday() compares the offset-aware ISO datetimes
- * correctly across DST.
+ * start time. julianday() compares the offset-aware ISO datetimes correctly
+ * across DST.
  */
 export async function getUpcomingRunsForEdition(db: D1Database, editionId: string, nowIso: string): Promise<PublicRun[]> {
   const { results } = await db
     .prepare(
-      `${PUBLIC_RUN_SELECT} WHERE c.edition_id = ? AND julianday(r.end_time) > julianday(?) ORDER BY r.date, r.start_time`
+      `${PUBLIC_RUN_SELECT} WHERE c.edition_id = ? AND julianday(r.end_time) > julianday(?) ORDER BY r.start_time`
     )
     .bind(editionId, nowIso)
     .all<PublicRunRow>();
@@ -495,12 +514,12 @@ export async function getUpcomingRunsForEdition(db: D1Database, editionId: strin
 
 /**
  * Upcoming Runs of a single Run Club (window not yet over at `nowIso`),
- * ordered by date and start time — the club detail page's planning list.
+ * ordered by start time — the club detail page's planning list.
  */
 export async function getUpcomingRunsForClub(db: D1Database, clubId: string, nowIso: string): Promise<PublicRun[]> {
   const { results } = await db
     .prepare(
-      `${PUBLIC_RUN_SELECT} WHERE r.club_id = ? AND julianday(r.end_time) > julianday(?) ORDER BY r.date, r.start_time`
+      `${PUBLIC_RUN_SELECT} WHERE r.club_id = ? AND julianday(r.end_time) > julianday(?) ORDER BY r.start_time`
     )
     .bind(clubId, nowIso)
     .all<PublicRunRow>();

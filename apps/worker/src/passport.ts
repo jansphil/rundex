@@ -11,6 +11,7 @@
 
 import {
   berlinDate,
+  berlinDateOfIso,
   editionStatus,
   passportReadOnly,
   runWindowStatus,
@@ -54,10 +55,13 @@ function runPayload(run: Run) {
   return {
     id: run.id,
     title: run.title,
-    date: run.date,
+    // Derived from the start instant (Europe/Berlin), never stored separately.
+    date: berlinDateOfIso(run.startTime),
+    description: run.description,
     startTime: run.startTime,
     endTime: run.endTime,
-    meetingPoint: run.meetingPoint,
+    meetingPointLabel: run.meetingPointLabel,
+    meetingPointAddress: run.meetingPointAddress,
   };
 }
 
@@ -222,7 +226,8 @@ export interface StampRecord {
   runId: string;
   runTitle: string | null;
   runDate: string | null;
-  meetingPoint: string | null;
+  meetingPointLabel: string | null;
+  meetingPointAddress: string | null;
 }
 
 export interface ClubDetailBody {
@@ -257,8 +262,9 @@ export async function handleClubDetail(request: Request, env: PassportEnv, clubI
         scannedAt: existing.scannedAt,
         runId: existing.runId,
         runTitle: run?.title ?? null,
-        runDate: run?.date ?? null,
-        meetingPoint: run?.meetingPoint ?? null,
+        runDate: run ? berlinDateOfIso(run.startTime) : null,
+        meetingPointLabel: run?.meetingPointLabel ?? null,
+        meetingPointAddress: run?.meetingPointAddress ?? null,
       };
     }
   }

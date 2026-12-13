@@ -102,8 +102,8 @@ const CLUBS = [
     username: "rheinufer",
     password: "rheinufer-dev",
     runs: [
-      { title: "Sundowner am Rheinufer", meetingPoint: "Rheinufer, Burgplatz", distance: "6 km", pace: "6:00–6:45 min/km" },
-      { title: "Morgenlauf am Rhein", meetingPoint: "Rheinufer, Burgplatz", distance: "5 km", pace: "6:00–7:00 min/km" },
+      { title: "Sundowner am Rheinufer", description: "Easy 6k along the Rhine, all paces welcome.", meetingPointLabel: "Rheinufer, Burgplatz", meetingPointAddress: "Burgplatz, 40213 Düsseldorf", distance: "6 km", pace: "6:00–6:45 min/km" },
+      { title: "Morgenlauf am Rhein", description: "Morning 5k along the Rhine promenade.", meetingPointLabel: "Rheinufer, Burgplatz", meetingPointAddress: "Burgplatz, 40213 Düsseldorf", distance: "5 km", pace: "6:00–7:00 min/km" },
     ],
   },
   {
@@ -114,8 +114,8 @@ const CLUBS = [
     username: "altstadt",
     password: "altstadt-dev",
     runs: [
-      { title: "Altstadt-Runde", meetingPoint: "Altstadt, Marktplatz", distance: "7 km", pace: "5:45–6:30 min/km" },
-      { title: "Lichterlauf durch die Altstadt", meetingPoint: "Altstadt, Marktplatz", distance: "10 km", pace: "6:15–7:00 min/km" },
+      { title: "Altstadt-Runde", description: "7k loop through the old town's backstreets.", meetingPointLabel: "Altstadt, Marktplatz", meetingPointAddress: "Marktplatz, 40213 Düsseldorf", distance: "7 km", pace: "5:45–6:30 min/km" },
+      { title: "Lichterlauf durch die Altstadt", description: "Floodlit 10k through the historic core.", meetingPointLabel: "Altstadt, Marktplatz", meetingPointAddress: "Marktplatz, 40213 Düsseldorf", distance: "10 km", pace: "6:15–7:00 min/km" },
     ],
   },
   {
@@ -126,8 +126,8 @@ const CLUBS = [
     username: "nachtlaeufer",
     password: "nachtlaeufer-dev",
     runs: [
-      { title: "Nachtlauf durch die City", meetingPoint: "Königsallee, Jan-Wellem-Platz", distance: "8 km", pace: "6:00–6:45 min/km" },
-      { title: "Mitternachtsrunde", meetingPoint: "Königsallee, Jan-Wellem-Platz", distance: "12 km", pace: "6:30–7:15 min/km" },
+      { title: "Nachtlauf durch die City", description: "8k under the city lights on the Kö.", meetingPointLabel: "Königsallee, Jan-Wellem-Platz", meetingPointAddress: "Jan-Wellem-Platz, 40212 Düsseldorf", distance: "8 km", pace: "6:00–6:45 min/km" },
+      { title: "Mitternachtsrunde", description: "12k night run, headlamps recommended.", meetingPointLabel: "Königsallee, Jan-Wellem-Platz", meetingPointAddress: "Jan-Wellem-Platz, 40212 Düsseldorf", distance: "12 km", pace: "6:30–7:15 min/km" },
     ],
   },
   {
@@ -138,8 +138,8 @@ const CLUBS = [
     username: "huegelpark",
     password: "huegelpark-dev",
     runs: [
-      { title: "After-Work-Hügel", meetingPoint: "Hügelpark, Nordtor", distance: "5 km", pace: "6:15–7:00 min/km" },
-      { title: "Hügelpark-Trails", meetingPoint: "Hügelpark, Nordtor", distance: "9 km", pace: "6:30–7:30 min/km" },
+      { title: "After-Work-Hügel", description: "Flat 5k around the park lake after work.", meetingPointLabel: "Hügelpark, Nordtor", meetingPointAddress: "Nordtor, Hügelpark, 40479 Düsseldorf", distance: "5 km", pace: "6:15–7:00 min/km" },
+      { title: "Hügelpark-Trails", description: "Hilly 9k on the park's trail network.", meetingPointLabel: "Hügelpark, Nordtor", meetingPointAddress: "Nordtor, Hügelpark, 40479 Düsseldorf", distance: "9 km", pace: "6:30–7:30 min/km" },
     ],
   },
 ];
@@ -199,8 +199,9 @@ async function seedSql() {
       const startIso = berlinRunTime(RUN_SCHEDULE[i].dayOffset, RUN_SCHEDULE[i].startHour, now);
       const endIso = berlinRunTime(RUN_SCHEDULE[i].dayOffset, RUN_SCHEDULE[i].endHour, now);
       const runId = `run-${club.id}-${i + 1}`;
+      // No separate date column: the calendar date is derived from start_time.
       statements.push(
-        `INSERT OR REPLACE INTO runs (id, club_id, title, date, start_time, end_time, meeting_point, distance, pace, qr_token) VALUES (${sqlString(runId)}, ${sqlString(club.id)}, ${sqlString(run.title)}, ${sqlString(startIso.slice(0, 10))}, ${sqlString(startIso)}, ${sqlString(endIso)}, ${sqlString(run.meetingPoint)}, ${run.distance ? sqlString(run.distance) : "NULL"}, ${run.pace ? sqlString(run.pace) : "NULL"}, ${sqlString(`seed-${runId}`)})`
+        `INSERT OR REPLACE INTO runs (id, club_id, title, description, start_time, end_time, meeting_point_label, meeting_point_address, distance, pace, qr_token) VALUES (${sqlString(runId)}, ${sqlString(club.id)}, ${sqlString(run.title)}, ${sqlString(run.description)}, ${sqlString(startIso)}, ${sqlString(endIso)}, ${sqlString(run.meetingPointLabel)}, ${sqlString(run.meetingPointAddress)}, ${run.distance ? sqlString(run.distance) : "NULL"}, ${run.pace ? sqlString(run.pace) : "NULL"}, ${sqlString(`seed-${runId}`)})`
       );
     });
   }
