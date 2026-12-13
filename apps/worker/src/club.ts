@@ -3,12 +3,13 @@
 // D1 club_sessions row (distinct from runner sessions), and club-scoped run
 // CRUD with strict isolation — a club can only touch its own runs.
 
-import { berlinDateOfIso, berlinRunWindow, verifyClubPassword } from "@rundex/domain";
+import { berlinDateOfIso, validateRunPayload, verifyClubPassword } from "@rundex/domain";
 import { clearSessionCookie, getCookie, sessionCookie, sha256Hex } from "./http";
 import {
   deleteClubSession,
   deleteRunForClub,
   getClubSession,
+  getEditionById,
   getRunClubByUsername,
   getRunForClub,
   getRunsForClub,
@@ -132,45 +133,6 @@ export async function handleListRuns(request: Request, env: ClubEnv): Promise<Re
   return Response.json({ runs: runs.map(publicRun) });
 }
 
-interface RunBody {
-  title: string;
-  date: string;
-  start: string;
-  end: string;
-  description: string | null;
-  meetingPointLabel: string | null;
-  meetingPointAddress: string | null;
-  distance: string | null;
-  pace: string | null;
-}
-
-/** Max length of a run's short description (GLOSSARY.md: Run). */
-export const MAX_RUN_DESCRIPTION_LENGTH = 200;
-
-const optionalText = (value: unknown): string | null =>
-  typeof value === "string" && value.trim() !== "" ? value.trim() : null;
-
-/** Validates a run payload; times are HH:MM local Europe/Berlin on `date`. */
-function parseRunBody(body: unknown): { run: RunBody; window: { startTime: string; endTime: string } } | null {
-  if (typeof body !== "object" || body === null) return null;
-  const b = body as Record<string, unknown>;
-  const title = typeof b.title === "string" ? b.title.trim() : "";
-  const date = typeof b.date === "string" ? b.date : "";
-  const start = typeof b.startTime === "string" ? b.startTime : "";
-  const end = typeof b.endTime === "string" ? b.endTime : "";
-  const description = optionalText(b.description);
-  if (description !== null && description.length > MAX_RUN_DESCRIPTION_LENGTH) return null;
-  const meetingPointLabel = optionalText(b.meetingPointLabel);
-  const meetingPointAddress = optionalText(b.meetingPointAddress);
-  // Distance and pace are optional free text (e.g. "5 km", "6:00-7:00 min/km").
-  const distance = optionalText(b.distance);
-  const pace = optionalText(b.pace);
-  if (!title || !date || !start || !end) return null;
-  const window = berlinRunWindow(date, start, end);
-  if (!window) return null;
-  return { run: { title, date, start, end, description, meetingPointLabel, meetingPointAddress, distance, pace }, window };
-}
-
 async function readRunBody(request: Request): Promise<unknown> {
   try {
     return await request.json();
@@ -179,16 +141,24 @@ async function readRunBody(request: Request): Promise<unknown> {
   }
 }
 
+/**
+ * Validates a run payload against the shared domain rules and the club's
+ * edition window. Returns the 400 response when invalid, else the parsed run.
+ */
+async function parseRunForClub(body: unknown, env: ClubEnv, club: RunClub) {
+  const edition = await getEditionById(env.DB, club.editionId);
+  const result = validateRunPayload(body, edition ?? undefined);
+  if (!result.ok) {
+    return { response: Response.json({ error: result.error }, { status: 400 }) as Response, parsed: null };
+  }
+  return { response: null, parsed: result };
+}
+
 export async function handleCreateRun(request: Request, env: ClubEnv): Promise<Response> {
   const auth = await currentClubAuth(request, env);
   if (!auth) return unauthorized();
-  const parsed = parseRunBody(await readRunBody(request));
-  if (!parsed) {
-    return Response.json(
-      { error: "title, date, startTime and endTime are required; endTime must be after startTime (Europe/Berlin)" },
-      { status: 400 }
-    );
-  }
+  const { response, parsed } = await parseRunForClub(await readRunBody(request), env, auth.club);
+  if (!parsed) return response!;
   const run: Run = {
     id: crypto.randomUUID(),
     clubId: auth.club.id,
@@ -220,13 +190,8 @@ export async function handleUpdateRun(request: Request, env: ClubEnv, runId: str
   if (!auth) return unauthorized();
   const existing = await getRunForClub(env.DB, auth.club.id, runId);
   if (!existing) return Response.json({ error: "run not found" }, { status: 404 });
-  const parsed = parseRunBody(await readRunBody(request));
-  if (!parsed) {
-    return Response.json(
-      { error: "title, date, startTime and endTime are required; endTime must be after startTime (Europe/Berlin)" },
-      { status: 400 }
-    );
-  }
+  const { response, parsed } = await parseRunForClub(await readRunBody(request), env, auth.club);
+  if (!parsed) return response!;
   await updateRunForClub(env.DB, auth.club.id, runId, {
     title: parsed.run.title,
     description: parsed.run.description,

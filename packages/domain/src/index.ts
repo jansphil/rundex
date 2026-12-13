@@ -4,6 +4,17 @@ import type { RunWindowStatus } from "./time";
 
 export { hashClubPassword, verifyClubPassword } from "./password";
 export { berlinRunWindow, runWindowStatus, type RunWindow, type RunWindowStatus } from "./time";
+export {
+  validateRunPayload,
+  MAX_RUN_TITLE_LENGTH,
+  MAX_RUN_DESCRIPTION_LENGTH,
+  MAX_RUN_MEETING_POINT_LENGTH,
+  MAX_RUN_DISTANCE_LENGTH,
+  MAX_RUN_PACE_LENGTH,
+  type DateRange,
+  type ParsedRunPayload,
+  type RunPayloadResult,
+} from "./run";
 
 // --- Scan-to-stamp (ticket #5) ---
 

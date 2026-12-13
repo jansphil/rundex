@@ -250,7 +250,7 @@ describe("scan-to-stamp (ticket #5)", () => {
       headers: { "content-type": "application/json", cookie: clubBCookie },
       body: JSON.stringify({
         title: "Edited after the scan",
-        date: "2027-03-06",
+        date: berlinDateOffset(0), // within this test's around-now edition
         startTime: "07:00",
         endTime: "09:00",
         meetingPointLabel: "Altstadt, Marktplatz",
