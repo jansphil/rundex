@@ -76,6 +76,9 @@ main {
 /* --- Brand header --- */
 
 .site-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1051,30 +1054,30 @@ button[type="button"] {
 .steps {
   display: grid;
   gap: 20px;
-  position: relative;
-}
-
-/* Vertical dotted line connecting the step numbers. */
-.steps::before {
-  content: "";
-  position: absolute;
-  left: 15px;
-  top: 18px;
-  bottom: 18px;
-  border-left: 2px dotted var(--salmon);
 }
 
 .step {
+  position: relative;
   display: flex;
   gap: 14px;
   align-items: flex-start;
 }
 
+/* Vertical dotted line from each step number down to the next one. */
+.step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 15px;
+  top: 32px;
+  bottom: -20px;
+  border-left: 2px dotted var(--salmon);
+}
+
 .step b {
   position: relative;
   z-index: 1;
-  background: var(--card);
-  color: var(--ink);
+  background: var(--ink);
+  color: #fff;
   border-radius: 50%;
   width: 32px;
   height: 32px;
@@ -1099,7 +1102,6 @@ button[type="button"] {
   margin: 22px 0 0;
   padding-top: 18px;
   border-top: 1px solid var(--line-strong);
-  font-size: 14px;
   font-weight: 700;
   color: var(--ink-soft);
   line-height: 1.5;
@@ -1835,7 +1837,6 @@ button[type="button"] {
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  border-top: 1px solid var(--line);
   color: var(--muted);
 }
 
@@ -2025,9 +2026,7 @@ button[type="button"] {
   }
 
   .site-footer {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
+    padding: 24px 18px 32px;
   }
 
   .celebration-piece,
