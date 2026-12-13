@@ -13,12 +13,12 @@ import SiteFooter from "../SiteFooter";
 // #/runs/:id render the club and run detail pages. Discovery through the
 // passport only — no separate club list on the passport page.
 
-type Route = { name: "home" } | { name: "club"; id: string } | { name: "run"; id: string; fromClub?: string };
+type Route = { name: "home" } | { name: "club"; id: string; fromRun?: string } | { name: "run"; id: string; fromClub?: string };
 
 export function parsePassportRoute(hash: string): Route {
   const h = hash.replace(/^#\/?/, "");
-  const clubMatch = h.match(/^clubs\/([A-Za-z0-9-]+)$/);
-  if (clubMatch) return { name: "club", id: clubMatch[1] };
+  const clubMatch = h.match(/^clubs\/([A-Za-z0-9-]+)(?:\?from=runs\/([A-Za-z0-9-]+))?$/);
+  if (clubMatch) return { name: "club", id: clubMatch[1], fromRun: clubMatch[2] };
   const runMatch = h.match(/^runs\/([A-Za-z0-9-]+)(?:\?from=clubs\/([A-Za-z0-9-]+))?$/);
   if (runMatch) return { name: "run", id: runMatch[1], fromClub: runMatch[2] };
   return { name: "home" };
@@ -142,6 +142,7 @@ export default function PassportApp({ profile, onProfileChange, onLogout }: { pr
         <SiteHeader />
         <ClubDetail
           clubId={route.id}
+          fromRun={route.fromRun}
           collecting={collecting === route.id}
           onCollectDone={() => setCollecting(null)}
           collectRunTitle={collecting === route.id ? collectRunTitle : null}

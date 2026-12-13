@@ -116,7 +116,8 @@ describe("run detail (prototype run page)", () => {
   it("shows the hero, date line, distance/pace facts and the meeting point card", () => {
     const html = renderToStaticMarkup(<RunDetailView run={runs[0]} />);
     expect(html).toContain("Morning run");
-    expect(html).toContain('href="#/clubs/club-a"');
+    // The hosting-club link carries the run context so the club page can go back here.
+    expect(html).toContain('href="#/clubs/club-a?from=runs/run-1"');
     expect(html).toContain("Saturday, March 6, 2027");
     expect(html).toContain("07:00–09:00");
     expect(html).toContain("Distance");
@@ -211,7 +212,8 @@ describe("passport routing", () => {
     expect(parsePassportRoute("#/runs")).toEqual({ name: "home" });
     expect(parsePassportRoute("#/camera")).toEqual({ name: "home" });
     expect(parsePassportRoute("#/profile")).toEqual({ name: "home" });
-    expect(parsePassportRoute("#/clubs/club-a")).toEqual({ name: "club", id: "club-a" });
+    expect(parsePassportRoute("#/clubs/club-a")).toEqual({ name: "club", id: "club-a", fromRun: undefined });
+    expect(parsePassportRoute("#/clubs/club-a?from=runs/run-1")).toEqual({ name: "club", id: "club-a", fromRun: "run-1" });
     expect(parsePassportRoute("#/runs/run-1")).toEqual({ name: "run", id: "run-1", fromClub: undefined });
     expect(parsePassportRoute("#/runs/run-1?from=clubs/club-a")).toEqual({ name: "run", id: "run-1", fromClub: "club-a" });
   });
