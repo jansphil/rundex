@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <mask id="badge">
+    <circle cx="80" cy="80" r="77" fill="white"/>
+    <g fill="black" font-family="Georgia, serif" font-weight="bold" text-anchor="middle">
+      <text x="80" y="77" font-size="44">rhein</text>
+      <text x="80" y="113" font-size="44">ufer</text>
+    </g>
+    <path d="M56 126c8 0 8-4 16-4s8 4 16 4 8-4 16-4" fill="none" stroke="black" stroke-width="2.5" stroke-linecap="round"/>
+  </mask>
+  <circle cx="80" cy="80" r="77" fill="black" mask="url(#badge)"/>
+</svg>

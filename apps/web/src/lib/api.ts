@@ -1,6 +1,8 @@
 // Client for the club-scoped API of the rundex worker (same origin, so the
 // HttpOnly session cookie flows automatically).
 
+import type { StampImpression } from "@rundex/domain";
+
 export interface Club {
   id: string;
   name: string;
@@ -159,7 +161,9 @@ export const runnerApi = {
 export interface PassportClub {
   id: string;
   logoUrl: string | null;
+  stampUrl?: string;
   stamped: boolean;
+  impression: StampImpression;
 }
 
 export interface PassportBody {
@@ -178,6 +182,8 @@ export interface ScanResultBody {
   result: ScanApiResult;
   stamp?: { id: string; clubId: string; runId: string; scannedAt: string };
   club?: { id: string; name: string; logoUrl: string | null };
+  impression?: StampImpression;
+  stampUrl?: string;
   run?: {
     id: string;
     title: string;
@@ -202,10 +208,11 @@ export interface StampRecord {
   runDate: string | null;
   meetingPointLabel: string | null;
   meetingPointAddress: string | null;
+  impression: StampImpression;
 }
 
 export interface ClubDetail {
-  club: { id: string; name: string; description: string; logoUrl: string | null };
+  club: { id: string; name: string; description: string; logoUrl: string | null; stampUrl?: string };
   edition: Edition | null;
   runs: PublicRun[];
   stamp: StampRecord | null;

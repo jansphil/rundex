@@ -78,6 +78,7 @@ async function scan(qrToken: string, cookie: string): Promise<string | null> {
     redirect: "manual",
     headers: { cookie: `rundex_session=${cookie}` },
   });
+  if (res.status === 302 && res.headers.get("location")?.startsWith("/?collected=")) return "success";
   const html = await res.text();
   return html.match(/data-result="([a-z_]+)"/)?.[1] ?? null;
 }

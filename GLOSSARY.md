@@ -33,7 +33,7 @@ Where a **Run** gathers, in two parts: a human-readable **label** (e.g., "Rheinu
 _Avoid_: Venue, store location
 
 **Stamp**:
-A digital record that a **Runner** has collected from a **Run Club** — at most one per club per runner per **Challenge**.
+A digital record that a **Runner** collected from a **Run Club**. Each Runner can collect one Stamp from each Club per **Edition**.
 _Avoid_: Badge, point, check-in
 
 **QR Code**:
@@ -41,5 +41,5 @@ The rotating code a **Run Club** displays during a **Run**; scanning it within t
 _Avoid_: Passcode, link
 
 **Passport**:
-The **Runner**'s collection view of all **Run Clubs** in an **Edition**, shown as a logo-only grid (clubs in alphabetical order, runner identifies each by tapping). A club's logo is dull until its **Stamp** is collected, then vivid. The Passport is the runner's home screen and locks read-only when the **Edition** ends.
+The **Runner**'s home screen and **Stamp** collection for an **Edition**. Each **Run Club** has a gray stamp guide, ordered alphabetically. A collected Stamp appears as an ink impression over its guide. Tapping either opens the Run Club page. The Passport becomes read-only when the Edition ends.
 _Avoid_: Dashboard, profile, collection page

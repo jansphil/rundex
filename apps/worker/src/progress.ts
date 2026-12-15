@@ -63,9 +63,9 @@ export async function buildRunnerProgress(db: D1Database, runnerId: string): Pro
   const completion = await getEditionCompletion(db, runnerId, edition.id);
 
   const stampByClub = new Map(stamps.map((s) => [s.clubId, s]));
-  const progressClubs: ProgressClub[] = clubs.map((club) => {
-    const stamp = stampByClub.get(club.id);
-    return { ...club, collected: stamp !== undefined, scannedAt: stamp?.scannedAt ?? null };
+  const progressClubs: ProgressClub[] = clubs.map(({ id, name, description, logoUrl }) => {
+    const stamp = stampByClub.get(id);
+    return { id, name, description, logoUrl, collected: stamp !== undefined, scannedAt: stamp?.scannedAt ?? null };
   });
 
   return {

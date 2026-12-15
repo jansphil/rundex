@@ -1,58 +1,44 @@
-import { useId, useMemo } from "react";
+import type { StampImpression } from "@rundex/domain";
+import type { CSSProperties } from "react";
 
-// A passport stamp cell: the club SVG logo on a postage-stamp form — a
-// rectangle with perforated (scalloped) edges, an inner dashed frame and a
-// caption — slightly rotated per position. Unstamped stamps render dull
-// (grayscale) via CSS.
+const CONFETTI = [
+  [-64, -42, -46], [-24, -64, 60], [22, -61, -58], [61, -38, 68],
+  [70, 13, 98], [38, 47, 133], [-19, 51, -116], [-58, 31, -82],
+];
 
-interface Edge {
-  from: [number, number];
-  to: [number, number];
-  bumps: number;
-}
+/** A fixed charcoal guide with a separate, textured impression above it. */
+export function StampShape({
+  artwork,
+  impression,
+  passportIndex,
+  celebrating = false,
+}: {
+  artwork: string | null;
+  impression?: StampImpression;
+  passportIndex?: number;
+  celebrating?: boolean;
+}) {
+  const style = {
+    "--stamp-art": `url(${JSON.stringify(artwork ?? "/stamps/placeholder.svg")})`,
+    "--stamp-color": impression?.color,
+    "--stamp-x": `${impression?.offsetX ?? 0}%`,
+    "--stamp-y": `${impression?.offsetY ?? 0}%`,
+    "--stamp-angle": `${impression?.tilt ?? 0}deg`,
+  } as CSSProperties;
 
-/** SVG path of a rectangle whose four edges carry outward semicircle perforations. */
-function perforatedRect(x: number, y: number, w: number, h: number, bumpsX: number, bumpsY: number): string {
-  // Traversed clockwise in screen coordinates; sweep=1 bulges each arc outward.
-  const edges: Edge[] = [
-    { from: [x, y], to: [x + w, y], bumps: bumpsX }, // top
-    { from: [x + w, y], to: [x + w, y + h], bumps: bumpsY }, // right
-    { from: [x + w, y + h], to: [x, y + h], bumps: bumpsX }, // bottom
-    { from: [x, y + h], to: [x, y], bumps: bumpsY }, // left
-  ];
-  let d = "";
-  for (const edge of edges) {
-    const [fx, fy] = edge.from;
-    const [tx, ty] = edge.to;
-    d += (d === "" ? `M ${fx} ${fy}` : "");
-    const chord = Math.hypot(tx - fx, ty - fy) / edge.bumps;
-    const r = chord / 2;
-    for (let i = 1; i <= edge.bumps; i++) {
-      const px = fx + ((tx - fx) * i) / edge.bumps;
-      const py = fy + ((ty - fy) * i) / edge.bumps;
-      d += ` A ${r.toFixed(2)} ${r.toFixed(2)} 0 0 1 ${px.toFixed(2)} ${py.toFixed(2)}`;
-    }
-  }
-  return d + " Z";
-}
+  const slot = passportIndex !== undefined && passportIndex >= 0 ? passportIndex % 4 : undefined;
 
-export function StampShape({ logoUrl, stamped }: { logoUrl: string | null; stamped: boolean }) {
-  // viewBox 120x140; perforations stay inside (bump radius 6, margins >= 6).
-  const edge = useMemo(() => perforatedRect(12, 8, 96, 124, 8, 10), []);
-  const clipId = useId();
   return (
-    <svg viewBox="0 0 120 140" className="stamp-shape" aria-hidden="true">
-      <defs>
-        <clipPath id={clipId}>
-          <circle cx="60" cy="62" r="28" />
-        </clipPath>
-      </defs>
-      <path d={edge} className="stamp-edge" />
-      <rect x="20" y="16" width="80" height="108" rx="4" className="stamp-face" />
-      {logoUrl ? <image href={logoUrl} x="32" y="34" width="56" height="56" clipPath={`url(#${clipId})`} className="stamp-logo" /> : null}
-      <text x="60" y="114" textAnchor="middle" className="stamp-word">
-        {stamped ? "✳ COLLECTED ✳" : "RUNDEX"}
-      </text>
-    </svg>
+    <span className="stamp-shape" data-stamp-slot={slot} style={style} aria-hidden="true">
+      <span className="stamp-guide" />
+      {impression && <span className="stamp-ink" />}
+      {impression && celebrating && (
+        <span className="stamp-confetti">
+          {CONFETTI.map(([x, y, angle]) => (
+            <span key={x} style={{ "--piece-x": `${x}px`, "--piece-y": `${y}px`, "--piece-turn": `${angle}deg` } as CSSProperties} />
+          ))}
+        </span>
+      )}
+    </span>
   );
 }

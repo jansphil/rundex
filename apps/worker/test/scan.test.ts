@@ -90,6 +90,7 @@ async function scan(qrToken: string, cookie?: string | null): Promise<Response> 
 
 /** Extracts the machine-readable result of a scan result screen. */
 async function resultOf(res: Response): Promise<string | null> {
+  if (res.status === 302 && res.headers.get("location")?.startsWith("/?collected=")) return "success";
   const html = await res.text();
   return html.match(/data-result="([a-z_]+)"/)?.[1] ?? null;
 }
@@ -149,9 +150,8 @@ describe("scan-to-stamp (ticket #5)", () => {
     const cookie = await loginRunner("success@example.com");
 
     const res = await scan("token-success", cookie);
-    expect(res.status).toBe(200);
-    expect(res.headers.get("content-type")).toContain("text/html");
-    expect(await resultOf(res)).toBe("success");
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/?collected=club-a");
     expect(await stampCount("success@example.com", "club-a")).toBe(1);
   });
 
@@ -177,10 +177,10 @@ describe("scan-to-stamp (ticket #5)", () => {
     const cookie = setCookie.match(/rundex_session=([^;]+)/)?.[1];
     expect(cookie).toBeTruthy();
 
-    // 4. The stamp is applied immediately and the success screen shows.
+    // 4. The stamp is applied immediately and the passport opens.
     const res = await scan("token-login", cookie);
-    expect(res.status).toBe(200);
-    expect(await resultOf(res)).toBe("success");
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/?collected=club-a");
     expect(await stampCount("flow@example.com", "club-a")).toBe(1);
   });
 

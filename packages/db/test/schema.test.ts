@@ -4,6 +4,7 @@ import migrationSql from "../migrations/0001_initial.sql";
 import magicLinksSql from "../migrations/0002_magic_links.sql";
 import distancePaceSql from "../migrations/0006_run_distance_pace.sql";
 import runRefinementsSql from "../migrations/0007_run_description_meeting_point.sql";
+import stampArtworkSql from "../migrations/0008_run_club_stamp_artwork.sql";
 import {
   insertEdition,
   insertRunClub,
@@ -51,6 +52,7 @@ beforeAll(async () => {
         .map((q) => q.trim())
         .filter(Boolean),
     },
+    { name: "0008_run_club_stamp_artwork.sql", queries: stampArtworkSql.split(";").map((q) => q.trim()).filter(Boolean) },
   ];
   await applyD1Migrations(env.DB, migrations);
 });

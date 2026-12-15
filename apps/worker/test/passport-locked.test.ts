@@ -94,7 +94,12 @@ describe("read-only passport after the edition ends (spec issue #18)", () => {
     expect(body.locked).toBe(true);
     expect(body.collected).toBe(1);
     expect(body.total).toBe(1);
-    expect(body.clubs).toEqual([{ id: "club-ended", logoUrl: null, stamped: true }]);
+    expect(body.clubs).toEqual([{
+      id: "club-ended",
+      logoUrl: null,
+      stamped: true,
+      impression: { color: expect.any(String), offsetX: expect.any(Number), offsetY: expect.any(Number), tilt: expect.any(Number) },
+    }]);
   });
 
   it("POST /api/scan is not-live once the edition has ended, even inside the run window", async () => {

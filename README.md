@@ -52,7 +52,7 @@ admin UI — Paobu seeds clubs directly in the database; passwords are hashed wi
 PBKDF2 via WebCrypto):
 
 ```sh
-npm run seed:clubs:local -w @rundex/db   # local D1; dev credentials are printed by the script
+RUNDEX_WRANGLER_CONFIG=../../apps/worker/wrangler.toml npm run seed:clubs:local -w @rundex/db
 npm run seed:clubs -w @rundex/db         # live D1 (needs wrangler auth; overwrites
                                          # the edition + club rows, resetting their
                                          # passwords to the -dev values)
@@ -66,10 +66,15 @@ default March 2027 one:
 RUNDEX_EDITION_ID=edition-demo-2026-12 npm run seed:clubs -w @rundex/db
 ```
 
-Run club logos are static assets in `apps/web/public/logos/`, served at
-`/logos/<file>` by the built SPA (Vite copies `public/` into `dist/`, which the
-worker serves via its assets binding). `run_clubs.logo_url` stores that path —
-add a new club logo by dropping the SVG there and reseeding.
+Put original Run Club logos in `apps/web/public/logos/` and set
+`run_clubs.logo_url` to `/logos/<file>`. The original logo appears in club
+and run headers. For a separate ink silhouette, put transparent artwork in
+`apps/web/public/stamps/` and set the optional `run_clubs.stamp_url` to
+`/stamps/<file>`. Both the gray guide and collected ink use this artwork
+when provided. Otherwise, they use the original logo's silhouette.
+
+For mock clubs, set `logoUrl` and optional `stampUrl` in
+`packages/db/seed/seed-clubs.mjs`, then build the web app and reseed local D1.
 
 Club accounts then log in at `/` with their shared username + password and can
 create/edit/delete their own runs (title, date, start/end time, meeting point, optional

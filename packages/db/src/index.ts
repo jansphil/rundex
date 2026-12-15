@@ -16,6 +16,7 @@ export interface RunClubInput {
   name: string;
   description?: string;
   logoUrl?: string | null;
+  stampUrl?: string | null;
   username: string;
   passwordHash: string;
 }
@@ -32,6 +33,7 @@ export interface RunClub {
   name: string;
   description: string;
   logoUrl: string | null;
+  stampUrl: string | null;
   username: string;
   passwordHash: string;
 }
@@ -109,9 +111,9 @@ export async function insertEdition(db: D1Database, edition: EditionInput): Prom
 export async function insertRunClub(db: D1Database, club: RunClubInput): Promise<void> {
   await db
     .prepare(
-      "INSERT INTO run_clubs (id, edition_id, name, description, logo_url, username, password_hash) VALUES (?, ?, ?, ?, ?, ?, ?)"
+      "INSERT INTO run_clubs (id, edition_id, name, description, logo_url, stamp_url, username, password_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
     )
-    .bind(club.id, club.editionId, club.name, club.description ?? "", club.logoUrl ?? null, club.username, club.passwordHash)
+    .bind(club.id, club.editionId, club.name, club.description ?? "", club.logoUrl ?? null, club.stampUrl ?? null, club.username, club.passwordHash)
     .run();
 }
 
@@ -145,21 +147,25 @@ export async function insertStamp(db: D1Database, stamp: StampInput): Promise<vo
     .run();
 }
 
-function runClubFromRow(row: {
+interface RunClubRow {
   id: string;
   edition_id: string;
   name: string;
   description: string;
   logo_url: string | null;
+  stamp_url: string | null;
   username: string;
   password_hash: string;
-}): RunClub {
+}
+
+function runClubFromRow(row: RunClubRow): RunClub {
   return {
     id: row.id,
     editionId: row.edition_id,
     name: row.name,
     description: row.description,
     logoUrl: row.logo_url,
+    stampUrl: row.stamp_url,
     username: row.username,
     passwordHash: row.password_hash,
   };
@@ -218,18 +224,10 @@ export async function getRunById(db: D1Database, id: string): Promise<Run | null
 export async function getRunClubById(db: D1Database, id: string): Promise<RunClub | null> {
   const row = await db
     .prepare(
-      "SELECT id, edition_id, name, description, logo_url, username, password_hash FROM run_clubs WHERE id = ?"
+      "SELECT id, edition_id, name, description, logo_url, stamp_url, username, password_hash FROM run_clubs WHERE id = ?"
     )
     .bind(id)
-    .first<{
-      id: string;
-      edition_id: string;
-      name: string;
-      description: string;
-      logo_url: string | null;
-      username: string;
-      password_hash: string;
-    }>();
+    .first<RunClubRow>();
   return row ? runClubFromRow(row) : null;
 }
 
@@ -272,18 +270,10 @@ export async function getStampForRunnerClubEdition(
 export async function getRunClubByUsername(db: D1Database, username: string): Promise<RunClub | null> {
   const row = await db
     .prepare(
-      "SELECT id, edition_id, name, description, logo_url, username, password_hash FROM run_clubs WHERE username = ?"
+      "SELECT id, edition_id, name, description, logo_url, stamp_url, username, password_hash FROM run_clubs WHERE username = ?"
     )
     .bind(username)
-    .first<{
-      id: string;
-      edition_id: string;
-      name: string;
-      description: string;
-      logo_url: string | null;
-      username: string;
-      password_hash: string;
-    }>();
+    .first<RunClubRow>();
   return row ? runClubFromRow(row) : null;
 }
 
@@ -303,23 +293,16 @@ export async function getClubSession(
   const row = await db
     .prepare(
       `SELECT s.id AS s_id, s.club_id AS s_club_id, s.created_at AS s_created_at, s.expires_at AS s_expires_at,
-              c.id, c.edition_id, c.name, c.description, c.logo_url, c.username, c.password_hash
+              c.id, c.edition_id, c.name, c.description, c.logo_url, c.stamp_url, c.username, c.password_hash
          FROM club_sessions s JOIN run_clubs c ON c.id = s.club_id
         WHERE s.id = ? AND s.expires_at > ?`
     )
     .bind(tokenHash, nowIso)
-    .first<{
+    .first<RunClubRow & {
       s_id: string;
       s_club_id: string;
       s_created_at: string;
       s_expires_at: string;
-      id: string;
-      edition_id: string;
-      name: string;
-      description: string;
-      logo_url: string | null;
-      username: string;
-      password_hash: string;
     }>();
   if (!row) return null;
   return {
@@ -437,12 +420,14 @@ export interface PublicRunClub {
 }
 
 /** Lists all Run Clubs of an Edition, ordered by name. */
-export async function getClubsForEdition(db: D1Database, editionId: string): Promise<PublicRunClub[]> {
+export async function getClubsForEdition(db: D1Database, editionId: string): Promise<(PublicRunClub & { stampUrl: string | null })[]> {
   const { results } = await db
-    .prepare("SELECT id, name, description, logo_url FROM run_clubs WHERE edition_id = ? ORDER BY name")
+    .prepare("SELECT id, name, description, logo_url, stamp_url FROM run_clubs WHERE edition_id = ? ORDER BY name")
     .bind(editionId)
-    .all<{ id: string; name: string; description: string; logo_url: string | null }>();
-  return results.map((row) => ({ id: row.id, name: row.name, description: row.description, logoUrl: row.logo_url }));
+    .all<{ id: string; name: string; description: string; logo_url: string | null; stamp_url: string | null }>();
+  return results.map((row) => ({
+    id: row.id, name: row.name, description: row.description, logoUrl: row.logo_url, stampUrl: row.stamp_url,
+  }));
 }
 
 /** Public shape of a Run — includes the club name, never the QR token. */

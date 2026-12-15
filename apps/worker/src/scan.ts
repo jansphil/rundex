@@ -3,8 +3,8 @@
 // server-side; a logged-out runner is sent through magic-link login with the
 // token preserved and the stamp is applied right after login. Stamping is
 // idempotent per (runner, club, edition) — the UNIQUE constraint is the
-// backstop. Five distinct result screens: success, unknown, not_started,
-// ended, already_collected.
+// backstop. A successful award returns to the passport. Invalid, early, ended,
+// and repeated scans retain their own result screens.
 
 import { editionStatus, isEditionComplete, runWindowStatus, type ScanResult } from "@rundex/domain";
 import {
@@ -15,23 +15,16 @@ import {
   getRunClubById,
   getStampForRunnerClubEdition,
   getStampsForRunner,
-  insertStamp,
   recordEditionCompletion,
-  type Run,
   type RunClub,
 } from "@rundex/db";
 import { currentRunner, SCAN_TOKEN_RE, type AuthEnv } from "./auth";
 import { escapeHtml, redirect } from "./http";
 import { insertStampOnce } from "./stampAward";
 
-const RESULT_TEXT: Record<ScanResult, { title: string; body: (club: RunClub | null, run: Run | null) => string }> = {
-  success: {
-    title: "Stamp collected!",
-    body: (club, run) =>
-      `You collected the stamp of <strong>${escapeHtml(club?.name ?? "this club")}</strong>` +
-      (run ? ` at <em>${escapeHtml(run.title)}</em>` : "") +
-      ". Gotta run 'em all!",
-  },
+type ScanError = Exclude<ScanResult, "success">;
+
+const RESULT_TEXT: Record<ScanError, { title: string; body: (club: RunClub | null) => string }> = {
   unknown: {
     title: "Unknown code",
     body: () => "This QR code is not valid. Ask the run club to show their current code.",
@@ -52,7 +45,7 @@ const RESULT_TEXT: Record<ScanResult, { title: string; body: (club: RunClub | nu
   },
 };
 
-function resultScreen(result: ScanResult, club: RunClub | null = null, run: Run | null = null): Response {
+function resultScreen(result: ScanError, club: RunClub | null = null): Response {
   const { title, body } = RESULT_TEXT[result];
   const status = result === "unknown" ? 404 : 200;
   const html = `<!doctype html>
@@ -64,7 +57,7 @@ function resultScreen(result: ScanResult, club: RunClub | null = null, run: Run 
   </head>
   <body data-result="${result}">
     <h1>${escapeHtml(title)}</h1>
-    <p>${body(club, run)}</p>
+    <p>${body(club)}</p>
     <p><a href="/">Back to rundex</a></p>
   </body>
 </html>
@@ -93,14 +86,14 @@ export async function handleScan(request: Request, env: AuthEnv, qrToken: string
   const edition = await getEditionById(env.DB, club.editionId);
   if (edition) {
     const status = editionStatus(edition, new Date());
-    if (status === "upcoming") return resultScreen("not_started", club, run);
-    if (status === "ended") return resultScreen("ended", club, run);
+    if (status === "upcoming") return resultScreen("not_started", club);
+    if (status === "ended") return resultScreen("ended", club);
   }
 
   // Server-side gate: the QR is valid only within the run's start–end window.
   const windowStatus = runWindowStatus(run, new Date());
-  if (windowStatus === "not_started") return resultScreen("not_started", club, run);
-  if (windowStatus === "ended") return resultScreen("ended", club, run);
+  if (windowStatus === "not_started") return resultScreen("not_started", club);
+  if (windowStatus === "ended") return resultScreen("ended", club);
 
   const runner = await currentRunner(request, env);
   if (!runner) {
@@ -111,7 +104,7 @@ export async function handleScan(request: Request, env: AuthEnv, qrToken: string
 
   // Idempotent per (runner, club, edition): one stamp per club per edition.
   const existing = await getStampForRunnerClubEdition(env.DB, runner.id, club.id, club.editionId);
-  if (existing) return resultScreen("already_collected", club, run);
+  if (existing) return resultScreen("already_collected", club);
 
   // The UNIQUE (runner_id, club_id, edition_id) constraint is the backstop for
   // racing scans; a duplicate insert renders as already_collected.
@@ -123,7 +116,7 @@ export async function handleScan(request: Request, env: AuthEnv, qrToken: string
     runId: run.id,
     scannedAt: new Date().toISOString(),
   });
-  if (awarded === "duplicate") return resultScreen("already_collected", club, run);
+  if (awarded === "duplicate") return resultScreen("already_collected", club);
 
   // Ticket #7: when this stamp covers every club of the edition, record the
   // completion for this runner (idempotent per runner+edition).
@@ -138,5 +131,5 @@ export async function handleScan(request: Request, env: AuthEnv, qrToken: string
     });
   }
 
-  return resultScreen("success", club, run);
+  return redirect(`/?collected=${encodeURIComponent(club.id)}`);
 }
