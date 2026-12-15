@@ -21,7 +21,7 @@ export function RunDetailView({ run, memento, passportIndex }: {
         <div>
           <h1>{run.title}</h1>
           <p className="club-name">
-            Hosted by{" "}
+            by{" "}
             <a className="host-link" href={`#/clubs/${encodeURIComponent(run.clubId)}?from=runs/${encodeURIComponent(run.id)}`}>
               {run.clubName}
             </a>

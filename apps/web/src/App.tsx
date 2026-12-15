@@ -152,7 +152,13 @@ export default function App() {
   // Logged in: the runner-facing Passport app (spec issue #18) owns every
   // route — Passport home, Runs/Camera/Profile tabs, club and stamp detail.
   if (view === "profile" && profile) {
-    return <PassportApp collectedClubId={collectedClubId} onLogout={logout} />;
+    return (
+      <>
+        <SiteHeader />
+        <PassportApp collectedClubId={collectedClubId} />
+        <SiteFooter onLogout={logout} />
+      </>
+    );
   }
 
   if (route.name !== "home") return <DiscoveryApp route={route} />;

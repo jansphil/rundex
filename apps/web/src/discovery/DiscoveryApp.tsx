@@ -291,7 +291,7 @@ export function RunDetail({ run }: { run: PublicRun }) {
         <div>
           <h1>{run.title}</h1>
           <p className="club-name">
-            Hosted by{" "}
+            by{" "}
             <a className="host-link" href={`#/clubs/${encodeURIComponent(run.clubId)}`}>
               <strong>{run.clubName}</strong>
             </a>
