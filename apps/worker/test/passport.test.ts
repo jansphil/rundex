@@ -88,6 +88,7 @@ beforeAll(async () => {
     name: "Laufclub Rheinufer",
     description: "Morning runs along the Rhine.",
     logoUrl: "/logos/rheinufer.svg",
+    stampUrl: "/stamps/rheinufer.svg",
     username: "rheinufer",
     passwordHash: await hashClubPassword("rheinufer-secret"),
   });
@@ -191,9 +192,29 @@ describe("GET /api/passport (spec issue #18)", () => {
     expect(clubs[0].id).toBe("club-b");
     expect(clubs[0].stamped).toBe(false);
     expect(clubs[0]).not.toHaveProperty("name");
+    expect(clubs[0].impression).toMatchObject({ color: expect.any(String), tilt: expect.any(Number) });
     expect(clubs[1].id).toBe("club-a");
     expect(clubs[1].stamped).toBe(true);
     expect(clubs[1].logoUrl).toBe("/logos/rheinufer.svg");
+    expect(clubs[1].stampUrl).toBe("/stamps/rheinufer.svg");
+  });
+
+  it("keeps the club ink color and personal placement consistent across views", async () => {
+    const runner = await loginRunner("first-impression@example.com");
+    const otherRunner = await loginRunner("second-impression@example.com");
+    const scan = await apiScan("token-live-a", runner);
+    const otherScan = await apiScan("token-live-a", otherRunner);
+    const passport = await apiGet("/api/passport", runner);
+    const detail = await apiGet("/api/clubs/club-a", runner);
+    const impression = scan.body.impression as Record<string, unknown>;
+    const otherImpression = otherScan.body.impression as Record<string, unknown>;
+    const clubs = passport.body.clubs as Record<string, unknown>[];
+    expect(impression.color).toBe(otherImpression.color);
+    expect(impression).not.toEqual(otherImpression);
+    expect(clubs[1].impression).toEqual(impression);
+    expect(detail.body.stamp).toMatchObject({ impression });
+    expect(detail.body.club).toMatchObject({ logoUrl: "/logos/rheinufer.svg", stampUrl: "/stamps/rheinufer.svg" });
+    expect(passport.body).not.toHaveProperty("runnerId");
   });
 });
 

@@ -77,6 +77,7 @@ async function scan(qrToken: string, cookie?: string | null): Promise<Response> 
 }
 
 async function resultOf(res: Response): Promise<string | null> {
+  if (res.status === 302 && res.headers.get("location")?.startsWith("/?collected=")) return "success";
   const html = await res.text();
   return html.match(/data-result="([a-z_]+)"/)?.[1] ?? null;
 }

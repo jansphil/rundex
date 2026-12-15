@@ -99,6 +99,7 @@ const CLUBS = [
     name: "Laufclub Rheinufer",
     description: "Morning runs along the Rhine.",
     logoUrl: "/logos/rheinufer.svg",
+    stampUrl: "/stamps/rheinufer.svg",
     username: "rheinufer",
     password: "rheinufer-dev",
     runs: [
@@ -193,7 +194,11 @@ async function seedSql() {
   for (const club of CLUBS) {
     const passwordHash = await hashClubPassword(club.password);
     statements.push(
-      `INSERT OR REPLACE INTO run_clubs (id, edition_id, name, description, logo_url, username, password_hash) VALUES (${sqlString(club.id)}, ${sqlString(EDITION.id)}, ${sqlString(club.name)}, ${sqlString(club.description)}, ${club.logoUrl ? sqlString(club.logoUrl) : "NULL"}, ${sqlString(club.username)}, ${sqlString(passwordHash)})`
+      `INSERT INTO run_clubs (id, edition_id, name, description, logo_url, stamp_url, username, password_hash)
+       VALUES (${sqlString(club.id)}, ${sqlString(EDITION.id)}, ${sqlString(club.name)}, ${sqlString(club.description)}, ${club.logoUrl ? sqlString(club.logoUrl) : "NULL"}, ${club.stampUrl ? sqlString(club.stampUrl) : "NULL"}, ${sqlString(club.username)}, ${sqlString(passwordHash)})
+       ON CONFLICT(id) DO UPDATE SET edition_id = excluded.edition_id, name = excluded.name,
+         description = excluded.description, logo_url = excluded.logo_url, stamp_url = excluded.stamp_url,
+         username = excluded.username, password_hash = excluded.password_hash`
     );
     club.runs.forEach((run, i) => {
       const startIso = berlinRunTime(RUN_SCHEDULE[i].dayOffset, RUN_SCHEDULE[i].startHour, now);

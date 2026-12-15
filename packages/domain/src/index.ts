@@ -2,6 +2,7 @@
 
 import type { RunWindowStatus } from "./time";
 
+export { stampImpression, type StampImpression } from "./stampImpression";
 export { hashClubPassword, verifyClubPassword } from "./password";
 export { berlinRunWindow, runWindowStatus, type RunWindow, type RunWindowStatus } from "./time";
 export {

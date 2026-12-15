@@ -1,4 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 140" width="360" height="140" role="img" aria-label="Nachtläufer wordmark">
-  <text x="180" y="72" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="44" font-weight="800" font-style="italic" letter-spacing="2" fill="#7c3aed">NACHTLÄUFER</text>
-  <text x="180" y="110" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="700" letter-spacing="6" fill="#a78bfa">RUN CLUB · DÜSSELDORF</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 208 132">
+  <mask id="wordmark">
+    <path d="M27 8h177l-22 98H5z" fill="white"/>
+    <g fill="black" font-family="Arial, sans-serif" font-style="italic" font-weight="900" text-anchor="middle">
+      <text x="107" y="58" font-size="41" letter-spacing="-2">NACHT</text>
+      <text x="102" y="91" font-size="34" letter-spacing="0.5">LÄUFER</text>
+    </g>
+  </mask>
+  <path d="M27 8h177l-22 98H5z" fill="#147974" mask="url(#wordmark)"/>
+  <path d="M21 112h154l-2 7H19zm-4 11h101l-2 5H16z" fill="#234549"/>
 </svg>

@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import type { PassportBody } from "../lib/api";
 import { editionHeading } from "../lib/text";
 import { StampShape } from "./StampShape";
@@ -5,8 +6,8 @@ import { StampShape } from "./StampShape";
 // Passport home screen (spec issue #18, user stories 1–6, 21), styled after
 // the rundex prototype: a maroon hero ("Gotta run 'em all.") holding the
 // white passport card with the stamp count, progress bar, the logo-only
-// stamp grid and the simulate call-to-action. Unstamped logos are dull,
-// stamped ones vivid. After the Edition ends the Passport is locked read-only.
+// stamp grid and the simulate call-to-action. Each collected impression sits
+// over its charcoal guide. The Passport locks read-only after the Edition.
 
 /** Progress line under the stamp count (prototype progress-message). */
 function progressMessage(collected: number, total: number): string {
@@ -27,6 +28,12 @@ export function PassportHome({
   onSimulate?: () => void;
   justCollected?: string | null;
 }) {
+  const focusCollectedStamp = useCallback((button: HTMLButtonElement | null) => {
+    if (!button) return;
+    button.scrollIntoView({ block: "nearest", behavior: "instant" });
+    button.focus({ preventScroll: true });
+  }, []);
+
   const progress = passport.total > 0 ? Math.round((passport.collected / passport.total) * 100) : 0;
 
   return (
@@ -67,21 +74,23 @@ export function PassportHome({
           )}
 
           <ul className="stamps" aria-label="Run clubs of the edition">
-            {passport.clubs.map((club) => (
+            {passport.clubs.map((club, index) => (
               <li key={club.id} className={`stamp${justCollected === club.id ? " just-collected" : ""}`}>
                 <button
                   type="button"
+                  ref={justCollected === club.id ? focusCollectedStamp : undefined}
                   className="stamp-link"
                   data-club={club.id}
                   data-stamped={club.stamped ? "true" : "false"}
                   aria-label={club.stamped ? "Stamped run club" : "Unstamped run club"}
                   onClick={() => onSelectClub(club.id)}
                 >
-                  {club.logoUrl ? (
-                    <StampShape logoUrl={club.logoUrl} stamped={club.stamped} />
-                  ) : (
-                    <span className="passport-logo-placeholder" aria-hidden="true" />
-                  )}
+                  <StampShape
+                    artwork={club.stampUrl ?? club.logoUrl}
+                    impression={club.stamped ? club.impression : undefined}
+                    passportIndex={index}
+                    celebrating={justCollected === club.id}
+                  />
                 </button>
               </li>
             ))}

@@ -13,11 +13,13 @@ import type { ClubDetail, PassportBody, PublicRun } from "../src/lib/api";
 
 const edition = { id: "edition-2027-03", city: "Düsseldorf", startDate: "2027-03-01", endDate: "2027-03-31", status: "active" as const };
 
+const impression = { color: "#9e302d", offsetX: 2, offsetY: -3, tilt: 5 };
+
 const emptyPassport: PassportBody = {
   edition,
   clubs: [
-    { id: "club-b", logoUrl: null, stamped: false },
-    { id: "club-a", logoUrl: "/logos/rheinufer.svg", stamped: false },
+    { id: "club-b", logoUrl: null, stamped: false, impression },
+    { id: "club-a", logoUrl: "/logos/rheinufer.svg", stamped: false, impression },
   ],
   collected: 0,
   total: 2,
@@ -27,8 +29,8 @@ const emptyPassport: PassportBody = {
 const oneStamp: PassportBody = {
   ...emptyPassport,
   clubs: [
-    { id: "club-b", logoUrl: null, stamped: false },
-    { id: "club-a", logoUrl: "/logos/rheinufer.svg", stamped: true },
+    { id: "club-b", logoUrl: null, stamped: false, impression },
+    { id: "club-a", logoUrl: "/logos/rheinufer.svg", stampUrl: "/stamps/rheinufer.svg", stamped: true, impression },
   ],
   collected: 1,
   total: 2,
@@ -69,14 +71,30 @@ describe("passport home (stories 1–6, 21)", () => {
     expect(html).toContain("eligible for prizes");
   });
 
-  it("renders the logo-only grid with dull vs vivid cells and no club names", () => {
+  it("shows two gray guides and one impression using the separate stamp artwork", () => {
     const html = renderToStaticMarkup(<PassportHome passport={oneStamp} onSelectClub={() => {}} />);
     expect(html).toContain('data-club="club-a" data-stamped="true"');
     expect(html).toContain('data-club="club-b" data-stamped="false"');
-    expect(html).toContain("/logos/rheinufer.svg");
+    expect(html).toContain("/stamps/rheinufer.svg");
+    expect(html).not.toContain("/logos/rheinufer.svg");
+    expect(html.match(/class="stamp-guide"/g)).toHaveLength(2);
+    expect(html.match(/class="stamp-ink"/g)).toHaveLength(1);
+    expect(html).toContain("--stamp-color:#9e302d");
+    expect(html).toContain("--stamp-x:2%;--stamp-y:-3%;--stamp-angle:5deg");
+    expect(html).toContain('class="stamp-shape" data-stamp-slot="1"');
     // Logo-only: the grid never renders club names.
     expect(html).not.toContain("Laufclub");
     expect(html).not.toContain("Altstadt");
+  });
+
+  it("only adds the landing celebration to the newly collected stamp", () => {
+    const html = renderToStaticMarkup(
+      <PassportHome passport={oneStamp} onSelectClub={() => {}} justCollected="club-a" />
+    );
+    expect(html.match(/class="stamp just-collected"/g)).toHaveLength(1);
+    expect(html.match(/class="stamp-confetti"/g)).toHaveLength(1);
+    expect(renderToStaticMarkup(<PassportHome passport={oneStamp} onSelectClub={() => {}} />))
+      .not.toContain("stamp-confetti");
   });
 
   it("locks read-only when the edition has ended", () => {
@@ -140,10 +158,15 @@ describe("run detail (prototype run page)", () => {
     const collected = renderToStaticMarkup(
       <RunDetailView
         run={runs[0]}
-        memento={{ clubId: "club-a", name: "Laufclub Rheinufer", logoUrl: null, stamped: true, collectedAt: "2027-03-06T08:12:00+01:00", runTitle: "Morning run" }}
+        passportIndex={1}
+        memento={{ clubId: "club-a", name: "Laufclub Rheinufer", logoUrl: null, stamped: true, impression, collectedAt: "2027-03-06T08:12:00+01:00", runTitle: "Morning run" }}
       />
     );
     expect(collected).toContain("In your passport");
+    expect(collected).toContain('class="stamp-shape" data-stamp-slot="1"');
+    expect(collected).toContain("--stamp-angle:5deg");
+    expect(collected.indexOf('class="run-hero"')).toBeLessThan(collected.indexOf("In your passport"));
+    expect(collected.indexOf("In your passport")).toBeLessThan(collected.indexOf('class="run-layout"'));
     expect(collected).toContain("Collected March 6, 2027.");
     expect(collected).toContain("Run: Morning run");
     const uncollected = renderToStaticMarkup(
@@ -155,7 +178,7 @@ describe("run detail (prototype run page)", () => {
 });
 
 const detail: ClubDetail = {
-  club: { id: "club-a", name: "Laufclub Rheinufer", description: "Morning runs along the Rhine.", logoUrl: "/logos/rheinufer.svg" },
+  club: { id: "club-a", name: "Laufclub Rheinufer", description: "Morning runs along the Rhine.", logoUrl: "/logos/rheinufer.svg", stampUrl: "/stamps/rheinufer.svg" },
   edition,
   runs,
   stamp: {
@@ -164,6 +187,7 @@ const detail: ClubDetail = {
     runId: "run-1",
     runTitle: "Morning run",
     runDate: "2027-03-06",
+    impression,
     meetingPointLabel: "Rheinufer, Burgplatz",
     meetingPointAddress: "Burgplatz, 40213 Düsseldorf",
   },
@@ -171,7 +195,7 @@ const detail: ClubDetail = {
 
 describe("club detail (stories 10, 15)", () => {
   it("stamped club: hero, about, memento, then upcoming runs — prototype order", () => {
-    const html = renderToStaticMarkup(<ClubDetailView detail={detail} />);
+    const html = renderToStaticMarkup(<ClubDetailView detail={detail} passportIndex={1} />);
     const nameIdx = html.indexOf("Laufclub Rheinufer");
     const detailsIdx = html.indexOf("About the club");
     const stampIdx = html.indexOf("In your passport");
@@ -183,6 +207,11 @@ describe("club detail (stories 10, 15)", () => {
     expect(html).toContain("Collected March 6, 2027.");
     expect(html).toContain("Run: Morning run");
     expect(html).toContain("Morning runs along the Rhine.");
+    expect(html).toContain('src="/logos/rheinufer.svg"');
+    expect(html).toContain("/stamps/rheinufer.svg");
+    expect(html).toContain('class="stamp-ink"');
+    expect(html).toContain('class="stamp-shape" data-stamp-slot="1"');
+    expect(html).toContain("--stamp-angle:5deg");
     // Run titles link to the run detail page with club context (#/runs/:id?from=clubs/:id).
     expect(html).toContain('href="#/runs/run-1?from=clubs/club-a"');
   });
@@ -202,10 +231,11 @@ describe("club detail (stories 10, 15)", () => {
 
   it("treats a demo-collected stamp as collected", () => {
     const html = renderToStaticMarkup(
-      <ClubDetailView detail={{ ...detail, stamp: null }} demoStamp={{ collectedAt: "2027-03-07T09:00:00+01:00", runTitle: "Morning run", runDate: "2027-03-06" }} />
+      <ClubDetailView detail={{ ...detail, stamp: null }} demoStamp={{ collectedAt: "2027-03-07T09:00:00+01:00", runTitle: "Morning run", runDate: "2027-03-06" }} demoImpression={impression} />
     );
     expect(html).toContain("In your passport");
     expect(html).toContain("Collected March 7, 2027.");
+    expect(html).toContain('class="stamp-ink"');
     expect(html).toContain("Run: Morning run");
   });
 });

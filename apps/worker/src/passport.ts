@@ -16,8 +16,10 @@ import {
   passportReadOnly,
   runWindowStatus,
   scanOutcome,
+  stampImpression,
   stampMessageForCount,
   type EditionStatus,
+  type StampImpression,
 } from "@rundex/domain";
 import {
   getClubsForEdition,
@@ -71,6 +73,8 @@ export interface ScanApiBody {
   result: "stamped" | "already-collected" | "not-live" | "invalid";
   stamp?: { id: string; clubId: string; runId: string; scannedAt: string };
   club?: { id: string; name: string; logoUrl: string | null };
+  impression?: StampImpression;
+  stampUrl?: string;
   run?: ReturnType<typeof runPayload>;
   /** Motivational message from the fixed pool (index = stamp count); only on "stamped". */
   message?: string;
@@ -162,6 +166,8 @@ export async function handleApiScan(request: Request, env: PassportEnv): Promise
     result: "stamped",
     stamp: { id: stampId, clubId, runId: run!.id, scannedAt },
     club: clubSummary(club!),
+    impression: stampImpression(club!.name, runner.id),
+    stampUrl: club!.stampUrl ?? undefined,
     run: runPayload(run!),
     message: stampMessageForCount(stamps.length),
     collected: stamps.length,
@@ -174,7 +180,9 @@ export async function handleApiScan(request: Request, env: PassportEnv): Promise
 export interface PassportClub {
   id: string;
   logoUrl: string | null;
+  stampUrl?: string;
   stamped: boolean;
+  impression: StampImpression;
 }
 
 export interface PassportBody {
@@ -210,7 +218,14 @@ export async function handlePassport(request: Request, env: PassportEnv): Promis
 
   const body: PassportBody = {
     edition: editionPayload(edition, now),
-    clubs: clubs.map((club) => ({ id: club.id, logoUrl: club.logoUrl, stamped: stampedClubIds.has(club.id) })),
+    clubs: clubs.map((club) => ({
+      id: club.id,
+      logoUrl: club.logoUrl,
+      stampUrl: club.stampUrl ?? undefined,
+      stamped: stampedClubIds.has(club.id),
+      // Demo collection can reveal this impression without persisting it locally.
+      impression: stampImpression(club.name, runner.id),
+    })),
     collected: stampedClubIds.size,
     total: clubs.length,
     locked: passportReadOnly(editionStatus(edition, now)),
@@ -228,10 +243,11 @@ export interface StampRecord {
   runDate: string | null;
   meetingPointLabel: string | null;
   meetingPointAddress: string | null;
+  impression: StampImpression;
 }
 
 export interface ClubDetailBody {
-  club: { id: string; name: string; description: string; logoUrl: string | null };
+  club: { id: string; name: string; description: string; logoUrl: string | null; stampUrl?: string };
   edition: EditionPayload | null;
   runs: PublicRun[];
   /** The caller's stamp for this club in this edition, null when unstamped or logged out. */
@@ -265,12 +281,13 @@ export async function handleClubDetail(request: Request, env: PassportEnv, clubI
         runDate: run ? berlinDateOfIso(run.startTime) : null,
         meetingPointLabel: run?.meetingPointLabel ?? null,
         meetingPointAddress: run?.meetingPointAddress ?? null,
+        impression: stampImpression(club.name, runner.id),
       };
     }
   }
 
   const body: ClubDetailBody = {
-    club: { id: club.id, name: club.name, description: club.description, logoUrl: club.logoUrl },
+    club: { id: club.id, name: club.name, description: club.description, logoUrl: club.logoUrl, stampUrl: club.stampUrl ?? undefined },
     edition: edition ? editionPayload(edition, now) : null,
     runs,
     stamp,

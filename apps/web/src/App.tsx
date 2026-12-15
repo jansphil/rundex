@@ -44,6 +44,7 @@ export default function App() {
   // out as /?scan=<token>; the token rides through the magic-link login and
   // the stamp is applied right after.
   const [scanToken, setScanToken] = useState<string | null>(null);
+  const [collectedClubId, setCollectedClubId] = useState<string | null>(null);
 
   // Prototype welcome.js: subtle scroll-drift parallax on the hero and step
   // artwork via --drift/--turn CSS variables (skipped for reduced motion).
@@ -78,8 +79,10 @@ export default function App() {
     if (auth) setNotice(authMessage(auth));
     const scan = params.get("scan");
     if (scan && /^[A-Za-z0-9_-]{1,128}$/.test(scan)) setScanToken(scan);
-    // Clean the ?auth=... / ?scan=... params from the URL once read.
-    if (auth || scan) window.history.replaceState(null, "", window.location.pathname);
+    const collected = params.get("collected");
+    if (collected) setCollectedClubId(collected);
+    // Consume the scan result so a reload does not replay the animation.
+    if (auth || scan || collected) window.history.replaceState(null, "", window.location.pathname);
 
     (async () => {
       // Current Edition + lifecycle status (ticket #9), public like the club list.
@@ -141,6 +144,7 @@ export default function App() {
       setBusy(false);
     }
     setProfile(null);
+    setCollectedClubId(null);
     setNotice("Logged out.");
     setView("login");
   }
@@ -148,7 +152,7 @@ export default function App() {
   // Logged in: the runner-facing Passport app (spec issue #18) owns every
   // route — Passport home, Runs/Camera/Profile tabs, club and stamp detail.
   if (view === "profile" && profile) {
-    return <PassportApp profile={profile} onProfileChange={setProfile} onLogout={logout} />;
+    return <PassportApp collectedClubId={collectedClubId} onLogout={logout} />;
   }
 
   if (route.name !== "home") return <DiscoveryApp route={route} />;
