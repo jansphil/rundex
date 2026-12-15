@@ -5,8 +5,6 @@ import { PassportHome } from "./PassportHome";
 import { RunsList } from "./RunsList";
 import ClubDetail from "./ClubDetail";
 import RunDetail from "./RunDetail";
-import SiteHeader from "../SiteHeader";
-import SiteFooter from "../SiteFooter";
 
 // Runner-facing Passport app (spec issue #18, ADR-0002): the Passport is the
 // home screen with the upcoming runs underneath; hash routes #/clubs/:id and
@@ -50,7 +48,7 @@ function loadDemoStampDetails(clubId: string): { collectedAt: string; runTitle: 
   }
 }
 
-export default function PassportApp({ collectedClubId, onLogout }: { collectedClubId: string | null; onLogout: () => void }) {
+export default function PassportApp({ collectedClubId }: { collectedClubId: string | null }) {
   const [route, setRoute] = useState<Route>(() => parsePassportRoute(window.location.hash));
   const [passport, setPassport] = useState<PassportBody | null>(null);
   const [passportError, setPassportError] = useState<string | null>(null);
@@ -141,35 +139,27 @@ export default function PassportApp({ collectedClubId, onLogout }: { collectedCl
 
   if (route.name === "club")
     return (
-      <>
-        <SiteHeader />
-        <ClubDetail
-          clubId={route.id}
-          fromRun={route.fromRun}
-          passportIndex={passport?.clubs.findIndex((club) => club.id === route.id)}
-          demoStamp={demoStampForClub(route.id)}
-          demoImpression={demoImpressionForClub(route.id)}
-        />
-      </>
+      <ClubDetail
+        clubId={route.id}
+        fromRun={route.fromRun}
+        passportIndex={passport?.clubs.findIndex((club) => club.id === route.id)}
+        demoStamp={demoStampForClub(route.id)}
+        demoImpression={demoImpressionForClub(route.id)}
+      />
     );
   if (route.name === "run")
     return (
-      <>
-        <SiteHeader />
-        <RunDetail
-          runId={route.id}
-          fromClub={route.fromClub}
-          demoImpressionForClub={demoImpressionForClub}
-          demoStampForClub={demoStampForClub}
-          passportClubs={passport?.clubs}
-        />
-      </>
+      <RunDetail
+        runId={route.id}
+        fromClub={route.fromClub}
+        demoImpressionForClub={demoImpressionForClub}
+        demoStampForClub={demoStampForClub}
+        passportClubs={passport?.clubs}
+      />
     );
 
   return (
-    <>
-      <SiteHeader />
-      <main>
+    <main>
       {passportError && <p role="alert">{passportError}</p>}
 
       {effectivePassport && (
@@ -241,8 +231,6 @@ export default function PassportApp({ collectedClubId, onLogout }: { collectedCl
       <div className={justCollected ? "toast show" : "toast"} role="status">
         {justCollected && "Stamp collected! Keep the good runs going."}
       </div>
-      </main>
-      <SiteFooter onLogout={onLogout} />
-    </>
+    </main>
   );
 }
