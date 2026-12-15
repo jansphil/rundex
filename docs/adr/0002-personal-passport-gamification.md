@@ -15,5 +15,6 @@ The runner experience is built around a personal **Passport** — a logo-only gr
 - Collecting a stamp opens or stays on the Passport. The ink lands on its guide and confetti marks the award. Reduced-motion mode shows the final stamp and confirmation immediately.
 - The club name determines the ink color. The club name and runner ID determine the horizontal and vertical offsets and tilt. The worker computes these values on demand for the runner's passport.
 - Each club keeps its original `logo_url`. Clubs can provide a separate transparent `stamp_url` for artwork that needs details cut out of the ink. The original logo's silhouette supplies the default.
-- Motivational feedback is a fixed, hard-coded message pool cycled in order, one message per collected stamp.
+- Run Club and Run pages show the same collection panel. The stamp uses its Passport orientation, and the original full-color logo sits upright in the page header.
+- The Passport shows a short confirmation after a successful QR scan or simulated collection. The JSON scan API also returns a motivational message selected by the collected stamp count.
 - Post-edition, the Passport locks read-only; no completion banner is ever shown. The only prize reference in the app is the static eligibility line in the how-it-works panel; fulfillment stays outside the app.
