@@ -96,6 +96,12 @@ export default {
     const scanMatch = scanPathMatch(pathname);
     if (scanMatch && method === "GET") return handleScan(request, env, scanMatch[1]);
 
+    // Serve the SPA shell for direct visits to the separate club workspace.
+    if (/^\/club-workspace\/?$/.test(pathname) && (method === "GET" || method === "HEAD")) {
+      url.pathname = "/";
+      return env.ASSETS.fetch(new Request(url, request));
+    }
+
     // Everything else (including / and /logos/*.svg) is the built React SPA
     // from apps/web.
     return env.ASSETS.fetch(request);

@@ -1,0 +1,483 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-15T15:45:09Z",
+  "title": "Design System: rundex",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "primary",
+        "displayName": "Burgundy Ink",
+        "tonalRamp": [
+          "oklch(15% 0.030 28.6)",
+          "oklch(26% 0.054 28.6)",
+          "oklch(38% 0.073 28.6)",
+          "oklch(50% 0.086 28.6)",
+          "oklch(62% 0.082 28.6)",
+          "oklch(74% 0.064 28.6)",
+          "oklch(86% 0.041 28.6)",
+          "oklch(95% 0.015 28.6)"
+        ]
+      },
+      "ink-deep": {
+        "role": "primary",
+        "displayName": "Deep Burgundy Ink",
+        "tonalRamp": [
+          "oklch(15% 0.022 27.3)",
+          "oklch(26% 0.039 27.3)",
+          "oklch(38% 0.053 27.3)",
+          "oklch(50% 0.062 27.3)",
+          "oklch(62% 0.059 27.3)",
+          "oklch(74% 0.047 27.3)",
+          "oklch(86% 0.030 27.3)",
+          "oklch(95% 0.011 27.3)"
+        ]
+      },
+      "ink-soft": {
+        "role": "primary",
+        "displayName": "Soft Burgundy Ink",
+        "tonalRamp": [
+          "oklch(15% 0.032 30.8)",
+          "oklch(26% 0.057 30.8)",
+          "oklch(38% 0.077 30.8)",
+          "oklch(50% 0.090 30.8)",
+          "oklch(62% 0.086 30.8)",
+          "oklch(74% 0.068 30.8)",
+          "oklch(86% 0.043 30.8)",
+          "oklch(95% 0.016 30.8)"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Charcoal",
+        "tonalRamp": [
+          "oklch(15% 0.004 18.1)",
+          "oklch(26% 0.008 18.1)",
+          "oklch(38% 0.011 18.1)",
+          "oklch(50% 0.013 18.1)",
+          "oklch(62% 0.012 18.1)",
+          "oklch(74% 0.009 18.1)",
+          "oklch(86% 0.006 18.1)",
+          "oklch(95% 0.002 18.1)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted Brown-Gray",
+        "tonalRamp": [
+          "oklch(15% 0.003 36.5)",
+          "oklch(26% 0.006 36.5)",
+          "oklch(38% 0.008 36.5)",
+          "oklch(50% 0.010 36.5)",
+          "oklch(62% 0.009 36.5)",
+          "oklch(74% 0.007 36.5)",
+          "oklch(86% 0.005 36.5)",
+          "oklch(95% 0.002 36.5)"
+        ]
+      },
+      "faint": {
+        "role": "neutral",
+        "displayName": "Faint Ink",
+        "tonalRamp": [
+          "oklch(15% 0.019 27.2)",
+          "oklch(26% 0.035 27.2)",
+          "oklch(38% 0.047 27.2)",
+          "oklch(50% 0.055 27.2)",
+          "oklch(62% 0.052 27.2)",
+          "oklch(74% 0.041 27.2)",
+          "oklch(86% 0.026 27.2)",
+          "oklch(95% 0.010 27.2)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Warm Paper",
+        "tonalRamp": [
+          "oklch(15% 0.001 67.8)",
+          "oklch(26% 0.001 67.8)",
+          "oklch(38% 0.001 67.8)",
+          "oklch(50% 0.002 67.8)",
+          "oklch(62% 0.002 67.8)",
+          "oklch(74% 0.001 67.8)",
+          "oklch(86% 0.001 67.8)",
+          "oklch(95% 0.000 67.8)"
+        ]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "White Card",
+        "tonalRamp": [
+          "oklch(15% 0.000 0.0)",
+          "oklch(26% 0.000 0.0)",
+          "oklch(38% 0.000 0.0)",
+          "oklch(50% 0.000 0.0)",
+          "oklch(62% 0.000 0.0)",
+          "oklch(74% 0.000 0.0)",
+          "oklch(86% 0.000 0.0)",
+          "oklch(95% 0.000 0.0)"
+        ]
+      },
+      "card-warm": {
+        "role": "neutral",
+        "displayName": "Warm Rose",
+        "tonalRamp": [
+          "oklch(15% 0.004 29.9)",
+          "oklch(26% 0.008 29.9)",
+          "oklch(38% 0.010 29.9)",
+          "oklch(50% 0.012 29.9)",
+          "oklch(62% 0.012 29.9)",
+          "oklch(74% 0.009 29.9)",
+          "oklch(86% 0.006 29.9)",
+          "oklch(95% 0.002 29.9)"
+        ]
+      },
+      "card-blush": {
+        "role": "neutral",
+        "displayName": "Pale Blush",
+        "tonalRamp": [
+          "oklch(15% 0.002 39.5)",
+          "oklch(26% 0.004 39.5)",
+          "oklch(38% 0.006 39.5)",
+          "oklch(50% 0.007 39.5)",
+          "oklch(62% 0.007 39.5)",
+          "oklch(74% 0.005 39.5)",
+          "oklch(86% 0.003 39.5)",
+          "oklch(95% 0.001 39.5)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Warm Divider",
+        "tonalRamp": [
+          "oklch(15% 0.003 34.3)",
+          "oklch(26% 0.006 34.3)",
+          "oklch(38% 0.008 34.3)",
+          "oklch(50% 0.009 34.3)",
+          "oklch(62% 0.009 34.3)",
+          "oklch(74% 0.007 34.3)",
+          "oklch(86% 0.004 34.3)",
+          "oklch(95% 0.002 34.3)"
+        ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Strong Warm Divider",
+        "tonalRamp": [
+          "oklch(15% 0.004 32.5)",
+          "oklch(26% 0.006 32.5)",
+          "oklch(38% 0.009 32.5)",
+          "oklch(50% 0.010 32.5)",
+          "oklch(62% 0.010 32.5)",
+          "oklch(74% 0.008 32.5)",
+          "oklch(86% 0.005 32.5)",
+          "oklch(95% 0.002 32.5)"
+        ]
+      },
+      "salmon": {
+        "role": "secondary",
+        "displayName": "Salmon",
+        "tonalRamp": [
+          "oklch(15% 0.040 40.1)",
+          "oklch(26% 0.072 40.1)",
+          "oklch(38% 0.097 40.1)",
+          "oklch(50% 0.114 40.1)",
+          "oklch(62% 0.108 40.1)",
+          "oklch(74% 0.085 40.1)",
+          "oklch(86% 0.055 40.1)",
+          "oklch(95% 0.020 40.1)"
+        ]
+      },
+      "peach": {
+        "role": "secondary",
+        "displayName": "Peach",
+        "tonalRamp": [
+          "oklch(15% 0.032 67.6)",
+          "oklch(26% 0.058 67.6)",
+          "oklch(38% 0.079 67.6)",
+          "oklch(50% 0.093 67.6)",
+          "oklch(62% 0.088 67.6)",
+          "oklch(74% 0.070 67.6)",
+          "oklch(86% 0.045 67.6)",
+          "oklch(95% 0.017 67.6)"
+        ]
+      },
+      "blush": {
+        "role": "secondary",
+        "displayName": "Blush",
+        "tonalRamp": [
+          "oklch(15% 0.008 27.8)",
+          "oklch(26% 0.014 27.8)",
+          "oklch(38% 0.019 27.8)",
+          "oklch(50% 0.022 27.8)",
+          "oklch(62% 0.021 27.8)",
+          "oklch(74% 0.017 27.8)",
+          "oklch(86% 0.011 27.8)",
+          "oklch(95% 0.004 27.8)"
+        ]
+      },
+      "focus": {
+        "role": "secondary",
+        "displayName": "Focus Gold",
+        "tonalRamp": [
+          "oklch(15% 0.045 73.0)",
+          "oklch(26% 0.082 73.0)",
+          "oklch(38% 0.110 73.0)",
+          "oklch(50% 0.130 73.0)",
+          "oklch(62% 0.123 73.0)",
+          "oklch(74% 0.097 73.0)",
+          "oklch(86% 0.062 73.0)",
+          "oklch(95% 0.023 73.0)"
+        ]
+      },
+      "selection": {
+        "role": "secondary",
+        "displayName": "Dusty Rose",
+        "tonalRamp": [
+          "oklch(15% 0.014 27.5)",
+          "oklch(26% 0.026 27.5)",
+          "oklch(38% 0.034 27.5)",
+          "oklch(50% 0.041 27.5)",
+          "oklch(62% 0.039 27.5)",
+          "oklch(74% 0.030 27.5)",
+          "oklch(86% 0.019 27.5)",
+          "oklch(95% 0.007 27.5)"
+        ]
+      },
+      "progress-track": {
+        "role": "neutral",
+        "displayName": "Progress Track",
+        "tonalRamp": [
+          "oklch(15% 0.005 28.9)",
+          "oklch(26% 0.008 28.9)",
+          "oklch(38% 0.011 28.9)",
+          "oklch(50% 0.013 28.9)",
+          "oklch(62% 0.013 28.9)",
+          "oklch(74% 0.010 28.9)",
+          "oklch(86% 0.006 28.9)",
+          "oklch(95% 0.002 28.9)"
+        ]
+      },
+      "signup-peach": {
+        "role": "secondary",
+        "displayName": "Signup Peach",
+        "tonalRamp": [
+          "oklch(15% 0.033 73.8)",
+          "oklch(26% 0.059 73.8)",
+          "oklch(38% 0.080 73.8)",
+          "oklch(50% 0.094 73.8)",
+          "oklch(62% 0.089 73.8)",
+          "oklch(74% 0.070 73.8)",
+          "oklch(86% 0.045 73.8)",
+          "oklch(95% 0.017 73.8)"
+        ]
+      },
+      "signup-peach-hover": {
+        "role": "secondary",
+        "displayName": "Light Signup Peach",
+        "tonalRamp": [
+          "oklch(15% 0.026 74.6)",
+          "oklch(26% 0.047 74.6)",
+          "oklch(38% 0.063 74.6)",
+          "oklch(50% 0.074 74.6)",
+          "oklch(62% 0.070 74.6)",
+          "oklch(74% 0.055 74.6)",
+          "oklch(86% 0.035 74.6)",
+          "oklch(95% 0.013 74.6)"
+        ]
+      },
+      "signup-ink": {
+        "role": "primary",
+        "displayName": "Signup Ink",
+        "tonalRamp": [
+          "oklch(15% 0.021 30.1)",
+          "oklch(26% 0.037 30.1)",
+          "oklch(38% 0.050 30.1)",
+          "oklch(50% 0.059 30.1)",
+          "oklch(62% 0.056 30.1)",
+          "oklch(74% 0.044 30.1)",
+          "oklch(86% 0.028 30.1)",
+          "oklch(95% 0.011 30.1)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Passport display",
+        "purpose": "The bold title on the burgundy Passport hero."
+      },
+      "headline": {
+        "displayName": "Section headline",
+        "purpose": "Section titles such as Upcoming runs on the Passport."
+      },
+      "title": {
+        "displayName": "Detail section title",
+        "purpose": "Compact headings for run facts and meeting information."
+      },
+      "run-title": {
+        "displayName": "Run row title",
+        "purpose": "Run names in linked rows."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Descriptions and default interface copy."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Visible form labels."
+      },
+      "metadata": {
+        "displayName": "Metadata",
+        "purpose": "Run details and secondary stamp copy."
+      }
+    },
+    "shadows": [
+      {
+        "name": "passport-shadow",
+        "value": "0 12px 35px rgba(0, 0, 0, 0.08)",
+        "purpose": "Soft lift for the Passport and selected sign-in panels."
+      },
+      {
+        "name": "celebration-shadow",
+        "value": "0 20px 70px rgba(0, 0, 0, 0.4)",
+        "purpose": "Offsets the collection confirmation above its scrim."
+      }
+    ],
+    "motion": [
+      {
+        "name": "chevron-and-stamp-hover",
+        "value": "180ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Quick feedback on fine-pointer hover when reduced motion is off."
+      },
+      {
+        "name": "stamp-guide-hover",
+        "value": "140ms ease-out",
+        "purpose": "Opacity change on an unstamped guide."
+      },
+      {
+        "name": "progress-fill",
+        "value": "300ms ease",
+        "purpose": "Progress width transition when the count changes."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "stamp-grid-two-columns",
+        "value": "560px"
+      },
+      {
+        "name": "phone-layout",
+        "value": "720px"
+      },
+      {
+        "name": "club-login-stack",
+        "value": "800px"
+      },
+      {
+        "name": "passport-and-welcome-stack",
+        "value": "900px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Main in-app actions use a burgundy fill.",
+      "html": "<button type=\"button\" class=\"ds-primary\">Open my passport</button>",
+      "css": ".ds-primary{font:800 16px/1.5 \"Nunito Sans\",system-ui,-apple-system,\"Segoe UI\",sans-serif;border:0;cursor:pointer;padding:13px 20px;border-radius:9px;background:var(--ink,#6b3029);color:var(--card,#ffffff)}.ds-primary:hover{background:var(--ink-deep,#48201c)}.ds-primary:focus-visible{outline:3px solid var(--focus,#e8a84e);outline-offset:3px}.ds-primary:disabled{opacity:.6;cursor:default}"
+    },
+    {
+      "name": "Secondary button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "A warm rose surface for lower-emphasis actions.",
+      "html": "<button type=\"button\" class=\"ds-secondary\">Cancel</button>",
+      "css": ".ds-secondary{font:800 16px/1.5 \"Nunito Sans\",system-ui,-apple-system,\"Segoe UI\",sans-serif;border:0;cursor:pointer;font-weight:700;padding:10px 16px;border-radius:9px;background:var(--card-warm,#eee3e1);color:var(--ink,#6b3029)}.ds-secondary:focus-visible{outline:3px solid var(--focus,#e8a84e);outline-offset:3px}"
+    },
+    {
+      "name": "Welcome button",
+      "kind": "button",
+      "refersTo": "button-welcome",
+      "description": "A peach signup action for the burgundy welcome section.",
+      "html": "<button type=\"button\" class=\"ds-welcome-button\">Open my passport</button>",
+      "css": ".ds-welcome-button{font:800 16px/1.5 \"Nunito Sans\",system-ui,-apple-system,\"Segoe UI\",sans-serif;border:0;cursor:pointer;font-size:.95rem;padding:15px 20px;border-radius:4px;background:#f2c487;color:#4b251f;white-space:nowrap;transition:background .2s,transform .2s}.ds-welcome-button:hover{background:#ffdbab;transform:translateY(-2px)}.ds-welcome-button:focus-visible{outline:3px solid var(--focus,#e8a84e);outline-offset:3px}.ds-welcome-button:disabled{opacity:.7;cursor:default}@media(prefers-reduced-motion:reduce){.ds-welcome-button{transition:none}.ds-welcome-button:hover{transform:none}}"
+    },
+    {
+      "name": "Text field",
+      "kind": "input",
+      "refersTo": "text-field",
+      "description": "A visibly labelled field with a warm outline and gold keyboard focus.",
+      "html": "<label class=\"ds-field-label\" for=\"ds-email\">Your email address</label><input id=\"ds-email\" class=\"ds-field\" type=\"email\" autocomplete=\"email\">",
+      "css": ".ds-field-label{display:block;margin-bottom:6px;color:var(--text,#251d1d);font:700 14px/1.5 \"Nunito Sans\",system-ui,-apple-system,\"Segoe UI\",sans-serif}.ds-field{box-sizing:border-box;display:block;width:100%;max-width:24rem;padding:12px 14px;border:1.5px solid var(--line-strong,#e8dfdd);border-radius:9px;color:var(--text,#251d1d);background:var(--card,#ffffff);font:400 16px/1.5 \"Nunito Sans\",system-ui,-apple-system,\"Segoe UI\",sans-serif}.ds-field:focus-visible{outline:3px solid var(--focus,#e8a84e);outline-offset:3px}"
+    },
+    {
+      "name": "Brand header",
+      "kind": "nav",
+      "refersTo": "brand-header",
+      "description": "A white bar anchors the Rundex and PAOBU brands.",
+      "html": "<nav class=\"ds-header\" aria-label=\"Brand\"><a class=\"ds-wordmark\" href=\"#/\" aria-label=\"Rundex home\">rundex<span>.</span></a><a class=\"ds-partner\" href=\"https://paoburun.com/\"><img alt=\"PAOBU Run\" src=\"data:image/avif;base64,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\"></a></nav>",
+      "css": ".ds-header{display:flex;align-items:center;justify-content:space-between;gap:24px;height:78px;padding:0 6%;background:var(--card,#ffffff)}.ds-wordmark{color:var(--ink,#6b3029);text-decoration:none;font:900 27px/1 \"Nunito Sans\",system-ui,-apple-system,\"Segoe UI\",sans-serif;letter-spacing:-.04em}.ds-wordmark span{color:var(--salmon,#d88365)}.ds-partner img{display:block;width:105px;height:auto;max-height:42px;object-fit:contain}.ds-header a:focus-visible{outline:3px solid var(--focus,#e8a84e);outline-offset:3px}@media(max-width:720px){.ds-header{height:68px;padding:0 20px}.ds-wordmark{font-size:24px}.ds-partner img{width:88px}}"
+    },
+    {
+      "name": "Status tag",
+      "kind": "chip",
+      "refersTo": "tag",
+      "description": "A small outlined label for a club or rally classification.",
+      "html": "<span class=\"ds-tag\">Run club</span>",
+      "css": ".ds-tag{display:inline-block;padding:10px 15px;border:1px solid var(--line-strong,#e8dfdd);border-radius:99px;color:var(--ink,#6b3029);font:700 13px/1.5 \"Nunito Sans\",system-ui,-apple-system,\"Segoe UI\",sans-serif;white-space:nowrap}"
+    },
+    {
+      "name": "Passport progress",
+      "kind": "card",
+      "refersTo": "passport-card",
+      "description": "White paper, a soft shadow, and a count next to the progress track.",
+      "html": "<section class=\"ds-passport\"><h2>Your first stamp is waiting.</h2><p>Düsseldorf · March 1–31</p><div class=\"ds-progress-row\"><div class=\"ds-progress\" role=\"progressbar\" aria-label=\"Stamps collected\" aria-valuenow=\"1\" aria-valuemax=\"4\"><span></span></div><strong>1 / 4</strong></div></section>",
+      "css": ".ds-passport{padding:30px;background:var(--card,#ffffff);color:var(--text,#251d1d);border-radius:var(--radius,16px);box-shadow:var(--shadow,0 12px 35px rgba(0,0,0,.08));font:400 16px/1.5 \"Nunito Sans\",system-ui,-apple-system,\"Segoe UI\",sans-serif}.ds-passport h2{margin:0 0 8px;font-size:26px;font-weight:800;line-height:1.05;letter-spacing:-.03em}.ds-passport p{margin:0;color:var(--muted,#625b59)}.ds-progress-row{display:flex;align-items:center;gap:14px;margin-top:24px;color:var(--ink,#6b3029)}.ds-progress{flex:1;height:8px;overflow:hidden;border-radius:8px;background:var(--progress-track,#eadedc)}.ds-progress span{display:block;width:25%;height:100%;background:var(--ink-soft,#713329)}@media(max-width:720px){.ds-passport{padding:23px}}"
+    },
+    {
+      "name": "Passport guide",
+      "kind": "card",
+      "refersTo": "passport-guide",
+      "description": "The compact steps sit on warm rose, with the prize note below.",
+      "html": "<aside class=\"ds-guide\"><h2>Good runs. Great company.</h2><p>Your next favorite running buddy might be waiting at a new club.</p><div class=\"ds-steps\"><div class=\"ds-step\"><b>1</b><div><strong>Find a club</strong><span>Choose an upcoming run.</span></div></div><div class=\"ds-step\"><b>2</b><div><strong>Show up &amp; run</strong><span>All paces are welcome in this rally.</span></div></div><div class=\"ds-step\"><b>3</b><div><strong>Scan &amp; collect</strong><span>Scan the club&#39;s QR code to add their stamp.</span></div></div></div><p class=\"ds-guide-note\">Collect all the stamps and you&#39;re eligible for prizes.</p></aside>",
+      "css": ".ds-guide{padding:21px;border-radius:var(--radius,16px);background:var(--card-warm,#eee3e1);color:var(--text,#251d1d);font:400 16px/1.5 \"Nunito Sans\",system-ui,-apple-system,\"Segoe UI\",sans-serif}.ds-guide h2{margin:0 0 8px;font-size:23px;font-weight:800;line-height:1.05;letter-spacing:-.03em}.ds-guide>p{margin:0 0 13px;color:var(--muted,#625b59);font-size:15px}.ds-steps{display:grid;gap:11px}.ds-step{display:flex;align-items:flex-start;gap:10px}.ds-step>b{display:grid;place-items:center;flex:none;width:25px;height:25px;border-radius:50%;background:var(--ink,#6b3029);color:var(--card,#ffffff);font-size:13px;font-weight:800}.ds-step strong{display:block}.ds-step div span{color:var(--muted,#625b59);font-size:14px;line-height:1.4}.ds-guide>.ds-guide-note{margin:14px 0 0;color:var(--ink-soft,#713329);font-weight:700}"
+    },
+    {
+      "name": "Run row",
+      "kind": "custom",
+      "refersTo": "run-row",
+      "description": "One linked row groups date, title, meeting point, and run metadata.",
+      "html": "<a class=\"ds-run\" href=\"#/runs/example\"><span class=\"ds-run-date\"><span>MAR</span><strong>06</strong></span><div class=\"ds-run-body\"><h3>Morning run</h3><span>Rheinufer, Burgplatz</span><p>Sat, 07:00–09:00 · 5 km · 6:00–7:00 min/km</p></div><svg class=\"ds-chevron\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" aria-hidden=\"true\"><path d=\"m9 5 7 7-7 7\"/></svg></a>",
+      "css": ".ds-run{display:grid;grid-template-columns:55px minmax(0,1fr) 18px;align-items:center;gap:18px;padding:20px 24px;color:var(--text,#251d1d);text-decoration:none;border-bottom:1px solid var(--line,#eee6e4);font:400 16px/1.5 \"Nunito Sans\",system-ui,-apple-system,\"Segoe UI\",sans-serif}.ds-run:hover{background:var(--card-blush,#fff9f7)}.ds-run:focus-visible{outline:3px solid var(--focus,#e8a84e);outline-offset:3px}.ds-run-date{width:50px;text-align:center;color:var(--ink,#6b3029);line-height:1}.ds-run-date span{display:block;font-size:11px;letter-spacing:.08em;font-weight:800}.ds-run-date strong{display:block;font-size:25px;margin-top:5px}.ds-run-body h3{margin:0 0 5px;font-size:17px;font-weight:800;line-height:1.05;letter-spacing:-.03em}.ds-run-body span{color:#4b4140;font-size:14px;font-weight:700}.ds-run-body p{margin:5px 0 0;color:var(--muted,#625b59);font-size:14px;line-height:1.4}.ds-chevron{width:18px;height:18px;color:var(--faint,#79514c)}@media(hover:hover) and (prefers-reduced-motion:no-preference){.ds-chevron{transition:transform 180ms cubic-bezier(.16,1,.3,1)}.ds-run:hover .ds-chevron{transform:translateX(4px)}}@media(max-width:720px){.ds-run{grid-template-columns:45px minmax(0,1fr) 18px;gap:12px;padding:17px 16px}.ds-run-date strong{font-size:21px}.ds-run-body p{font-size:13px}}"
+    },
+    {
+      "name": "Stamp memento",
+      "kind": "custom",
+      "refersTo": "stamp-memento",
+      "description": "A charcoal stamp guide and text status sit on pale blush.",
+      "html": "<aside class=\"ds-memento\" aria-label=\"Altstadt Runners passport status\"><div class=\"ds-memento-mark\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 204 128\">\n  <g fill=\"#3d3a35\">\n    <path d=\"M145 4h16v33l28-20 9 13-27 21 29 10-5 15-33-10v32h-16V66l-31 13-6-15 29-13-24-20 10-12 21 17z\"/>\n    <path d=\"M6 57 23 14h10l17 43H39l-3-9H19l-3 9zm16-18h11l-5-15zM56 14h11v33h18v10H56zm22 0h35v10h-12v33H90V24H78z\"/>\n    <text x=\"7\" y=\"96\" font-family=\"Arial, sans-serif\" font-weight=\"bold\" font-size=\"36\" letter-spacing=\"1\">STADT</text>\n    <text x=\"8\" y=\"119\" font-family=\"Arial, sans-serif\" font-weight=\"bold\" font-size=\"13\" letter-spacing=\"5\">RUNNERS</text>\n  </g>\n</svg></div><div class=\"ds-memento-copy\"><strong>A stamp to discover</strong><p>Run with Altstadt Runners and collect their stamp.</p><a href=\"#/\">See your passport</a></div></aside>",
+      "css": ".ds-memento{display:flex;align-items:center;gap:16px;padding:12px 20px;border:1px solid var(--line-strong,#e8dfdd);border-radius:14px;background:var(--card-blush,#fff9f7);color:var(--text,#251d1d);font:400 16px/1.5 \"Nunito Sans\",system-ui,-apple-system,\"Segoe UI\",sans-serif}.ds-memento-mark{display:grid;place-items:center;flex:none;width:clamp(88px,27vw,112px);aspect-ratio:1}.ds-memento-mark svg{width:94%;opacity:.25}.ds-memento-copy{min-width:0}.ds-memento strong{display:block}.ds-memento p{margin:2px 0 0;color:var(--muted,#625b59);font-size:14px;line-height:1.4}.ds-memento a{display:inline-block;margin-top:7px;color:var(--ink,#6b3029);font-size:14px;font-weight:800;text-underline-offset:3px}.ds-memento a:focus-visible{outline:3px solid var(--focus,#e8a84e);outline-offset:3px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "A runner’s passport",
+    "overview": "Rundex feels warm, welcoming, and practical. Burgundy ink and warm paper frame the parts of a city rally runners use most often. Club artwork and collected impressions carry the local character.\n\nThe welcome page and Passport use bold headlines and full-width burgundy. Once a runner opens a club or a run, the same typography and palette support a quieter page with clear dates, places, and next actions.",
+    "keyCharacteristics": [
+      "Burgundy, warm paper, and restrained peach accents.",
+      "Rounded Nunito Sans with a clear difference between headings and supporting details.",
+      "Original club logos and textured stamp impressions with distinct roles.",
+      "Mostly flat surfaces with soft lift on the Passport and selected feature panels."
+    ],
+    "dos": [
+      "Do use the burgundy action color, warm surfaces, and existing type scale on new runner screens.",
+      "Do keep run facts, directions, and upcoming runs easy to reach above the stamp memento.",
+      "Do give each club’s artwork space and preserve its silhouette.",
+      "Do pair visual stamp and progress states with readable text and keyboard focus."
+    ],
+    "donts": [
+      "Don't promote secondary map and Passport links to competing filled actions.",
+      "Don't use a collected impression as the generic club logo.",
+      "Don't apply the Passport shadow to ordinary list rows or detail sections."
+    ]
+  }
+}

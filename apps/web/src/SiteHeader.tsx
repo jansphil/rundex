@@ -5,7 +5,7 @@
 export default function SiteHeader() {
   return (
     <header className="site-header">
-      <a className="rundex-brand" href="#/" aria-label="Rundex home">
+      <a className="rundex-brand" href="/#/" aria-label="Rundex home">
         rundex<span>.</span>
       </a>
       <a className="paobu-brand" href="https://www.paoburun.com/" aria-label="PAOBU Run">

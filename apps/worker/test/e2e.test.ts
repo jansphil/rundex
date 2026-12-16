@@ -27,6 +27,13 @@ describe("SPA shell", () => {
     expect(body).toContain('name="viewport" content="width=device-width, initial-scale=1.0"');
     expect(body).toContain('id="root"');
   });
+
+  it.each(["/club-workspace", "/club-workspace/"])("serves the SPA for direct visits to %s", async (path) => {
+    const res = await SELF.fetch(`http://localhost${path}`, { redirect: "manual" });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/html");
+    expect(await res.text()).toContain('id="root"');
+  });
 });
 
 describe("API", () => {

@@ -76,7 +76,7 @@ when provided. Otherwise, they use the original logo's silhouette.
 For mock clubs, set `logoUrl` and optional `stampUrl` in
 `packages/db/seed/seed-clubs.mjs`, then build the web app and reseed local D1.
 
-Club accounts then log in at `/` with their shared username + password and can
+Club accounts then log in at `/club-workspace` with their shared username + password and can
 create/edit/delete their own runs (title, date, start/end time, meeting point, optional
 distance and pace) via `apps/web` (API: `/api/club/*` in
 `apps/worker/src/club.ts`). Each run gets a unique QR scan token at creation.

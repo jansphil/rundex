@@ -10,10 +10,6 @@ interface DemoStamp {
   runDate: string | null;
 }
 
-// Club detail page (spec issue #18, user stories 9–10, 15), in the prototype
-// club.html order: hero with the club logo, the about section, the
-// memento panel (collected or not), then upcoming runs.
-
 export function ClubDetailView({
   detail,
   passportIndex,
@@ -34,15 +30,12 @@ export function ClubDetailView({
   const header = (
     <div className="club-hero">
       {club.logoUrl ? <img src={club.logoUrl} alt="" className="club-logo vivid" /> : null}
-      <div>
-        <h2>{club.name}</h2>
-        <p className="sub">Run club</p>
-      </div>
+      <h1>{club.name}</h1>
     </div>
   );
-  const detailsCard = (
-    <section aria-label="Club details" className="club-details">
-      <h3>About the club</h3>
+  const about = (
+    <section aria-label="Club details" className="club-about">
+      <h2>About the club</h2>
       <p>{club.description || "No description yet."}</p>
     </section>
   );
@@ -59,10 +52,9 @@ export function ClubDetailView({
       passportIndex={passportIndex}
     />
   );
-  const runsCard = (
+  const upcomingRuns = (
     <section aria-label="Upcoming runs" className="club-runs">
-      <h3>Upcoming runs</h3>
-      <p className="intro">Find your next run with {club.name}.</p>
+      <h2>Upcoming runs</h2>
       {runs.length === 0 ? (
         <p>No upcoming runs right now.</p>
       ) : (
@@ -77,11 +69,11 @@ export function ClubDetailView({
     </section>
   );
   return (
-    <section aria-label={`Run club ${club.name}`}>
+    <section className="passport-club-detail" aria-label={`Run club ${club.name}`}>
       {header}
-      {detailsCard}
+      {about}
+      {upcomingRuns}
       {memento}
-      {runsCard}
     </section>
   );
 }

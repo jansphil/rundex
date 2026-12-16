@@ -1,29 +1,19 @@
 import { useEffect, useState } from "react";
-import { passportApi, publicApi, type ClubDetail, type Edition, type PublicClub, type PublicRun } from "../lib/api";
-import { appleMapsUrl, editionStatusLabel, editionStatusText, googleMapsUrl, mapQuery, runDateParts, runLongDate, timeWindow } from "../lib/text";
+import { passportApi, publicApi, type ClubDetail, type PublicClub, type PublicRun } from "../lib/api";
+import { appleMapsUrl, googleMapsUrl, mapQuery, runDateParts, runLongDate, timeWindow } from "../lib/text";
 import SiteHeader from "../SiteHeader";
 import SiteFooter from "../SiteFooter";
 
-// Public discovery pages (ticket #6), no login required, styled after the
-// rundex prototype: the list of all Run Clubs of the current Edition, the
-// list of upcoming Runs, and the club and run detail views. Hash-routed
-// (#/clubs, #/clubs/:id, #/runs, #/runs/:id) so the static SPA works without
-// server-side fallback. #/clubs/:id is the same hash the logged-in Passport
-// app uses for its club detail.
-
+// Signed-out club and run detail routes. The club directory lives on the welcome page.
 export type DiscoveryRoute =
-  | { name: "clubs" }
   | { name: "club"; id: string }
-  | { name: "runs" }
   | { name: "run"; id: string }
   | { name: "home" };
 
 export function parseDiscoveryRoute(hash: string): DiscoveryRoute {
   const h = hash.replace(/^#\/?/, "");
-  if (h === "clubs") return { name: "clubs" };
   const clubMatch = h.match(/^clubs\/([A-Za-z0-9-]+)$/);
   if (clubMatch) return { name: "club", id: clubMatch[1] };
-  if (h === "runs") return { name: "runs" };
   const runMatch = h.match(/^runs\/([A-Za-z0-9-]+)$/);
   if (runMatch) return { name: "run", id: runMatch[1] };
   return { name: "home" };
@@ -34,14 +24,7 @@ export default function DiscoveryApp({ route }: { route: DiscoveryRoute }) {
     <>
       <SiteHeader />
       <main>
-        <nav aria-label="Discovery" className="discovery-nav">
-          <a href="#/">rundex</a>
-          <a href="#/clubs">Clubs</a>
-          <a href="#/runs">Upcoming runs</a>
-        </nav>
-        {route.name === "clubs" && <ClubsPage />}
         {route.name === "club" && <ClubDetailPage id={route.id} />}
-        {route.name === "runs" && <RunsPage />}
         {route.name === "run" && <RunDetailPage id={route.id} />}
       </main>
       <SiteFooter />
@@ -80,48 +63,15 @@ function initials(name: string): string {
     .join("");
 }
 
-function ClubsPage() {
-  const [state, setState] = useState<{ edition: Edition | null; clubs: PublicClub[] } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    publicApi
-      .clubs()
-      .then(setState)
-      .catch(() => setError("Could not load the clubs."));
-  }, []);
-
-  return (
-    <section aria-label="Run clubs">
-      <div className="section-title">
-        <div>
-          <h1>Meet the clubs</h1>
-          <p>Find your next crew. One run at a time.</p>
-        </div>
-        {state?.clubs && <span className="tag">{state.clubs.length} CLUBS TO DISCOVER</span>}
-      </div>
-      {state?.edition && (
-        <p data-edition-status={state.edition.status}>
-          Participating in {state.edition.city} · {state.edition.startDate} – {state.edition.endDate} ·{" "}
-          <strong>{editionStatusLabel(state.edition.status)}</strong>
-        </p>
-      )}
-      {state?.edition && <p role="status">{editionStatusText(state.edition.status)}</p>}
-      {error && <p role="alert">{error}</p>}
-      {!state && !error && <p>Loading…</p>}
-      {state && <ClubList clubs={state.clubs} />}
-    </section>
-  );
-}
-
 /** Presentational club list — exported for tests. */
-export function ClubList({ clubs }: { clubs: PublicClub[] }) {
+export function ClubList({ clubs, loop = false }: { clubs: PublicClub[]; loop?: boolean }) {
   if (clubs.length === 0) return <p>No run clubs yet.</p>;
+  const copies = loop ? [-1, 0, 1] : [0];
   return (
     <ul aria-label="Run clubs of the current edition" className="club-list">
-      {clubs.map((club) => (
-        <li key={club.id}>
-          <a className="club-row" href={`#/clubs/${encodeURIComponent(club.id)}`}>
+      {copies.flatMap((copy) => clubs.map((club) => (
+        <li key={`${copy}-${club.id}`} data-club-copy={copy} aria-hidden={copy !== 0 || undefined}>
+          <a className="club-row" href={`#/clubs/${encodeURIComponent(club.id)}`} tabIndex={copy !== 0 ? -1 : undefined}>
             <span className="badge" aria-hidden="true">
               {club.logoUrl ? <img src={club.logoUrl} alt="" /> : initials(club.name)}
             </span>
@@ -134,7 +84,7 @@ export function ClubList({ clubs }: { clubs: PublicClub[] }) {
             <Chevron />
           </a>
         </li>
-      ))}
+      )))}
     </ul>
   );
 }
@@ -166,7 +116,7 @@ export function PublicClubDetail({ detail }: { detail: ClubDetail }) {
   const { club, runs } = detail;
   return (
     <article aria-label={`Run club ${club.name}`}>
-      <BackLink href="#/clubs">All run clubs</BackLink>
+      <BackLink href="#meet-clubs">All run clubs</BackLink>
       <div className="club-hero">
         {club.logoUrl ? <img src={club.logoUrl} alt="" className="club-logo" /> : null}
         <div>
@@ -206,62 +156,6 @@ export function PublicClubDetail({ detail }: { detail: ClubDetail }) {
   );
 }
 
-function RunsPage() {
-  const [runs, setRuns] = useState<PublicRun[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    publicApi
-      .runs()
-      .then((body) => setRuns(body.runs))
-      .catch(() => setError("Could not load the runs."));
-  }, []);
-
-  return (
-    <section aria-label="Upcoming runs">
-      <div className="section-title">
-        <div>
-          <h1>Upcoming runs</h1>
-          <p>Show up, run together, collect the story.</p>
-        </div>
-      </div>
-      {error && <p role="alert">{error}</p>}
-      {!runs && !error && <p>Loading…</p>}
-      {runs && <RunList runs={runs} />}
-    </section>
-  );
-}
-
-/** Presentational run list — exported for tests. */
-export function RunList({ runs }: { runs: PublicRun[] }) {
-  if (runs.length === 0) return <p>No upcoming runs.</p>;
-  return (
-    <ul aria-label="Upcoming runs" className="runs-list">
-      {runs.map((run) => {
-        const { month, day } = runDateParts(run.date);
-        return (
-          <li key={run.id}>
-            <a className="run-link" href={`#/clubs/${encodeURIComponent(run.clubId)}`}>
-              <span className="run-date">
-                <span>{month}</span>
-                <strong>{day}</strong>
-              </span>
-              <div className="run-body">
-                <h3>
-                  <strong>{run.title}</strong>
-                </h3>
-                <span className="run-host">{run.clubName}</span>
-                <RunFacts run={run} />
-              </div>
-              <Chevron />
-            </a>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 function RunDetailPage({ id }: { id: string }) {
   const [run, setRun] = useState<PublicRun | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -275,7 +169,7 @@ function RunDetailPage({ id }: { id: string }) {
 
   return (
     <section aria-label="Run detail">
-      <BackLink href="#/runs">All upcoming runs</BackLink>
+      <BackLink href="#meet-clubs">All run clubs</BackLink>
       {error && <p role="alert">{error}</p>}
       {!run && !error && <p>Loading…</p>}
       {run && <RunDetail run={run} />}
