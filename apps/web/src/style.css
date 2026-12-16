@@ -831,33 +831,62 @@ main {
 
 .club-carousel-controls {
   display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-bottom: 12px;
+  justify-content: center;
+  margin-top: 6px;
 }
 
-.club-carousel-controls button {
+.club-carousel-controls button[type="button"] {
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
   padding: 0;
+  background: transparent;
   border-radius: 50%;
 }
 
-.club-carousel-controls button:enabled:hover {
+.club-carousel-controls button::before,
+.club-carousel-controls svg {
+  grid-area: 1 / 1;
+}
+
+.club-carousel-controls button::before {
+  content: "";
+  width: 32px;
+  height: 32px;
+  background: var(--card-warm);
+  border-radius: 50%;
+}
+
+.club-carousel-controls button:hover::before {
   background: var(--line-strong);
 }
 
-.club-carousel-controls .club-carousel-toggle {
-  width: auto;
-  padding: 0 14px;
-  border-radius: 22px;
-  white-space: nowrap;
+.club-carousel-controls svg {
+  width: 16px;
+  height: 16px;
+  color: currentColor;
 }
 
 .club-carousel-prev svg {
   transform: rotate(180deg);
+}
+
+.club-carousel-track {
+  position: relative;
+}
+
+.club-carousel-track.has-overflow::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 10px auto;
+  width: clamp(24px, 5vw, 56px);
+  background: linear-gradient(to right, transparent, var(--paper));
+  pointer-events: none;
+}
+
+.club-carousel-track:has(.club-row:focus-visible)::after {
+  opacity: 0;
 }
 
 .club-carousel-viewport {
@@ -1467,6 +1496,10 @@ button[type="button"] {
 
 /* --- Welcome landing page --- */
 
+.welcome-main {
+  padding-bottom: 0;
+}
+
 .welcome-hero {
   background: #6b3029;
   color: #fff;
@@ -1616,10 +1649,6 @@ button[type="button"] {
   color: var(--peach);
 }
 
-.signup-browse {
-  margin-top: 2px;
-}
-
 .signup-inbox {
   padding: 16px 18px 8px;
   border: 1px solid rgb(242 222 219 / 35%);
@@ -1742,8 +1771,7 @@ button[type="button"] {
   justify-self: end;
 }
 
-.how-example-run,
-.how-example-meeting {
+.how-app-example > div {
   background: var(--card);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
@@ -1831,6 +1859,10 @@ button[type="button"] {
   justify-content: space-between;
   gap: 20px;
   color: var(--muted);
+}
+
+.welcome-main + .site-footer {
+  margin-top: 0;
 }
 
 .site-footer .tagline {

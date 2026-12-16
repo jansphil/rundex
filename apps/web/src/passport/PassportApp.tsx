@@ -55,7 +55,8 @@ export default function PassportApp({ collectedClubId }: { collectedClubId: stri
   // Public club list (names for the simulate dialog) and upcoming runs shown
   // underneath the passport on the home screen.
   const [clubs, setClubs] = useState<PublicClub[]>([]);
-  const [runs, setRuns] = useState<PublicRun[]>([]);
+  const [runs, setRuns] = useState<PublicRun[] | null>(null);
+  const [runsLoadFailed, setRunsLoadFailed] = useState(false);
   const [demoStamps, setDemoStamps] = useState<string[]>(() => loadDemoStamps());
   const [simulateOpen, setSimulateOpen] = useState(false);
   // Two-step simulate dialog: pick a club, then the run you joined.
@@ -94,7 +95,7 @@ export default function PassportApp({ collectedClubId }: { collectedClubId: stri
 
   useEffect(() => {
     publicApi.clubs().then((body) => setClubs(body.clubs)).catch(() => undefined);
-    publicApi.runs().then((body) => setRuns(body.runs)).catch(() => undefined);
+    publicApi.runs().then((body) => setRuns(body.runs)).catch(() => setRunsLoadFailed(true));
   }, []);
 
   const demoImpressionForClub = useCallback((clubId: string) => (
@@ -170,15 +171,17 @@ export default function PassportApp({ collectedClubId }: { collectedClubId: stri
           justCollected={justCollected}
         />
       )}
-      {effectivePassport && runs.length > 0 && (
+      {effectivePassport && (
         <section aria-label="Upcoming runs" className="passport-runs">
           <div className="section-title">
             <div>
               <h2>Upcoming runs</h2>
-              <p>Find a run and meet a new crew.</p>
+              {!!runs?.length && <p>Find a run and meet a new crew.</p>}
             </div>
           </div>
-          <RunsList runs={runs} />
+          {runs && <RunsList runs={runs} />}
+          {!runs && !runsLoadFailed && <p role="status">Loading upcoming runs…</p>}
+          {runsLoadFailed && <p role="alert">Couldn’t load upcoming runs. Refresh the page to try again.</p>}
         </section>
       )}
       {!passport && !passportError && <p>Loading your passport…</p>}
@@ -210,7 +213,7 @@ export default function PassportApp({ collectedClubId }: { collectedClubId: stri
                 <p>Choose a run with {clubs.find((c) => c.id === simulateClub)?.name ?? "this club"}, or continue without one.</p>
                 <div>
                   {runs
-                    .filter((r) => r.clubId === simulateClub)
+                    ?.filter((r) => r.clubId === simulateClub)
                     .map((r) => (
                       <button key={r.id} type="button" className="choice" onClick={() => simulateCollect(simulateClub, r)}>
                         {r.title} · {runShortDate(r.date)}

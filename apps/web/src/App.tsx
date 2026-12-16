@@ -4,6 +4,7 @@ import { StampShape } from "./passport/StampShape";
 import DiscoveryApp, { ClubList, parseDiscoveryRoute, type DiscoveryRoute } from "./discovery/DiscoveryApp";
 import PassportApp from "./passport/PassportApp";
 import { publicApi, runnerApi, type Edition, type Me, type PublicClub } from "./lib/api";
+import { rallySteps } from "./lib/rallySteps";
 import { authMessage, editionHeading, editionStatusLabel, editionStatusText } from "./lib/text";
 import SiteHeader from "./SiteHeader";
 import { Chevron } from "./passport/RunsList";
@@ -179,7 +180,7 @@ export default function App() {
   return (
     <>
       <SiteHeader />
-      <main>
+      <main className="welcome-main">
       {view === "loading" && <p>Loading…</p>}
 
       {view === "login" && (
@@ -247,7 +248,6 @@ export default function App() {
                 {error && <p className="signup-feedback" role="alert">{error}</p>}
               </form>
             )}
-            <a className="signup-link signup-browse" href="#meet-clubs">Meet the clubs</a>
           </div>
         </div>
         <div className="welcome-passport-preview" role="img" aria-label="Example Passport with local run club stamps">
@@ -271,11 +271,11 @@ export default function App() {
           <article className="how-step">
             <div className="step-number">01</div>
             <div className="how-step-copy">
-              <h3>Find your run.</h3>
-              <p>Browse upcoming runs in your passport. Pick a time, pace, and crew that feel right for you.</p>
+              <h3>{rallySteps[0].title}</h3>
+              <p>{rallySteps[0].description}</p>
             </div>
             <div className="how-app-example">
-              <div className="run-link how-example-run" aria-hidden="true">
+              <div className="run-row how-example-run" aria-hidden="true">
                 <span className="run-date"><span>MAR</span><strong>06</strong></span>
                 <div className="run-body">
                   <h3>Morning run</h3>
@@ -288,8 +288,8 @@ export default function App() {
           <article className="how-step">
             <div className="step-number">02</div>
             <div className="how-step-copy">
-              <h3>Show up &amp; run.</h3>
-              <p>Head to the meeting point, meet the crew, and enjoy the miles together. Every club has its own rhythm.</p>
+              <h3>{rallySteps[1].title}</h3>
+              <p>{rallySteps[1].description}</p>
             </div>
             <div className="how-app-example">
               <div className="run-meeting how-example-meeting" aria-hidden="true">
@@ -302,8 +302,8 @@ export default function App() {
           <article className="how-step">
             <div className="step-number">03</div>
             <div className="how-step-copy">
-              <h3>Get that stamp.</h3>
-              <p>At the run club, scan their QR code to collect their stamp. Every new crew adds another mark to your passport.</p>
+              <h3>{rallySteps[2].title}</h3>
+              <p>{rallySteps[2].description}</p>
             </div>
             <div className="how-app-example">
               <div className="rundex-memento how-example-memento" aria-hidden="true">
@@ -447,10 +447,26 @@ function WelcomeClubCarousel({ clubs }: { clubs: PublicClub[] }) {
 
   return (
     <div className="club-carousel">
+      <div className={loop ? "club-carousel-track has-overflow" : "club-carousel-track"}>
+        <div
+          ref={viewport}
+          className="club-carousel-viewport"
+          id={viewportId}
+          role="group"
+          aria-label="Club carousel"
+          tabIndex={loop ? 0 : undefined}
+          onFocusCapture={() => setPaused(true)}
+          onPointerDown={() => setPaused(true)}
+        >
+          <ClubList clubs={clubs} loop={loop} />
+        </div>
+      </div>
       {loop && (
         <div className="club-carousel-controls">
-          <button type="button" className="club-carousel-toggle" onClick={() => setPaused(!paused)}>
-            {paused ? "Play carousel" : "Pause carousel"}
+          <button type="button" aria-label={paused ? "Play carousel" : "Pause carousel"} aria-controls={viewportId} onClick={() => setPaused(!paused)}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d={paused ? "m9 5 11 7-11 7Z" : "M9 5v14m6-14v14"} />
+            </svg>
           </button>
           <button type="button" className="club-carousel-prev" aria-label="Previous clubs" aria-controls={viewportId} onFocus={() => setPaused(true)} onClick={() => scrollClubs(-1)}>
             <Chevron />
@@ -460,18 +476,6 @@ function WelcomeClubCarousel({ clubs }: { clubs: PublicClub[] }) {
           </button>
         </div>
       )}
-      <div
-        ref={viewport}
-        className="club-carousel-viewport"
-        id={viewportId}
-        role="group"
-        aria-label="Club carousel"
-        tabIndex={loop ? 0 : undefined}
-        onFocusCapture={() => setPaused(true)}
-        onPointerDown={() => setPaused(true)}
-      >
-        <ClubList clubs={clubs} loop={loop} />
-      </div>
     </div>
   );
 }
