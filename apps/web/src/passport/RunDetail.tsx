@@ -4,18 +4,13 @@ import { passportApi, publicApi, type ClubDetail, type PassportClub, type Public
 import { appleMapsUrl, googleMapsUrl, mapQuery, runLongDate, timeWindow } from "../lib/text";
 import { StampMemento, type StampMementoData } from "./StampMemento";
 
-// Runner-facing run detail page (#/runs/:id), as the prototype run.html:
-// back link, hero with the hosting club's logo, the memento panel, then a
-// two-column layout with the date line and Distance/Pace facts on the left
-// and the meeting point card with a Google Maps link on the right.
-
 export function RunDetailView({ run, memento, passportIndex }: {
   run: PublicRun;
   memento?: StampMementoData;
   passportIndex?: number;
 }) {
   return (
-    <article aria-label={`Run ${run.title}`}>
+    <article className="passport-run-detail" aria-label={`Run ${run.title}`}>
       <div className="run-hero">
         {memento?.logoUrl ? <img src={memento.logoUrl} alt="" className="club-logo vivid" /> : null}
         <div>
@@ -28,50 +23,51 @@ export function RunDetailView({ run, memento, passportIndex }: {
           </p>
         </div>
       </div>
-      {memento && <StampMemento {...memento} passportIndex={passportIndex} />}
       <div className="run-layout">
         <section aria-label="Run information">
           <p className="date-line">
-            {runLongDate(run.date)}
-            <br />
-            {timeWindow(run.startTime, run.endTime)}
+            <time dateTime={run.date}>{runLongDate(run.date)}</time>{" "}
+            <span className="run-time">{timeWindow(run.startTime, run.endTime)}</span>
           </p>
           {run.description && <p className="run-description">{run.description}</p>}
-          <div className="facts">
-            {run.distance && (
-              <div className="fact">
-                <span className="label">Distance</span>
-                <span className="value">{run.distance}</span>
-              </div>
-            )}
-            {run.pace && (
-              <div className="fact">
-                <span className="label">Pace</span>
-                <span className="value">{run.pace}</span>
-              </div>
-            )}
-          </div>
+          {(run.distance || run.pace) && (
+            <dl className="facts">
+              {run.distance && (
+                <div className="fact">
+                  <dt className="label">Distance</dt>
+                  <dd className="value">{run.distance}</dd>
+                </div>
+              )}
+              {run.pace && (
+                <div className="fact">
+                  <dt className="label">Pace</dt>
+                  <dd className="value">{run.pace}</dd>
+                </div>
+              )}
+            </dl>
+          )}
         </section>
         {(run.meetingPointLabel || run.meetingPointAddress) && (
-          <section className="meeting" aria-label="Meeting point">
+          <section className="run-meeting" aria-label="Meeting point">
             <h2>Meeting point</h2>
             {run.meetingPointLabel && (
               <p>
                 <strong>{run.meetingPointLabel}</strong>
               </p>
             )}
-            {run.meetingPointAddress && <p className="value">{run.meetingPointAddress}</p>}
-            <p className="map-links">
-              <a className="map" href={googleMapsUrl(mapQuery(run.meetingPointAddress, run.meetingPointLabel))} target="_blank" rel="noopener noreferrer">
+            {run.meetingPointAddress && <p className="run-address">{run.meetingPointAddress}</p>}
+            <div className="run-map-links">
+              <a href={googleMapsUrl(mapQuery(run.meetingPointAddress, run.meetingPointLabel))} target="_blank" rel="noopener noreferrer">
                 Open in Google Maps
-              </a>{" "}
-              <a className="map" href={appleMapsUrl(mapQuery(run.meetingPointAddress, run.meetingPointLabel))} target="_blank" rel="noopener noreferrer">
+              </a>
+              <a href={appleMapsUrl(mapQuery(run.meetingPointAddress, run.meetingPointLabel))} target="_blank" rel="noopener noreferrer">
                 Open in Apple Maps
               </a>
-            </p>
+            </div>
           </section>
         )}
       </div>
+      {memento && <StampMemento {...memento} passportIndex={passportIndex} />}
     </article>
   );
 }

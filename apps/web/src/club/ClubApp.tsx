@@ -35,7 +35,7 @@ export default function ClubApp() {
   if (loading) return <section aria-label="Run Club area" className="club-app">Loading…</section>;
   return (
     <section aria-label="Run Club area" className="club-app">
-      <p className="top-label">RUN CLUB WORKSPACE</p>
+      {club && <p className="top-label">RUN CLUB WORKSPACE</p>}
       {error && <p role="alert">{error}</p>}
       {club ? <ClubRuns club={club} onLogout={onLogout} setError={setError} /> : <ClubLogin onLogin={setClub} setError={setError} />}
     </section>
@@ -67,14 +67,14 @@ function ClubLogin({ onLogin, setError }: { onLogin: (club: Club) => void; setEr
         <p className="club-edition">
           RUNDEX <span>✳</span> RUN CLUB RALLY
         </p>
-        <h2>
+        <h1>
           Run club <span>workspace.</span>
-        </h2>
+        </h1>
         <p>Create and manage your club's runs for the rally. Each run gets its own collect link.</p>
       </div>
       <div className="club-login-form-wrap">
         <form onSubmit={submit} aria-label="Run Club login" className="login-form card">
-          <h3>Log in</h3>
+          <h2>Log in</h2>
           <p>Log in with your club's shared username and password.</p>
       <label>
         Username

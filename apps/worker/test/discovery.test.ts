@@ -20,6 +20,7 @@ interface PublicClubJson {
   name: string;
   description: string;
   logoUrl: string | null;
+  stampUrl?: string;
 }
 
 interface PublicRunJson {
@@ -64,6 +65,7 @@ beforeAll(async () => {
     editionId: "edition-2027-03",
     name: "Laufclub Rheinufer",
     description: "Morning runs along the Rhine.",
+    stampUrl: "/stamps/rheinufer.svg",
     username: "rheinufer",
     passwordHash: await hashClubPassword("rheinufer-secret"),
   });
@@ -129,10 +131,12 @@ describe("public discovery API (no login)", () => {
     expect(body.clubs.map((c) => c.name).sort()).toEqual(["Altstadt Runners", "Laufclub Rheinufer"]);
     const rheinufer = body.clubs.find((c) => c.id === "club-a")!;
     expect(rheinufer.description).toBe("Morning runs along the Rhine.");
+    expect(rheinufer.stampUrl).toBe("/stamps/rheinufer.svg");
+    const altstadt = body.clubs.find((c) => c.id === "club-b")!;
+    expect(altstadt).not.toHaveProperty("stampUrl");
     // No login secrets or runner data may leak.
-    for (const club of body.clubs) {
-      expect(Object.keys(club).sort()).toEqual(["description", "id", "logoUrl", "name"]);
-    }
+    expect(Object.keys(rheinufer).sort()).toEqual(["description", "id", "logoUrl", "name", "stampUrl"]);
+    expect(Object.keys(altstadt).sort()).toEqual(["description", "id", "logoUrl", "name"]);
   });
 
   it("GET /api/runs lists upcoming runs with title, club, time window and meeting point", async () => {

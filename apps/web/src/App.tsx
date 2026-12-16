@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
-import ClubApp from "./club/ClubApp";
-import DiscoveryApp, { parseDiscoveryRoute, type DiscoveryRoute } from "./discovery/DiscoveryApp";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { stampImpression } from "@rundex/domain";
+import { StampShape } from "./passport/StampShape";
+import DiscoveryApp, { ClubList, parseDiscoveryRoute, type DiscoveryRoute } from "./discovery/DiscoveryApp";
 import PassportApp from "./passport/PassportApp";
-import { publicApi, runnerApi, type Edition, type Me } from "./lib/api";
+import { publicApi, runnerApi, type Edition, type Me, type PublicClub } from "./lib/api";
 import { authMessage, editionHeading, editionStatusLabel, editionStatusText } from "./lib/text";
 import SiteHeader from "./SiteHeader";
+import { Chevron } from "./passport/RunsList";
 import SiteFooter from "./SiteFooter";
 
 // Runner login/profile flow (ticket #3): request an email magic link, land
@@ -20,8 +22,7 @@ type RunnerProfile = Me;
 type View = "loading" | "login" | "profile";
 
 export default function App() {
-  // Public discovery pages (ticket #6) are hash-routed: #/clubs, #/runs,
-  // #/runs/:id render full-page; anything else is the home view below.
+  // Signed-out club and run detail pages use hash routes.
   const [route, setRoute] = useState<DiscoveryRoute>(() => parseDiscoveryRoute(window.location.hash));
   useEffect(() => {
     const onHashChange = () => setRoute(parseDiscoveryRoute(window.location.hash));
@@ -32,46 +33,22 @@ export default function App() {
   const [view, setView] = useState<View>("loading");
   const [profile, setProfile] = useState<RunnerProfile | null>(null);
   const [edition, setEdition] = useState<Edition | null>(null);
-  // Club logos for the landing page's passport-preview artwork.
-  const [clubLogos, setClubLogos] = useState<string[]>([]);
+  // Club artwork for the welcome illustrations and Passport preview.
+  const [welcomeClubs, setWelcomeClubs] = useState<PublicClub[] | null>(null);
+  const [clubsLoadFailed, setClubsLoadFailed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [devMagicLink, setDevMagicLink] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const emailInput = useRef<HTMLInputElement>(null);
+  const inboxHeading = useRef<HTMLHeadingElement>(null);
   // A pending QR scan (ticket #5): /scan/<token> redirects here while logged
   // out as /?scan=<token>; the token rides through the magic-link login and
   // the stamp is applied right after.
   const [scanToken, setScanToken] = useState<string | null>(null);
   const [collectedClubId, setCollectedClubId] = useState<string | null>(null);
-
-  // Prototype welcome.js: subtle scroll-drift parallax on the hero and step
-  // artwork via --drift/--turn CSS variables (skipped for reduced motion).
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const scenes = Array.from(document.querySelectorAll<HTMLElement>(".hero-art, .step-art, .last-stamps"));
-    let ticking = false;
-    const update = () => {
-      ticking = false;
-      const height = window.innerHeight;
-      for (const scene of scenes) {
-        const rect = scene.getBoundingClientRect();
-        const progress = Math.max(-1, Math.min(1, (height / 2 - (rect.top + rect.height / 2)) / (height / 2)));
-        scene.style.setProperty("--drift", `${(progress * 18).toFixed(1)}px`);
-        scene.style.setProperty("--turn", `${(progress * 3).toFixed(2)}deg`);
-      }
-    };
-    const onScroll = () => {
-      if (!ticking) {
-        ticking = true;
-        window.requestAnimationFrame(update);
-      }
-    };
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [view]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -90,9 +67,9 @@ export default function App() {
         .clubs()
         .then((body) => {
           setEdition(body.edition);
-          setClubLogos(body.clubs.map((c) => c.logoUrl).filter((u): u is string => !!u));
+          setWelcomeClubs(body.clubs);
         })
-        .catch(() => setEdition(null));
+        .catch(() => setClubsLoadFailed(true));
       try {
         const p = await runnerApi.me();
         setProfile(p);
@@ -103,6 +80,17 @@ export default function App() {
     })();
   }, []);
 
+  useEffect(() => {
+    if (view !== "login" || route.name !== "home") return;
+    const hash = window.location.hash;
+    if (hash === "#/clubs" || hash === "#clubs") {
+      window.history.replaceState(null, "", "#meet-clubs");
+    }
+    if (window.location.hash === "#meet-clubs") {
+      document.getElementById("meet-clubs")?.scrollIntoView();
+    }
+  }, [route, view]);
+
   // Logged in with a pending scan: go straight to /scan/<token> to collect it.
   useEffect(() => {
     if (view === "profile" && scanToken) {
@@ -110,9 +98,14 @@ export default function App() {
     }
   }, [view, scanToken]);
 
+  useEffect(() => {
+    if (sentTo) inboxHeading.current?.focus();
+  }, [sentTo]);
+
   async function requestMagicLink(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
+    setNotice(null);
     setError(null);
     setDevMagicLink(null);
     try {
@@ -149,6 +142,12 @@ export default function App() {
     setView("login");
   }
 
+  function changeEmail() {
+    setSentTo(null);
+    setDevMagicLink(null);
+    window.requestAnimationFrame(() => emailInput.current?.focus());
+  }
+
   // Logged in: the runner-facing Passport app (spec issue #18) owns every
   // route — Passport home, Runs/Camera/Profile tabs, club and stamp detail.
   if (view === "profile" && profile) {
@@ -163,10 +162,19 @@ export default function App() {
 
   if (route.name !== "home") return <DiscoveryApp route={route} />;
 
-  // Rally date line for the hero, e.g. "MARCH 1 — 31 ✳ THE RUN CLUB RALLY".
-  const rallyDate = edition
-    ? `${edition.startDate.slice(8, 10).replace(/^0/, "")} — ${edition.endDate.slice(8, 10).replace(/^0/, "")}`
-    : null;
+  const previewSlots = Array.from({ length: 4 }, (_, index) => welcomeClubs?.[index]);
+  const previewCollected = Math.min(2, welcomeClubs?.length ?? 0);
+  const exampleClubName = "Laufclub Rheinufer";
+  const exampleClub = welcomeClubs?.find((club) => club.name === exampleClubName);
+  const previewStamp = (club: PublicClub | undefined, index: number) => (
+    <li className="stamp" key={club?.id ?? index}>
+      <StampShape
+        artwork={club?.stampUrl ?? club?.logoUrl ?? null}
+        impression={club && index < previewCollected ? stampImpression(club.name, "welcome-preview") : undefined}
+        passportIndex={index}
+      />
+    </li>
+  );
 
   return (
     <>
@@ -183,132 +191,82 @@ export default function App() {
             <br />
             <em>’em all.</em>
           </h1>
-          <p className="hero-lede">More clubs. More miles. More stories for your passport.</p>
+          <p className="hero-lede">Find a run. Collect your first stamp.</p>
           <p className="hero-intro">
-            Explore the city with local run clubs and collect a stamp from every crew you run with.
+            Run with local clubs and scan their QR codes to collect stamps in your digital Passport.
           </p>
-          {rallyDate && (
-            <p className="hero-date">
-              MARCH {rallyDate} <span aria-hidden="true">✳</span> THE RUN CLUB RALLY
-            </p>
+          {edition && (
+            <div className="hero-edition" data-edition-status={edition.status}>
+              <p>{editionHeading(edition)} · <strong>{editionStatusLabel(edition.status)}</strong></p>
+              {edition.status !== "active" && <p>{editionStatusText(edition.status)}</p>}
+            </div>
           )}
-          {sentTo ? (
-            <div className="signup">
-              <p role="status">
-                Magic link sent to <strong>{sentTo}</strong> — check your inbox and click the link to open your passport.
-                It is single-use and valid for ~15 minutes.
-                {scanToken ? " Your scanned stamp will be collected right after you log in." : ""}
-              </p>
-              {devMagicLink && (
-                <p>
-                  Dev mode (no email API key): <a href={devMagicLink}>open your magic link</a>
+          <div className="signup" id="passport-sign-in" tabIndex={-1}>
+            {sentTo ? (
+              <section className="signup-inbox" aria-labelledby="signup-inbox-heading">
+                <h2
+                  id="signup-inbox-heading"
+                  ref={inboxHeading}
+                  tabIndex={-1}
+                  aria-describedby="signup-inbox-details"
+                >
+                  Check your inbox
+                </h2>
+                <p id="signup-inbox-details">
+                  Open the link sent to <strong>{sentTo}</strong> to get to your Passport.
+                  The link works once and expires in about 15 minutes.
+                  {scanToken ? " Your scanned stamp will be collected right after you log in." : ""}
                 </p>
-              )}
-              <p>
-                <button type="button" onClick={() => { setSentTo(null); setDevMagicLink(null); }}>
-                  Use a different email
-                </button>
-              </p>
-            </div>
-          ) : (
-            <form className="signup" onSubmit={requestMagicLink} aria-label="Open your passport">
-              <label htmlFor="email">Your email address</label>
-              <div className="input-row">
-                <input
-                  id="email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                />
-                <button type="submit" disabled={busy}>
-                  {busy ? "Sending…" : <>Open my passport <span aria-hidden="true">↗</span></>}
-                </button>
-              </div>
-              {error && <p role="alert">{error}</p>}
-            </form>
-          )}
-        </div>
-        <div className="hero-art" aria-label="A preview of a passport with run club stamps">
-          <div className="passport-preview">
-            <div className="preview-top">
-              <span>
-                RUNDEX
-                <br />
-                RUN CLUB RALLY
-              </span>
-              <span>
-                01 — 31
-                <br />
-                MAR
-              </span>
-            </div>
-            <p className="preview-title">
-              A little
-              <br />
-              proof you
-              <br />
-              were here.
-            </p>
-            <div className="preview-line">YOUR CITY. YOUR CREWS. YOUR STAMPS.</div>
-            {["s1", "s2", "s3", "s4"].map((cls, i) =>
-              clubLogos[i] ? (
-                <div key={cls} className={`preview-stamp ${cls}`}>
-                  <img src={clubLogos[i]} alt="" />
+                <p>If it doesn’t arrive, check your spam folder or try a different email address.</p>
+                {devMagicLink && <p><a className="signup-link" href={devMagicLink}>Open sign-in link (local preview)</a></p>}
+                <button className="signup-link" type="button" onClick={changeEmail}>Use a different email</button>
+              </section>
+            ) : (
+              <form onSubmit={requestMagicLink} aria-label="Open your passport">
+                {notice && <p className="signup-feedback" role="status">{notice}</p>}
+                <label htmlFor="email">Your email address</label>
+                <p className="signup-hint" id="signup-help">
+                  {scanToken
+                    ? "Use the sign-in link to open your Passport and collect the stamp you scanned."
+                    : "We’ll email you a link to open your Passport. No password needed."}
+                </p>
+                <div className="input-row">
+                  <input
+                    ref={emailInput}
+                    id="email"
+                    type="email"
+                    autoComplete="email"
+                    aria-describedby="signup-help"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                  />
+                  <button type="submit" disabled={busy}>{busy ? "Sending link…" : "Email me a sign-in link"}</button>
                 </div>
-              ) : null
+                {error && <p className="signup-feedback" role="alert">{error}</p>}
+              </form>
             )}
-            <div className="preview-bottom">
-              <span>THE RUN CLUB RALLY ✳ RUNDEX</span>
+            <a className="signup-link signup-browse" href="#meet-clubs">Meet the clubs</a>
+          </div>
+        </div>
+        <div className="welcome-passport-preview" role="img" aria-label="Example Passport with local run club stamps">
+          <div className="passport preview-passport-paper">
+            <div className="passport-top">
+              <p className="preview-passport-label">Passport preview</p>
+              <p className="rally-dates">{edition ? editionHeading(edition) : "Run Club Rally"}</p>
             </div>
-          </div>
-          <div className="art-caption">
-            A PASSPORT FULL OF
-            <br />
-            GOOD RUNS <span aria-hidden="true">↗</span>
+            <div className="progress-row">
+              <div className="progress"><i style={{ width: `${previewCollected * 25}%` }} /></div>
+              <span className="progress-count"><strong>{previewCollected}/4</strong></span>
+            </div>
+            <ul className="stamps preview-passport-stamps">{previewSlots.map(previewStamp)}</ul>
           </div>
         </div>
       </section>
 
-      {notice && <p role="status">{notice}</p>}
-      {edition && (
-        <p data-edition-status={edition.status}>
-          {editionHeading(edition)} · <strong>{editionStatusLabel(edition.status)}</strong>
-        </p>
-      )}
-      {edition && <p role="status">{editionStatusText(edition.status)}</p>}
-
-      <section className="welcome-intro" aria-label="About the rally">
-        <div className="intro-heading">
-          <h2>
-            One city.
-            <br />
-            Many ways
-            <br />
-            to run.
-          </h2>
-          <span className="intro-flower" aria-hidden="true">✳</span>
-        </div>
-        <div className="intro-copy">
-          <p>The best way to get to know a city? Run it together.</p>
-          <p>Discover different crews, show up for a run, and fill your Rundex with their stamps.</p>
-          <a className="text-link" href="#how">
-            Here's how it works <span aria-hidden="true">↓</span>
-          </a>
-        </div>
-      </section>
-
-      <section className="how-section" id="how" aria-label="How it works">
-        <div className="how-heading">
-          <h2>
-            Three steps.
-            <br />
-            One great story.
-          </h2>
-          <p>Your next favorite run club is out there.</p>
-        </div>
+      <section className="how-section" id="how" aria-labelledby="how-heading">
+        <h2 id="how-heading">How it works</h2>
         <div className="how-steps">
           <article className="how-step">
             <div className="step-number">01</div>
@@ -316,16 +274,15 @@ export default function App() {
               <h3>Find your run.</h3>
               <p>Browse upcoming runs in your passport. Pick a time, pace, and crew that feel right for you.</p>
             </div>
-            <div className="step-art run-art" aria-hidden="true">
-              <div className="mini-date">
-                MAR<strong>12</strong>
+            <div className="how-app-example">
+              <div className="run-link how-example-run" aria-hidden="true">
+                <span className="run-date"><span>MAR</span><strong>06</strong></span>
+                <div className="run-body">
+                  <h3>Morning run</h3>
+                  <span className="run-host">{exampleClubName}</span>
+                  <p className="run-details">Sat, 07:00–09:00 · 5 km · 6:00–7:00 min/km</p>
+                </div>
               </div>
-              <div className="mini-run">
-                <strong>Easy Miles Crew</strong>
-                <span>Thursday · 7:00 PM</span>
-                <span>5 km · Easy pace</span>
-              </div>
-              <span className="mini-arrow">↗</span>
             </div>
           </article>
           <article className="how-step">
@@ -334,20 +291,11 @@ export default function App() {
               <h3>Show up &amp; run.</h3>
               <p>Head to the meeting point, meet the crew, and enjoy the miles together. Every club has its own rhythm.</p>
             </div>
-            <div className="step-art miles-art" aria-hidden="true">
-              <span>
-                GOOD
-                <br />
-                RUNS
-                <br />
-                TOGETHER
-              </span>
-              <div className="miles-seal">
-                RUN
-                <br />
-                WITH
-                <br />
-                US <b>✳</b>
+            <div className="how-app-example">
+              <div className="run-meeting how-example-meeting" aria-hidden="true">
+                <strong>Meeting point</strong>
+                <p>Rheinufer, Burgplatz</p>
+                <p className="run-address">Burgplatz, 40213 Düsseldorf</p>
               </div>
             </div>
           </article>
@@ -357,46 +305,182 @@ export default function App() {
               <h3>Get that stamp.</h3>
               <p>At the run club, scan their QR code to collect their stamp. Every new crew adds another mark to your passport.</p>
             </div>
-            <div className="step-art collect-art" aria-hidden="true">
-              <div className="collect-stamp">{clubLogos[1] ? <img src={clubLogos[1]} alt="" /> : null}</div>
-              <span>
-                ONE MORE
-                <br />
-                FOR THE
-                <br />
-                COLLECTION.
-              </span>
+            <div className="how-app-example">
+              <div className="rundex-memento how-example-memento" aria-hidden="true">
+                <div className="rundex-memento-mark">
+                  <StampShape
+                    artwork={exampleClub?.stampUrl ?? exampleClub?.logoUrl ?? null}
+                    impression={stampImpression(exampleClubName, "welcome-preview")}
+                  />
+                </div>
+                <div className="rundex-memento-copy">
+                  <strong>In your passport</strong>
+                  <p>Collected March 6.</p>
+                </div>
+              </div>
             </div>
           </article>
         </div>
       </section>
 
-      <section className="last-call" aria-label="Get started">
-        <div>
-          <h2>
-            Ready to make
-            <br />
-            some tracks?
-          </h2>
-          <p>Every club in the city, one passport. Let's see where your next run takes you.</p>
-          <a href="#top">Open my passport <span aria-hidden="true">↗</span></a>
-        </div>
-        <div className="last-stamps" aria-hidden="true">
-          {[0, 1, 2].map((i) =>
-            clubLogos[i] ? (
-              <div key={i}>
-                <img src={clubLogos[i]} alt="" />
-              </div>
-            ) : null
-          )}
-        </div>
+      <section className="welcome-clubs" id="meet-clubs" aria-labelledby="meet-clubs-heading" tabIndex={-1}>
+        <h2 id="meet-clubs-heading">Meet the clubs</h2>
+        {clubsLoadFailed ? <p role="alert">Couldn’t load the run clubs. Refresh the page to try again.</p> : null}
+        {!welcomeClubs && !clubsLoadFailed ? <p role="status">Loading run clubs…</p> : null}
+        {welcomeClubs && <WelcomeClubCarousel clubs={welcomeClubs} />}
       </section>
 
-      <ClubApp />
+      <section className="last-call" aria-label="Get started">
+        <h2>Ready to make some tracks?</h2>
+        <p>Every club in the city, one passport. Let's see where your next run takes you.</p>
+        <a href="#passport-sign-in">Open my passport</a>
+      </section>
+
         </>
       )}
       </main>
       <SiteFooter />
     </>
   );
+}
+
+function WelcomeClubCarousel({ clubs }: { clubs: PublicClub[] }) {
+  const viewportId = useId();
+  const viewport = useRef<HTMLDivElement>(null);
+  const [loop, setLoop] = useState(false);
+  const [paused, setPaused] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+  useLayoutEffect(() => {
+    const element = viewport.current;
+    const originals = element?.querySelectorAll<HTMLLIElement>('[data-club-copy="0"]');
+    if (!element || !originals?.length) return;
+    const first = originals[0];
+    const last = originals[originals.length - 1];
+    const deckWidth = () => last.getBoundingClientRect().right - first.getBoundingClientRect().left;
+    const resize = new ResizeObserver(measure);
+    let settleTimer: number | undefined;
+
+    function measure() {
+      if (!element) return;
+      setLoop(deckWidth() > element.clientWidth + 1);
+    }
+
+    function recenter() {
+      if (!element) return;
+      const copy = element.querySelector<HTMLElement>('[data-club-copy="-1"]');
+      if (!copy) return;
+      const cycle = first.getBoundingClientRect().left - copy.getBoundingClientRect().left;
+      if (cycle <= 0) return;
+      const position = element.scrollLeft;
+      if (position < cycle - 1 || position >= 2 * cycle - 1) {
+        const offset = ((position % cycle) + cycle) % cycle;
+        element.scrollTo({ left: cycle + (cycle - offset < 1 ? 0 : offset), behavior: "instant" });
+      }
+    }
+
+    function scrollSettled() {
+      window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(recenter, 120);
+    }
+
+    measure();
+    if (loop) recenter();
+    resize.observe(element);
+    resize.observe(first);
+    element.addEventListener("scroll", scrollSettled, { passive: true });
+
+    return () => {
+      resize.disconnect();
+      window.clearTimeout(settleTimer);
+      element.removeEventListener("scroll", scrollSettled);
+    };
+  }, [clubs.length, loop]);
+
+  useEffect(() => {
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const pauseForReducedMotion = () => {
+      if (reducedMotion.matches) setPaused(true);
+    };
+    reducedMotion.addEventListener("change", pauseForReducedMotion);
+    return () => reducedMotion.removeEventListener("change", pauseForReducedMotion);
+  }, []);
+
+  useEffect(() => {
+    const element = viewport.current;
+    if (!element || !loop || paused) return;
+
+    let visible = false;
+    let timer: number | undefined;
+
+    function schedule() {
+      window.clearTimeout(timer);
+      if (visible && !document.hidden) timer = window.setTimeout(advance, 5000);
+    }
+
+    function advance() {
+      if (element && visible && !document.hidden && !element.closest(".club-carousel")?.matches(":hover")) {
+        moveClubCarousel(element, 1);
+      }
+      schedule();
+    }
+
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.intersectionRatio >= 0.25;
+      schedule();
+    }, { threshold: 0.25 });
+    observer.observe(element);
+    document.addEventListener("visibilitychange", schedule);
+
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", schedule);
+    };
+  }, [loop, paused]);
+
+  function scrollClubs(direction: -1 | 1) {
+    setPaused(true);
+    if (viewport.current) moveClubCarousel(viewport.current, direction);
+  }
+
+  if (clubs.length === 0) return <ClubList clubs={clubs} />;
+
+  return (
+    <div className="club-carousel">
+      {loop && (
+        <div className="club-carousel-controls">
+          <button type="button" className="club-carousel-toggle" onClick={() => setPaused(!paused)}>
+            {paused ? "Play carousel" : "Pause carousel"}
+          </button>
+          <button type="button" className="club-carousel-prev" aria-label="Previous clubs" aria-controls={viewportId} onFocus={() => setPaused(true)} onClick={() => scrollClubs(-1)}>
+            <Chevron />
+          </button>
+          <button type="button" aria-label="Next clubs" aria-controls={viewportId} onFocus={() => setPaused(true)} onClick={() => scrollClubs(1)}>
+            <Chevron />
+          </button>
+        </div>
+      )}
+      <div
+        ref={viewport}
+        className="club-carousel-viewport"
+        id={viewportId}
+        role="group"
+        aria-label="Club carousel"
+        tabIndex={loop ? 0 : undefined}
+        onFocusCapture={() => setPaused(true)}
+        onPointerDown={() => setPaused(true)}
+      >
+        <ClubList clubs={clubs} loop={loop} />
+      </div>
+    </div>
+  );
+}
+
+function moveClubCarousel(element: HTMLDivElement, direction: -1 | 1) {
+  const first = element.querySelector("li");
+  const second = first?.nextElementSibling;
+  if (!first || !second) return;
+  const step = second.getBoundingClientRect().left - first.getBoundingClientRect().left;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  element.scrollBy({ left: direction * step, behavior: reducedMotion ? "instant" : "smooth" });
 }

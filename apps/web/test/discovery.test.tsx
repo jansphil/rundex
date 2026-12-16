@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ClubList, PublicClubDetail, RunDetail, RunList, parseDiscoveryRoute } from "../src/discovery/DiscoveryApp";
+import { ClubList, PublicClubDetail, RunDetail, parseDiscoveryRoute } from "../src/discovery/DiscoveryApp";
 import type { ClubDetail, PublicClub, PublicRun } from "../src/lib/api";
 import { timeWindow } from "../src/lib/text";
 
@@ -49,9 +49,9 @@ describe("hash routes", () => {
   it("parses the discovery routes", () => {
     expect(parseDiscoveryRoute("")).toEqual({ name: "home" });
     expect(parseDiscoveryRoute("#/")).toEqual({ name: "home" });
-    expect(parseDiscoveryRoute("#/clubs")).toEqual({ name: "clubs" });
+    expect(parseDiscoveryRoute("#/clubs")).toEqual({ name: "home" });
     expect(parseDiscoveryRoute("#/clubs/club-a")).toEqual({ name: "club", id: "club-a" });
-    expect(parseDiscoveryRoute("#/runs")).toEqual({ name: "runs" });
+    expect(parseDiscoveryRoute("#/runs")).toEqual({ name: "home" });
     expect(parseDiscoveryRoute("#/runs/run-1")).toEqual({ name: "run", id: "run-1" });
   });
 });
@@ -89,26 +89,12 @@ describe("club detail", () => {
     expect(html).toContain("07:00–09:00");
     expect(html).toContain("Rheinufer, Burgplatz");
     expect(html).toContain('href="#/runs/run-1"');
-    expect(html).toContain('href="#/clubs"');
-  });
-});
-
-describe("run list", () => {
-  it("lists upcoming runs with title, club, time window and meeting point, linking to the club", () => {
-    const html = renderToStaticMarkup(<RunList runs={runs} />);
-    expect(html).toContain("Morning run at the Rhine");
-    expect(html).toContain("Evening run through the old town");
-    expect(html).toContain("Laufclub Rheinufer");
-    expect(html).toContain("Altstadt Runners");
-    expect(html).toContain("2027-03-06");
-    expect(html).toContain("07:00–09:00");
-    expect(html).toContain("Rheinufer, Burgplatz");
-    expect(html).toContain('href="#/clubs/club-a"');
+    expect(html).toContain('href="#meet-clubs"');
   });
 });
 
 describe("run detail", () => {
-  it("shows the same information as the list", () => {
+  it("shows the run time, date, and meeting point", () => {
     const html = renderToStaticMarkup(<RunDetail run={runs[0]} />);
     expect(html).toContain("Morning run at the Rhine");
     expect(html).toContain("Laufclub Rheinufer");

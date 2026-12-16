@@ -87,6 +87,7 @@ export interface PublicClub {
   name: string;
   description: string;
   logoUrl: string | null;
+  stampUrl?: string;
 }
 
 export interface PublicRun {

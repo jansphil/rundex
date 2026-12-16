@@ -133,7 +133,7 @@ describe("upcoming runs list (prototype run rows)", () => {
 });
 
 describe("run detail (prototype run page)", () => {
-  it("shows the hero, date line, distance/pace facts and the meeting point card", () => {
+  it("shows the hero, date line, distance/pace facts and the meeting point", () => {
     const html = renderToStaticMarkup(<RunDetailView run={runs[0]} />);
     expect(html).toContain("Morning run");
     // The hosting-club link carries the run context so the club page can go back here.
@@ -154,7 +154,7 @@ describe("run detail (prototype run page)", () => {
     expect(html).not.toContain("Collect QR code");
   });
 
-  it("shows the collected/uncollected memento in the prototype wording", () => {
+  it("shows the collected/uncollected memento after the run information", () => {
     const collected = renderToStaticMarkup(
       <RunDetailView
         run={runs[0]}
@@ -166,13 +166,14 @@ describe("run detail (prototype run page)", () => {
     expect(collected).toContain('class="stamp-shape" data-stamp-slot="1"');
     expect(collected).toContain("--stamp-angle:5deg");
     expect(collected.indexOf('class="run-hero"')).toBeLessThan(collected.indexOf("In your passport"));
-    expect(collected.indexOf("In your passport")).toBeLessThan(collected.indexOf('class="run-layout"'));
+    expect(collected.indexOf("Open in Apple Maps")).toBeLessThan(collected.indexOf("In your passport"));
     expect(collected).toContain("Collected March 6, 2027.");
     expect(collected).toContain("Run: Morning run");
     const uncollected = renderToStaticMarkup(
       <RunDetailView run={runs[0]} memento={{ clubId: "club-a", name: "Laufclub Rheinufer", logoUrl: null, stamped: false }} />
     );
     expect(uncollected).toContain("A stamp to discover");
+    expect(uncollected.indexOf("Open in Apple Maps")).toBeLessThan(uncollected.indexOf("A stamp to discover"));
     expect(uncollected).toContain("Run with Laufclub Rheinufer and collect their stamp.");
   });
 });
@@ -194,7 +195,7 @@ const detail: ClubDetail = {
 };
 
 describe("club detail (stories 10, 15)", () => {
-  it("stamped club: hero, about, memento, then upcoming runs — prototype order", () => {
+  it("stamped club: hero, about, upcoming runs, then the memento", () => {
     const html = renderToStaticMarkup(<ClubDetailView detail={detail} passportIndex={1} />);
     const nameIdx = html.indexOf("Laufclub Rheinufer");
     const detailsIdx = html.indexOf("About the club");
@@ -202,8 +203,8 @@ describe("club detail (stories 10, 15)", () => {
     const runsIdx = html.indexOf("Upcoming runs");
     expect(nameIdx).toBeGreaterThanOrEqual(0);
     expect(nameIdx).toBeLessThan(detailsIdx);
-    expect(detailsIdx).toBeLessThan(stampIdx);
-    expect(stampIdx).toBeLessThan(runsIdx);
+    expect(detailsIdx).toBeLessThan(runsIdx);
+    expect(runsIdx).toBeLessThan(stampIdx);
     expect(html).toContain("Collected March 6, 2027.");
     expect(html).toContain("Run: Morning run");
     expect(html).toContain("Morning runs along the Rhine.");
@@ -224,8 +225,8 @@ describe("club detail (stories 10, 15)", () => {
     const detailsIdx = html.indexOf("About the club");
     const stampIdx = html.indexOf("A stamp to discover");
     const runsIdx = html.indexOf("Upcoming runs");
-    expect(detailsIdx).toBeLessThan(stampIdx);
-    expect(stampIdx).toBeLessThan(runsIdx);
+    expect(detailsIdx).toBeLessThan(runsIdx);
+    expect(runsIdx).toBeLessThan(stampIdx);
     expect(html).toContain("Morning runs along the Rhine.");
   });
 
