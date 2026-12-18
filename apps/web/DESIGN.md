@@ -127,95 +127,19 @@ components:
 
 # Design System: rundex
 
-## Overview
-
-**Creative North Star** “A runner’s passport”
-
-Rundex feels warm, welcoming, and practical. Burgundy ink and warm paper frame the parts of a city rally runners use most often. Club artwork and collected impressions carry the local character.
-
-The welcome page and Passport use bold headlines and full-width burgundy. Once a runner opens a club or a run, the same typography and palette support a quieter page with clear dates, places, and next actions.
-
-**Key characteristics**
-
-- Burgundy, warm paper, and restrained peach accents.
-- Rounded Nunito Sans with a clear difference between headings and supporting details.
-- Original club logos and textured stamp impressions with distinct roles.
-- Mostly flat surfaces with soft lift on the Passport and selected feature panels.
-
-## Colors
-
-### Primary
-
-- **Burgundy ink** anchors the Passport hero, primary in-app buttons, links, and dates. Deep ink is the hover shade for filled actions. Soft ink is used for progress fill and the Passport guide’s prize note.
-
-### Secondary
-
-- **Peach and salmon** highlight display copy, small brand details, and welcome actions on burgundy. The signup button has its own peach pair for rest and hover.
-- **Gold and dusty rose** mark interaction states. Gold provides the keyboard focus outline. Dusty rose is the text-selection background.
-
-### Neutral
-
-- **Warm paper** is the page background. White holds the passport and lists, warm rose backs the Passport guide, and pale blush marks a hovered row or stamp memento.
-- **Charcoal** carries primary text. Muted brown-gray supports descriptions, date details, labels, and addresses. Faint ink is used on chevrons.
-- **Warm dividers** group related content. Use the stronger divider for card outlines and section boundaries. The progress track is a separate muted fill.
-
-## Typography
-
-Use Nunito Sans across the interface. The available weights are 400, 600, 700, 800, and 900, with regular italic available. Brand and display text use the heavier weights and tighter tracking. Body copy keeps the default 16px size and relaxed line height.
-
-- Use the responsive display scale for welcome and Passport headlines. The Passport headline starts at 2rem and reaches the display token at wide widths. The welcome headline has its own larger scale, up to 7rem.
-- Detail titles use a 29–52px scale. Section headings are compact. The detail pages use 20px headings for meeting information, the club description, and upcoming runs.
-- Run titles use the 17px bold style. Date and pace metadata sit below the title and host or meeting point.
-- Uppercase and tracking suit short calendar labels and branding. Use sentence case for instructions, form labels, and navigation.
-
-## Layout
-
-The standard content column tops out at 1064px and detail pages at 940px. Horizontal gutters shrink from 28px to 18px at the phone breakpoint. The sticky white brand bar keeps the Rundex wordmark on the left and the PAOBU mark on the right.
-
-The Passport pairs its stamp card with a smaller guide. The columns stack at 900px. At 720px, the run detail columns stack, row padding tightens, and the signup input and action stack. At 560px, the stamp grid shifts from four columns to two and scales the artwork within each slot.
-
-Place the run date, time, facts, and directions before the stamp memento. On a club page, put the description and upcoming runs before stamp status. Within a run row, keep the date at the start, the title and details together, and the chevron at the end.
-
-## Elevation & Depth
-
-Most lists, guide panels, and detail content use tonal surfaces and dividers. The Passport and selected sign-in panels use a soft offset shadow. The collection confirmation is the strongest layer, with a dark scrim and a deeper offset shadow.
-
-The celebratory stamp animation represents a newly collected impression. Row and stamp hover motion stays brief. Reduced-motion mode retains the visible stamp and progress feedback and suppresses the corresponding transitions and confetti.
-
-## Shapes
-
-Use the system’s soft rectangular corners for cards and everyday controls. Use the smaller radius for welcome signup controls, the broader one for the main panels, and the round treatment for short step markers, status tags, and club badges. The stamp itself retains the artwork silhouette.
-
-## Components
-
-### Buttons and fields
-
-Use a filled burgundy button for the main in-app action and warm rose for secondary actions. Peach supports welcome signup on the dark hero. Use a white field with a visible label and warm border. Preserve the 3px gold focus outline with its offset for keyboard users. Submit buttons lower their opacity while disabled.
-
-### Brand navigation and text links
-
-The white brand bar provides a stable route home. Back links are short and use a left arrow. Underlined map and Passport links keep a secondary action visible without adding a filled button to a detail page.
-
-### Passport card and guide
-
-The white Passport card groups the edition, progress, and stamp grid. Keep the written count beside the progress bar so progress remains readable at a glance. The adjacent warm guide uses compact spacing and numbered steps. The prize note follows the sequence.
-
-### Run rows and status tags
-
-Use one linked row for the date, title, club or meeting point, time, distance, and pace. Omit optional values when absent. In a club’s own list, the meeting point can stand on its own because the page heading supplies the club context. Use a blush hover and a restrained chevron. Tags are outlined, pill-shaped labels for compact classifications.
-
-### Stamp guide, impression, and memento
-
-Use the original club logo in identifying headers and discovery rows. Use its dedicated stamp artwork for the guide and impression when available, with the logo silhouette as fallback. On paper, an uncollected stamp is a fixed charcoal guide. A collected stamp lays a textured ink impression over it with its stored tint, offset, and tilt. Keep the mark’s placement stable across revisits and include text status in the memento.
-
-## Do's and Don'ts
-
-- **Do** use the burgundy action color, warm surfaces, and existing type scale on new runner screens.
-- **Do** keep run facts, directions, and upcoming runs easy to reach above the stamp memento.
-- **Do** give each club’s artwork space and preserve its silhouette.
-- **Do** pair visual stamp and progress states with readable text and keyboard focus.
-- **Don't** promote secondary map and Passport links to competing filled actions.
-- **Don't** use a collected impression as the generic club logo.
-- **Don't** apply the Passport shadow to ordinary list rows or detail sections.
-
-Implementation references are `@src/style.css`, `@src/passport/PassportHome.tsx`, `@src/passport/RunsList.tsx`, and `@src/passport/StampShape.tsx`.
+<!-- impeccable:design-map -->
+Name: rundex
+Colors: primary: ink #6b3029; secondary: salmon #d88365; neutral: text #251d1d; primary: ink-deep #48201c; primary: ink-soft #713329; primary: signup-ink #4b251f; secondary: peach #f1bd86 (+14 more in the sidecar)
+Fonts: Nunito Sans (display)
+Spacing: guide-padding 21px, guide-step-gap 11px, list-column-gap 18px, list-column-gap-mobile 12px, page-gutter 28px, page-gutter-mobile 18px, passport-card-padding 30px (+1 more in the frontmatter)
+Radius: folded 4px, control 9px, memento 14px, panel 16px, celebration 20px, pill 99px
+Don't:
+- Don't promote secondary map and Passport links to competing filled actions.
+- Don't use a collected impression as the generic club logo.
+- Don't apply the Passport shadow to ordinary list rows or detail sections.
+Do:
+- Do use the burgundy action color, warm surfaces, and existing type scale on new runner screens.
+- Do keep run facts, directions, and upcoming runs easy to reach above the stamp memento.
+- Do give each club’s artwork space and preserve its silhouette.
+- Do pair visual stamp and progress states with readable text and keyboard focus.
+Full: .impeccable/design-full.md (read a section when you need its detail)

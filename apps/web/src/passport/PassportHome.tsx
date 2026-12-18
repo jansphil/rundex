@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import type { PassportBody } from "../lib/api";
+import { rallySteps } from "../lib/rallySteps";
 import { editionHeading } from "../lib/text";
 import { StampShape } from "./StampShape";
 
@@ -110,27 +111,15 @@ export function PassportHome({
           <h2>Good runs. Great company.</h2>
           <p>Your next favorite running buddy might be waiting at a new club.</p>
           <div className="steps">
-            <div className="step">
-              <b>1</b>
-              <div>
-                <strong>Find a club</strong>
-                <span>Choose an upcoming run.</span>
+            {rallySteps.map(({ title, description }, index) => (
+              <div className="step" key={title}>
+                <b>{index + 1}</b>
+                <div>
+                  <strong>{title}</strong>
+                  <span>{description}</span>
+                </div>
               </div>
-            </div>
-            <div className="step">
-              <b>2</b>
-              <div>
-                <strong>Show up &amp; run</strong>
-                <span>All paces are welcome in this rally.</span>
-              </div>
-            </div>
-            <div className="step">
-              <b>3</b>
-              <div>
-                <strong>Scan &amp; collect</strong>
-                <span>Scan the club's QR code to add their stamp.</span>
-              </div>
-            </div>
+            ))}
           </div>
           <p className="steps-note">Collect all the stamps and you're eligible for prizes.</p>
         </aside>
