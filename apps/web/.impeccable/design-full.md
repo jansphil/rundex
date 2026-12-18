@@ -200,6 +200,12 @@ The white brand bar provides a stable route home. Back links are short and use a
 
 The white Passport card groups the edition, progress, and stamp grid. Keep the written count beside the progress bar so progress remains readable at a glance. The adjacent warm guide uses compact spacing and numbered steps. The prize note follows the sequence.
 
+### Welcome guide and club carousel
+
+The welcome page's **How it works** section shares its step titles and descriptions with the Passport guide. Use static white cards to illustrate the steps.
+
+When the club cards overflow, place compact play/pause, previous, and next controls below the carousel. Fade the right edge into the paper background to signal that more clubs are available. Keep the carousel paused by default for runners who prefer reduced motion.
+
 ### Run rows and status tags
 
 Use one linked row for the date, title, club or meeting point, time, distance, and pace. Omit optional values when absent. In a club’s own list, the meeting point can stand on its own because the page heading supplies the club context. Use a blush hover and a restrained chevron. Tags are outlined, pill-shaped labels for compact classifications.
@@ -218,4 +224,4 @@ Use the original club logo in identifying headers and discovery rows. Use its de
 - **Don't** use a collected impression as the generic club logo.
 - **Don't** apply the Passport shadow to ordinary list rows or detail sections.
 
-Implementation references are `@src/style.css`, `@src/passport/PassportHome.tsx`, `@src/passport/RunsList.tsx`, and `@src/passport/StampShape.tsx`.
+Implementation references are `@src/style.css`, `@src/App.tsx`, `@src/lib/rallySteps.ts`, `@src/passport/PassportHome.tsx`, `@src/passport/RunsList.tsx`, and `@src/passport/StampShape.tsx`.

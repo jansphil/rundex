@@ -10,7 +10,7 @@ The runner experience is built around a personal **Passport** — a logo-only gr
 
 ## Consequences
 
-- The Passport is the runner's home screen; upcoming runs are listed underneath it, and club/run details open as hash-routed pages (`#/clubs/:id`, `#/runs/:id`) — there is no tab bar or bottom navigation.
+- The Passport is the runner's home screen. The **Upcoming runs** section sits below it and shows an empty message when the schedule is empty. Club and run details open as hash-routed pages (`#/clubs/:id`, `#/runs/:id`) without a tab bar or bottom navigation.
 - Each club has a fixed gray guide on white paper. A collected stamp overlays it with a slightly shifted and tilted ink impression in red, green, blue, or black.
 - Collecting a stamp opens or stays on the Passport. The ink lands on its guide and confetti marks the award. Reduced-motion mode shows the final stamp and confirmation immediately.
 - The club name determines the ink color. The club name and runner ID determine the horizontal and vertical offsets and tilt. The worker computes these values on demand for the runner's passport.

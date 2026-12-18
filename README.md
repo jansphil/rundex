@@ -58,9 +58,10 @@ npm run seed:clubs -w @rundex/db         # live D1 (needs wrangler auth; overwri
                                          # passwords to the -dev values)
 ```
 
-The app only lists clubs of the edition active *today*, so to make seeded clubs
-show up on the live app, attach them to the current edition instead of the
-default March 2027 one:
+The app lists clubs for the active Edition, the earliest upcoming Edition if
+none is active, or the most recently ended Edition if neither is available.
+Dates use Europe/Berlin. To seed clubs for an Edition other than the March 2027
+default, set `RUNDEX_EDITION_ID` to that Edition's ID.
 
 ```sh
 RUNDEX_EDITION_ID=edition-demo-2026-12 npm run seed:clubs -w @rundex/db
