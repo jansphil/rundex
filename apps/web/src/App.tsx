@@ -5,6 +5,7 @@ import DiscoveryApp, { ClubList, parseDiscoveryRoute, type DiscoveryRoute } from
 import PassportApp from "./passport/PassportApp";
 import { publicApi, runnerApi, type Edition, type Me, type PublicClub } from "./lib/api";
 import { useRallySteps } from "./lib/rallySteps";
+import { useFaqItems } from "./lib/faqItems";
 import { authMessage, editionHeading, editionStatusLabel, editionStatusText } from "./lib/text";
 import { useI18n } from "./i18n";
 import SiteHeader from "./SiteHeader";
@@ -333,6 +334,8 @@ export default function App() {
         {welcomeClubs && <WelcomeClubCarousel clubs={welcomeClubs} />}
       </section>
 
+      <FaqSection />
+
       <section className="last-call" aria-label={t("welcome.getStartedLabel")}>
         <h2>{t("welcome.lastCallTitle")}</h2>
         <p>{t("welcome.lastCallText")}</p>
@@ -491,4 +494,23 @@ function moveClubCarousel(element: HTMLDivElement, direction: -1 | 1) {
   const step = second.getBoundingClientRect().left - first.getBoundingClientRect().left;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   element.scrollBy({ left: direction * step, behavior: reducedMotion ? "instant" : "smooth" });
+}
+
+/** FAQ accordion on the welcome page — native <details>, no JavaScript. */
+export function FaqSection() {
+  const { t } = useI18n();
+  const faqItems = useFaqItems();
+  return (
+    <section className="faq-section" id="faq" aria-labelledby="faq-heading">
+      <h2 id="faq-heading">{t("faq.title")}</h2>
+      <div className="faq-list">
+        {faqItems.map((item) => (
+          <details key={item.question} className="faq-item">
+            <summary>{item.question}</summary>
+            <p>{item.answer}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+  );
 }
