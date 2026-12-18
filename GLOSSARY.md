@@ -16,6 +16,10 @@ _Avoid_: Season, year, tournament
 A local running club in Düsseldorf that participates in the **Challenge** and awards **Stamps** to **Runners** at its runs.
 _Avoid_: Organizer, team, group
 
+**Social Links** (of a Run Club):
+A **Run Club**'s optional external presences — website, Strava, Instagram — each a full URL, shown as icon links on the club's detail page only when set.
+_Avoid_: Socials, social media accounts, link list
+
 **Runner**:
 A person registered in the app who participates in the **Challenge** and collects **Stamps** from **Run Clubs**.
 _Avoid_: User, participant, athlete, member

@@ -91,6 +91,18 @@ describe("club detail", () => {
     expect(html).toContain('href="#/runs/run-1"');
     expect(html).toContain('href="#meet-clubs"');
   });
+
+  it("shows the club's social links as an icon row when set, nothing when not", () => {
+    const withLinks: ClubDetail = {
+      ...detail,
+      club: { ...detail.club, websiteUrl: "https://www.paoburun.com/", instagramUrl: "https://www.instagram.com/paobu_running/" },
+    };
+    const html = renderToStaticMarkup(<PublicClubDetail detail={withLinks} />);
+    expect(html).toContain('data-network="website"');
+    expect(html).toContain('data-network="instagram"');
+    expect(html).not.toContain('data-network="strava"');
+    expect(renderToStaticMarkup(<PublicClubDetail detail={detail} />)).not.toContain("social-links");
+  });
 });
 
 describe("run detail", () => {

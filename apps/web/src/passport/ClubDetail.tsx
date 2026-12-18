@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { StampImpression } from "@rundex/domain";
 import { passportApi, type ClubDetail } from "../lib/api";
+import { SocialLinks } from "../SocialLinks";
 import { RunRow } from "./RunsList";
 import { StampMemento } from "./StampMemento";
 
@@ -37,6 +38,7 @@ export function ClubDetailView({
     <section aria-label="Club details" className="club-about">
       <h2>About the club</h2>
       <p>{club.description || "No description yet."}</p>
+      <SocialLinks websiteUrl={club.websiteUrl} stravaUrl={club.stravaUrl} instagramUrl={club.instagramUrl} />
     </section>
   );
   const memento = (

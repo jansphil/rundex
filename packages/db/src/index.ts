@@ -17,6 +17,9 @@ export interface RunClubInput {
   description?: string;
   logoUrl?: string | null;
   stampUrl?: string | null;
+  websiteUrl?: string | null;
+  stravaUrl?: string | null;
+  instagramUrl?: string | null;
   username: string;
   passwordHash: string;
 }
@@ -34,6 +37,10 @@ export interface RunClub {
   description: string;
   logoUrl: string | null;
   stampUrl: string | null;
+  /** Social Links (GLOSSARY.md): full external URLs, shown on the club detail page only when set. */
+  websiteUrl: string | null;
+  stravaUrl: string | null;
+  instagramUrl: string | null;
   username: string;
   passwordHash: string;
 }
@@ -111,9 +118,21 @@ export async function insertEdition(db: D1Database, edition: EditionInput): Prom
 export async function insertRunClub(db: D1Database, club: RunClubInput): Promise<void> {
   await db
     .prepare(
-      "INSERT INTO run_clubs (id, edition_id, name, description, logo_url, stamp_url, username, password_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+      "INSERT INTO run_clubs (id, edition_id, name, description, logo_url, stamp_url, website_url, strava_url, instagram_url, username, password_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     )
-    .bind(club.id, club.editionId, club.name, club.description ?? "", club.logoUrl ?? null, club.stampUrl ?? null, club.username, club.passwordHash)
+    .bind(
+      club.id,
+      club.editionId,
+      club.name,
+      club.description ?? "",
+      club.logoUrl ?? null,
+      club.stampUrl ?? null,
+      club.websiteUrl ?? null,
+      club.stravaUrl ?? null,
+      club.instagramUrl ?? null,
+      club.username,
+      club.passwordHash
+    )
     .run();
 }
 
@@ -154,6 +173,9 @@ interface RunClubRow {
   description: string;
   logo_url: string | null;
   stamp_url: string | null;
+  website_url: string | null;
+  strava_url: string | null;
+  instagram_url: string | null;
   username: string;
   password_hash: string;
 }
@@ -166,10 +188,17 @@ function runClubFromRow(row: RunClubRow): RunClub {
     description: row.description,
     logoUrl: row.logo_url,
     stampUrl: row.stamp_url,
+    websiteUrl: row.website_url,
+    stravaUrl: row.strava_url,
+    instagramUrl: row.instagram_url,
     username: row.username,
     passwordHash: row.password_hash,
   };
 }
+
+/** Column list shared by every Run Club lookup (single source for runClubFromRow). */
+const RUN_CLUB_SELECT =
+  "SELECT id, edition_id, name, description, logo_url, stamp_url, website_url, strava_url, instagram_url, username, password_hash FROM run_clubs";
 
 interface RunRow {
   id: string;
@@ -222,12 +251,7 @@ export async function getRunById(db: D1Database, id: string): Promise<Run | null
 
 /** Looks up a Run Club by id (a run's club, needed when awarding a stamp). */
 export async function getRunClubById(db: D1Database, id: string): Promise<RunClub | null> {
-  const row = await db
-    .prepare(
-      "SELECT id, edition_id, name, description, logo_url, stamp_url, username, password_hash FROM run_clubs WHERE id = ?"
-    )
-    .bind(id)
-    .first<RunClubRow>();
+  const row = await db.prepare(`${RUN_CLUB_SELECT} WHERE id = ?`).bind(id).first<RunClubRow>();
   return row ? runClubFromRow(row) : null;
 }
 
@@ -268,12 +292,7 @@ export async function getStampForRunnerClubEdition(
 
 /** Looks up a Run Club by its shared login username (for club login). */
 export async function getRunClubByUsername(db: D1Database, username: string): Promise<RunClub | null> {
-  const row = await db
-    .prepare(
-      "SELECT id, edition_id, name, description, logo_url, stamp_url, username, password_hash FROM run_clubs WHERE username = ?"
-    )
-    .bind(username)
-    .first<RunClubRow>();
+  const row = await db.prepare(`${RUN_CLUB_SELECT} WHERE username = ?`).bind(username).first<RunClubRow>();
   return row ? runClubFromRow(row) : null;
 }
 
@@ -293,7 +312,7 @@ export async function getClubSession(
   const row = await db
     .prepare(
       `SELECT s.id AS s_id, s.club_id AS s_club_id, s.created_at AS s_created_at, s.expires_at AS s_expires_at,
-              c.id, c.edition_id, c.name, c.description, c.logo_url, c.stamp_url, c.username, c.password_hash
+              c.id, c.edition_id, c.name, c.description, c.logo_url, c.stamp_url, c.website_url, c.strava_url, c.instagram_url, c.username, c.password_hash
          FROM club_sessions s JOIN run_clubs c ON c.id = s.club_id
         WHERE s.id = ? AND s.expires_at > ?`
     )

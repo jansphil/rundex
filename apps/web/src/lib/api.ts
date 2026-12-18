@@ -213,7 +213,17 @@ export interface StampRecord {
 }
 
 export interface ClubDetail {
-  club: { id: string; name: string; description: string; logoUrl: string | null; stampUrl?: string };
+  club: {
+    id: string;
+    name: string;
+    description: string;
+    logoUrl: string | null;
+    stampUrl?: string;
+    /** Social Links (GLOSSARY.md): omitted by the API when not set. */
+    websiteUrl?: string;
+    stravaUrl?: string;
+    instagramUrl?: string;
+  };
   edition: Edition | null;
   runs: PublicRun[];
   stamp: StampRecord | null;

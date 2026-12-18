@@ -89,6 +89,9 @@ beforeAll(async () => {
     description: "Morning runs along the Rhine.",
     logoUrl: "/logos/rheinufer.svg",
     stampUrl: "/stamps/rheinufer.svg",
+    websiteUrl: "https://www.paoburun.com/",
+    stravaUrl: "https://www.strava.com/clubs/1930413",
+    instagramUrl: "https://www.instagram.com/paobu_running/",
     username: "rheinufer",
     passwordHash: await hashClubPassword("rheinufer-secret"),
   });
@@ -268,5 +271,21 @@ describe("GET /api/clubs/:id (spec issue #18)", () => {
   it("unknown club: 404", async () => {
     const { status } = await apiGet("/api/clubs/no-such-club");
     expect(status).toBe(404);
+  });
+
+  it("includes the club's social links when set, omits them when not", async () => {
+    const withLinks = await apiGet("/api/clubs/club-a");
+    expect(withLinks.status).toBe(200);
+    const clubA = withLinks.body.club as Record<string, unknown>;
+    expect(clubA.websiteUrl).toBe("https://www.paoburun.com/");
+    expect(clubA.stravaUrl).toBe("https://www.strava.com/clubs/1930413");
+    expect(clubA.instagramUrl).toBe("https://www.instagram.com/paobu_running/");
+
+    const withoutLinks = await apiGet("/api/clubs/club-b");
+    expect(withoutLinks.status).toBe(200);
+    const clubB = withoutLinks.body.club as Record<string, unknown>;
+    expect("websiteUrl" in clubB).toBe(false);
+    expect("stravaUrl" in clubB).toBe(false);
+    expect("instagramUrl" in clubB).toBe(false);
   });
 });
