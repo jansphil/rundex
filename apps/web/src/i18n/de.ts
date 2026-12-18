@@ -29,13 +29,13 @@ export const de = {
   header: {
     homeLabel: "Rundex Startseite",
     paobuLabel: "PAOBU Run",
-    languageLabel: "Sprache wählen",
-    switchToGerman: "Auf Deutsch umschalten",
-    switchToEnglish: "Switch to English",
   },
   footer: {
     tagline: "Gemeinsam laufen. Erinnerungen sammeln.",
     logout: "ABMELDEN",
+    languageLabel: "Sprache wählen",
+    switchToGerman: "Auf Deutsch umschalten",
+    switchToEnglish: "Switch to English",
   },
   welcome: {
     heroTitle: "Gotta run",

@@ -31,13 +31,13 @@ export const en: Messages = {
   header: {
     homeLabel: "Rundex home",
     paobuLabel: "PAOBU Run",
-    languageLabel: "Choose language",
-    switchToGerman: "Auf Deutsch umschalten",
-    switchToEnglish: "Switch to English",
   },
   footer: {
     tagline: "Run together. Collect the memories.",
     logout: "LOG OUT",
+    languageLabel: "Choose language",
+    switchToGerman: "Auf Deutsch umschalten",
+    switchToEnglish: "Switch to English",
   },
   welcome: {
     heroTitle: "Gotta run",

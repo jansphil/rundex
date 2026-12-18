@@ -114,43 +114,6 @@ main {
   object-fit: contain;
 }
 
-.lang-toggle {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex: none;
-}
-
-.lang-btn {
-  background: none;
-  border: none;
-  padding: 4px 8px;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--ink);
-  cursor: pointer;
-  opacity: 0.45;
-  border-radius: 4px;
-  transition: opacity 0.15s;
-}
-
-.lang-btn:hover {
-  opacity: 0.8;
-}
-
-.lang-btn.active {
-  opacity: 1;
-}
-
-.lang-sep {
-  color: var(--ink);
-  opacity: 0.25;
-  font-size: 13px;
-  user-select: none;
-}
-
 /* Full-bleed section inside the centered <main>. */
 .bleed {
   width: 100vw;
@@ -2276,6 +2239,53 @@ button[type="button"] {
 
 .footer-action:hover {
   color: var(--ink);
+}
+
+/* Right-side footer group: language toggle + optional Log out action. */
+.footer-right {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+/* Text-only DE | EN language toggle, sized to match the footer tagline. */
+.footer-lang {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.footer-lang-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-family: inherit;
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  font-weight: 900;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 0.15s, color 0.15s;
+}
+
+.footer-lang-btn:hover {
+  opacity: 1;
+  color: var(--ink);
+}
+
+.footer-lang-btn.active {
+  opacity: 1;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.footer-lang-sep {
+  color: var(--muted);
+  opacity: 0.4;
+  font-size: 0.65rem;
+  user-select: none;
 }
 
 /* --- Stamp collection confirmation --- */
