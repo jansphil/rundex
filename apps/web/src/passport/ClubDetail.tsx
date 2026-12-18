@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { StampImpression } from "@rundex/domain";
 import { passportApi, type ClubDetail } from "../lib/api";
 import { SocialLinks } from "../SocialLinks";
+import { useI18n } from "../i18n";
 import { RunRow } from "./RunsList";
 import { StampMemento } from "./StampMemento";
 
@@ -22,6 +23,7 @@ export function ClubDetailView({
   demoStamp?: DemoStamp | null;
   demoImpression?: StampImpression;
 }) {
+  const { t } = useI18n();
   const { club, runs, stamp } = detail;
   const impression = stamp?.impression ?? demoImpression;
   const collected = !!stamp || !!demoStamp || !!demoImpression;
@@ -35,9 +37,9 @@ export function ClubDetailView({
     </div>
   );
   const about = (
-    <section aria-label="Club details" className="club-about">
-      <h2>About the club</h2>
-      <p>{club.description || "No description yet."}</p>
+    <section aria-label={t("clubDetail.detailsLabel")} className="club-about">
+      <h2>{t("clubDetail.aboutTitle")}</h2>
+      <p>{club.description || t("common.noDescription")}</p>
       <SocialLinks websiteUrl={club.websiteUrl} stravaUrl={club.stravaUrl} instagramUrl={club.instagramUrl} />
     </section>
   );
@@ -55,10 +57,10 @@ export function ClubDetailView({
     />
   );
   const upcomingRuns = (
-    <section aria-label="Upcoming runs" className="club-runs">
-      <h2>Upcoming runs</h2>
+    <section aria-label={t("passport.upcomingRunsLabel")} className="club-runs">
+      <h2>{t("passport.upcomingRuns")}</h2>
       {runs.length === 0 ? (
-        <p>No upcoming runs right now.</p>
+        <p>{t("clubDetail.noUpcomingRuns")}</p>
       ) : (
         <ul className="runs">
           {runs.map((run) => (
@@ -71,7 +73,7 @@ export function ClubDetailView({
     </section>
   );
   return (
-    <section className="passport-club-detail" aria-label={`Run club ${club.name}`}>
+    <section className="passport-club-detail" aria-label={t("clubDetail.runClubLabel", { name: club.name })}>
       {header}
       {about}
       {upcomingRuns}
@@ -93,6 +95,7 @@ export default function ClubDetail({
   demoStamp?: DemoStamp | null;
   demoImpression?: StampImpression;
 }) {
+  const { t } = useI18n();
   const [detail, setDetail] = useState<ClubDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -102,8 +105,8 @@ export default function ClubDetail({
     passportApi
       .club(clubId)
       .then(setDetail)
-      .catch(() => setError("Could not load this run club."));
-  }, [clubId]);
+      .catch(() => setError(t("clubDetail.loadError")));
+  }, [clubId, t]);
 
   return (
     <main className="detail-main">
@@ -112,11 +115,11 @@ export default function ClubDetail({
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <path d="M19 12H5m7-7-7 7 7 7" />
           </svg>
-          {fromRun ? "Back to run" : "Back to passport"}
+          {fromRun ? t("clubDetail.backToRun") : t("clubDetail.backToPassport")}
         </a>
       </p>
       {error && <p role="alert">{error}</p>}
-      {!detail && !error && <p>Loading…</p>}
+      {!detail && !error && <p>{t("common.loading")}</p>}
       {detail && (
         <ClubDetailView
           detail={detail}

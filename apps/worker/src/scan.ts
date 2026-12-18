@@ -5,6 +5,9 @@
 // idempotent per (runner, club, edition) — the UNIQUE constraint is the
 // backstop. A successful award returns to the passport. Invalid, early, ended,
 // and repeated scans retain their own result screens.
+//
+// Result pages are bilingual (German first, then English) — no language
+// detection needed, both languages are always shown.
 
 import { editionStatus, isEditionComplete, runWindowStatus, type ScanResult } from "@rundex/domain";
 import {
@@ -24,41 +27,79 @@ import { insertStampOnce } from "./stampAward";
 
 type ScanError = Exclude<ScanResult, "success">;
 
-const RESULT_TEXT: Record<ScanError, { title: string; body: (club: RunClub | null) => string }> = {
+interface BilingualText {
+  de: { title: string; body: (club: RunClub | null) => string };
+  en: { title: string; body: (club: RunClub | null) => string };
+}
+
+const RESULT_TEXT: Record<ScanError, BilingualText> = {
   unknown: {
-    title: "Unknown code",
-    body: () => "This QR code is not valid. Ask the run club to show their current code.",
+    de: {
+      title: "Unbekannter Code",
+      body: () => "Dieser QR-Code ist nicht gültig. Bitte den Laufclub, seinen aktuellen Code zu zeigen.",
+    },
+    en: {
+      title: "Unknown code",
+      body: () => "This QR code is not valid. Ask the run club to show their current code.",
+    },
   },
   not_started: {
-    title: "Run has not started yet",
-    body: (club) =>
-      `The run of <strong>${escapeHtml(club?.name ?? "this club")}</strong> has not started yet — come back within its time window.`,
+    de: {
+      title: "Lauf hat noch nicht begonnen",
+      body: (club) =>
+        `Der Lauf von <strong>${escapeHtml(club?.name ?? "diesem Club")}</strong> hat noch nicht begonnen — komm innerhalb seines Zeitfensters wieder.`,
+    },
+    en: {
+      title: "Run has not started yet",
+      body: (club) =>
+        `The run of <strong>${escapeHtml(club?.name ?? "this club")}</strong> has not started yet — come back within its time window.`,
+    },
   },
   ended: {
-    title: "Run has ended",
-    body: (club) =>
-      `The run of <strong>${escapeHtml(club?.name ?? "this club")}</strong> has ended — this code is no longer valid.`,
+    de: {
+      title: "Lauf ist beendet",
+      body: (club) =>
+        `Der Lauf von <strong>${escapeHtml(club?.name ?? "diesem Club")}</strong> ist beendet — dieser Code ist nicht mehr gültig.`,
+    },
+    en: {
+      title: "Run has ended",
+      body: (club) =>
+        `The run of <strong>${escapeHtml(club?.name ?? "this club")}</strong> has ended — this code is no longer valid.`,
+    },
   },
   already_collected: {
-    title: "Already collected",
-    body: (club) => `You already collected the stamp of <strong>${escapeHtml(club?.name ?? "this club")}</strong> in this edition.`,
+    de: {
+      title: "Bereits gesammelt",
+      body: (club) => `Du hast den Stempel von <strong>${escapeHtml(club?.name ?? "diesem Club")}</strong> in dieser Edition bereits gesammelt.`,
+    },
+    en: {
+      title: "Already collected",
+      body: (club) => `You already collected the stamp of <strong>${escapeHtml(club?.name ?? "this club")}</strong> in this edition.`,
+    },
   },
 };
 
 function resultScreen(result: ScanError, club: RunClub | null = null): Response {
-  const { title, body } = RESULT_TEXT[result];
+  const text = RESULT_TEXT[result];
   const status = result === "unknown" ? 404 : 200;
   const html = `<!doctype html>
-<html lang="en">
+<html lang="de">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>rundex — ${escapeHtml(title)}</title>
+    <title>rundex — ${escapeHtml(text.de.title)} / ${escapeHtml(text.en.title)}</title>
   </head>
   <body data-result="${result}">
-    <h1>${escapeHtml(title)}</h1>
-    <p>${body(club)}</p>
-    <p><a href="/">Back to rundex</a></p>
+    <section lang="de">
+      <h1>${escapeHtml(text.de.title)}</h1>
+      <p>${text.de.body(club)}</p>
+    </section>
+    <hr />
+    <section lang="en">
+      <h1>${escapeHtml(text.en.title)}</h1>
+      <p>${text.en.body(club)}</p>
+    </section>
+    <p><a href="/">rundex</a></p>
   </body>
 </html>
 `;

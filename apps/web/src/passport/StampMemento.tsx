@@ -1,5 +1,6 @@
 import type { StampImpression } from "@rundex/domain";
 import { stampCollectedDate } from "../lib/text";
+import { useI18n } from "../i18n";
 import { StampShape } from "./StampShape";
 
 export interface StampMementoData {
@@ -26,10 +27,11 @@ export function StampMemento({
   impression,
   passportIndex,
 }: StampMementoData & { passportIndex?: number }) {
+  const { t, locale } = useI18n();
   return (
     <aside
       className={`rundex-memento club-${clubId} ${stamped ? "collected" : "uncollected"}`}
-      aria-label={`${name} passport status`}
+      aria-label={t("memento.statusLabel", { name })}
     >
       <div className="rundex-memento-mark">
         <StampShape
@@ -39,16 +41,18 @@ export function StampMemento({
         />
       </div>
       <div className="rundex-memento-copy">
-        <strong>{stamped ? "In your passport" : "A stamp to discover"}</strong>
+        <strong>{stamped ? t("memento.inPassport") : t("memento.toDiscover")}</strong>
         {stamped ? (
           <>
-            <p className="collected-date">{collectedAt ? `Collected ${stampCollectedDate(collectedAt)}.` : "Collected."}</p>
-            <p className="collected-run">{runTitle ? `Run: ${runTitle}` : "Run not recorded."}</p>
+            <p className="collected-date">
+              {collectedAt ? t("memento.collectedOn", { date: stampCollectedDate(collectedAt, locale) }) : t("memento.collected")}
+            </p>
+            <p className="collected-run">{runTitle ? t("memento.runLabel", { title: runTitle }) : t("memento.runNotRecorded")}</p>
           </>
         ) : (
-          <p>Run with {name} and collect their stamp.</p>
+          <p>{t("memento.runWithClub", { name })}</p>
         )}
-        <a href="#/">See your passport</a>
+        <a href="#/">{t("memento.seePassport")}</a>
       </div>
     </aside>
   );

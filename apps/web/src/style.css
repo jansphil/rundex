@@ -114,6 +114,43 @@ main {
   object-fit: contain;
 }
 
+.lang-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.lang-btn {
+  background: none;
+  border: none;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  cursor: pointer;
+  opacity: 0.45;
+  border-radius: 4px;
+  transition: opacity 0.15s;
+}
+
+.lang-btn:hover {
+  opacity: 0.8;
+}
+
+.lang-btn.active {
+  opacity: 1;
+}
+
+.lang-sep {
+  color: var(--ink);
+  opacity: 0.25;
+  font-size: 13px;
+  user-select: none;
+}
+
 /* Full-bleed section inside the centered <main>. */
 .bleed {
   width: 100vw;

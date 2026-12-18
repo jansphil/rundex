@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { passportApi, publicApi, type PassportBody, type PublicClub, type PublicRun } from "../lib/api";
 import { runShortDate } from "../lib/text";
+import { useI18n } from "../i18n";
 import { PassportHome } from "./PassportHome";
 import { RunsList } from "./RunsList";
 import ClubDetail from "./ClubDetail";
@@ -49,6 +50,7 @@ function loadDemoStampDetails(clubId: string): { collectedAt: string; runTitle: 
 }
 
 export default function PassportApp({ collectedClubId }: { collectedClubId: string | null }) {
+  const { t, locale } = useI18n();
   const [route, setRoute] = useState<Route>(() => parsePassportRoute(window.location.hash));
   const [passport, setPassport] = useState<PassportBody | null>(null);
   const [passportError, setPassportError] = useState<string | null>(null);
@@ -88,10 +90,10 @@ export default function PassportApp({ collectedClubId }: { collectedClubId: stri
         setJustCollected(collectedClubId);
       }
     }).catch(() => {
-      if (active) setPassportError("Could not load your passport.");
+      if (active) setPassportError(t("passport.loadError"));
     });
     return () => { active = false; };
-  }, [collectedClubId]);
+  }, [collectedClubId, t]);
 
   useEffect(() => {
     publicApi.clubs().then((body) => setClubs(body.clubs)).catch(() => undefined);
@@ -172,27 +174,27 @@ export default function PassportApp({ collectedClubId }: { collectedClubId: stri
         />
       )}
       {effectivePassport && (
-        <section aria-label="Upcoming runs" className="passport-runs">
+        <section aria-label={t("passport.upcomingRunsLabel")} className="passport-runs">
           <div className="section-title">
             <div>
-              <h2>Upcoming runs</h2>
-              {!!runs?.length && <p>Find a run and meet a new crew.</p>}
+              <h2>{t("passport.upcomingRuns")}</h2>
+              {!!runs?.length && <p>{t("passport.upcomingRunsSubtitle")}</p>}
             </div>
           </div>
           {runs && <RunsList runs={runs} />}
-          {!runs && !runsLoadFailed && <p role="status">Loading upcoming runs…</p>}
-          {runsLoadFailed && <p role="alert">Couldn’t load upcoming runs. Refresh the page to try again.</p>}
+          {!runs && !runsLoadFailed && <p role="status">{t("passport.loadingRuns")}</p>}
+          {runsLoadFailed && <p role="alert">{t("passport.runsLoadFailed")}</p>}
         </section>
       )}
-      {!passport && !passportError && <p>Loading your passport…</p>}
+      {!passport && !passportError && <p>{t("passport.loading")}</p>}
 
       {simulateOpen && effectivePassport && (
         <div className="dialog-back open" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) { setSimulateOpen(false); setSimulateClub(null); } }}>
           <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
             {!simulateClub ? (
               <>
-                <h2 id="dialog-title">Collect a stamp</h2>
-                <p>This demo simulates scanning. Choose a club to try collecting its stamp.</p>
+                <h2 id="dialog-title">{t("passport.collectStampTitle")}</h2>
+                <p>{t("passport.collectStampDemo")}</p>
                 <div>
                   {effectivePassport.clubs
                     .filter((c) => !c.stamped)
@@ -204,35 +206,35 @@ export default function PassportApp({ collectedClubId }: { collectedClubId: stri
                         </button>
                       );
                     })}
-                  {effectivePassport.clubs.every((c) => c.stamped) && <p>You collected every stamp. Nice running!</p>}
+                  {effectivePassport.clubs.every((c) => c.stamped) && <p>{t("passport.allStampsCollected")}</p>}
                 </div>
               </>
             ) : (
               <>
-                <h2 id="dialog-title">Which run did you join?</h2>
-                <p>Choose a run with {clubs.find((c) => c.id === simulateClub)?.name ?? "this club"}, or continue without one.</p>
+                <h2 id="dialog-title">{t("passport.whichRunTitle")}</h2>
+                <p>{t("passport.whichRunDetails", { clubName: clubs.find((c) => c.id === simulateClub)?.name ?? "" })}</p>
                 <div>
                   {runs
                     ?.filter((r) => r.clubId === simulateClub)
                     .map((r) => (
                       <button key={r.id} type="button" className="choice" onClick={() => simulateCollect(simulateClub, r)}>
-                        {r.title} · {runShortDate(r.date)}
+                        {r.title} · {runShortDate(r.date, locale)}
                       </button>
                     ))}
                   <button type="button" className="choice" onClick={() => simulateCollect(simulateClub, null)}>
-                    No specific run
+                    {t("passport.noSpecificRun")}
                   </button>
                 </div>
               </>
             )}
             <button type="button" className="close" onClick={() => { setSimulateOpen(false); setSimulateClub(null); }}>
-              Cancel
+              {t("common.cancel")}
             </button>
           </div>
         </div>
       )}
       <div className={justCollected ? "toast show" : "toast"} role="status">
-        {justCollected && "Stamp collected! Keep the good runs going."}
+        {justCollected && t("passport.stampCollectedToast")}
       </div>
     </main>
   );

@@ -1,7 +1,8 @@
 import { useCallback } from "react";
 import type { PassportBody } from "../lib/api";
-import { rallySteps } from "../lib/rallySteps";
+import { useRallySteps } from "../lib/rallySteps";
 import { editionHeading } from "../lib/text";
+import { useI18n } from "../i18n";
 import { StampShape } from "./StampShape";
 
 // Passport home screen (spec issue #18, user stories 1–6, 21), styled after
@@ -11,11 +12,14 @@ import { StampShape } from "./StampShape";
 // over its charcoal guide. The Passport locks read-only after the Edition.
 
 /** Progress line under the stamp count (prototype progress-message). */
-function progressMessage(collected: number, total: number): string {
+function progressMessage(collected: number, total: number, t: (key: string, params?: Record<string, string | number>) => string): string {
   const remaining = total - collected;
-  if (remaining === 0) return "All stamps collected. You ran them all!";
-  if (collected === 0) return `Your first stamp is waiting. ${remaining} clubs to discover.`;
-  return `${collected} collected, only ${remaining === 1 ? "one more" : `${remaining} more`} to go!`;
+  if (remaining === 0) return t("passport.progressAllCollected");
+  if (collected === 0) return t("passport.progressFirstWaiting", { remaining });
+  const remainingText = remaining === 1
+    ? t("passport.progressOneMore")
+    : t("passport.progressMore", { count: remaining });
+  return t("passport.progressPartial", { collected, remainingText });
 }
 
 export function PassportHome({
@@ -29,6 +33,9 @@ export function PassportHome({
   onSimulate?: () => void;
   justCollected?: string | null;
 }) {
+  const { t, locale } = useI18n();
+  const rallySteps = useRallySteps();
+
   const focusCollectedStamp = useCallback((button: HTMLButtonElement | null) => {
     if (!button) return;
     button.scrollIntoView({ block: "nearest", behavior: "instant" });
@@ -38,11 +45,11 @@ export function PassportHome({
   const progress = passport.total > 0 ? Math.round((passport.collected / passport.total) * 100) : 0;
 
   return (
-    <section aria-label="Passport">
+    <section aria-label={t("passport.label")}>
       <div className="passport-area bleed">
         <div className="intro">
           <h1>
-            Gotta run <em>’em all.</em>
+            {t("welcome.heroTitle")} <em>{t("welcome.heroTitleEm")}</em>
           </h1>
         </div>
 
@@ -51,9 +58,9 @@ export function PassportHome({
           {passport.edition && (
             <div className="passport-top">
               <h2 className="passport-count" data-testid="stamp-count">
-                {progressMessage(passport.collected, passport.total)}
+                {progressMessage(passport.collected, passport.total, t)}
               </h2>
-              <p className="rally-dates">{editionHeading(passport.edition)}</p>
+              <p className="rally-dates">{editionHeading(passport.edition, locale)}</p>
             </div>
           )}
 
@@ -70,11 +77,11 @@ export function PassportHome({
 
           {passport.locked && (
             <p role="status" className="passport-locked">
-              This edition has ended — your passport is locked read-only.
+              {t("passport.locked")}
             </p>
           )}
 
-          <ul className="stamps" aria-label="Run clubs of the edition">
+          <ul className="stamps" aria-label={t("passport.stampsLabel")}>
             {passport.clubs.map((club, index) => (
               <li key={club.id} className={`stamp${justCollected === club.id ? " just-collected" : ""}`}>
                 <button
@@ -83,7 +90,7 @@ export function PassportHome({
                   className="stamp-link"
                   data-club={club.id}
                   data-stamped={club.stamped ? "true" : "false"}
-                  aria-label={club.stamped ? "Stamped run club" : "Unstamped run club"}
+                  aria-label={club.stamped ? t("passport.stampedLabel") : t("passport.unstampedLabel")}
                   onClick={() => onSelectClub(club.id)}
                 >
                   <StampShape
@@ -102,14 +109,14 @@ export function PassportHome({
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M7 12h10" />
               </svg>
-              Simulate stamp collection
+              {t("passport.simulateButton")}
             </button>
           )}
         </div>
 
         <aside className="side">
-          <h2>Good runs. Great company.</h2>
-          <p>Your next favorite running buddy might be waiting at a new club.</p>
+          <h2>{t("passport.sideTitle")}</h2>
+          <p>{t("passport.sideText")}</p>
           <div className="steps">
             {rallySteps.map(({ title, description }, index) => (
               <div className="step" key={title}>
@@ -121,7 +128,7 @@ export function PassportHome({
               </div>
             ))}
           </div>
-          <p className="steps-note">Collect all the stamps and you're eligible for prizes.</p>
+          <p className="steps-note">{t("passport.stepsNote")}</p>
         </aside>
         </div>
       </div>
