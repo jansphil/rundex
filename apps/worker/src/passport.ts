@@ -247,7 +247,17 @@ export interface StampRecord {
 }
 
 export interface ClubDetailBody {
-  club: { id: string; name: string; description: string; logoUrl: string | null; stampUrl?: string };
+  club: {
+    id: string;
+    name: string;
+    description: string;
+    logoUrl: string | null;
+    stampUrl?: string;
+    /** Social Links (GLOSSARY.md): omitted when not set. */
+    websiteUrl?: string;
+    stravaUrl?: string;
+    instagramUrl?: string;
+  };
   edition: EditionPayload | null;
   runs: PublicRun[];
   /** The caller's stamp for this club in this edition, null when unstamped or logged out. */
@@ -255,9 +265,10 @@ export interface ClubDetailBody {
 }
 
 /**
- * GET /api/clubs/:id — a Run Club's detail page: logo, name, description and
- * upcoming runs (with meeting points), plus the caller's stamp record (date
- * collected, run, meeting point) when the club is already stamped.
+ * GET /api/clubs/:id — a Run Club's detail page: logo, name, description,
+ * social links (when set) and upcoming runs (with meeting points), plus the
+ * caller's stamp record (date collected, run, meeting point) when the club is
+ * already stamped.
  */
 export async function handleClubDetail(request: Request, env: PassportEnv, clubId: string): Promise<Response> {
   const club = await getRunClubById(env.DB, clubId);
@@ -287,7 +298,16 @@ export async function handleClubDetail(request: Request, env: PassportEnv, clubI
   }
 
   const body: ClubDetailBody = {
-    club: { id: club.id, name: club.name, description: club.description, logoUrl: club.logoUrl, stampUrl: club.stampUrl ?? undefined },
+    club: {
+      id: club.id,
+      name: club.name,
+      description: club.description,
+      logoUrl: club.logoUrl,
+      stampUrl: club.stampUrl ?? undefined,
+      websiteUrl: club.websiteUrl ?? undefined,
+      stravaUrl: club.stravaUrl ?? undefined,
+      instagramUrl: club.instagramUrl ?? undefined,
+    },
     edition: edition ? editionPayload(edition, now) : null,
     runs,
     stamp,

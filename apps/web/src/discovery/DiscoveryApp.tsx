@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { passportApi, publicApi, type ClubDetail, type PublicClub, type PublicRun } from "../lib/api";
 import { appleMapsUrl, googleMapsUrl, mapQuery, runDateParts, runLongDate, timeWindow } from "../lib/text";
+import { SocialLinks } from "../SocialLinks";
 import SiteHeader from "../SiteHeader";
 import SiteFooter from "../SiteFooter";
 
@@ -125,6 +126,7 @@ export function PublicClubDetail({ detail }: { detail: ClubDetail }) {
         </div>
       </div>
       <p>{club.description || "No description yet."}</p>
+      <SocialLinks websiteUrl={club.websiteUrl} stravaUrl={club.stravaUrl} instagramUrl={club.instagramUrl} />
       <h2>Upcoming runs</h2>
       {runs.length === 0 ? (
         <p>No upcoming runs right now.</p>

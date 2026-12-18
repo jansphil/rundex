@@ -93,6 +93,15 @@ const EDITION = {
 // Each club also gets two runs (see RUN_SCHEDULE below): one this evening and
 // one in three days, so the upcoming-runs lists and the scan flow work right
 // after seeding.
+//
+// Social links use Paobu Running's real URLs (the Challenge organizer), spread
+// 3/2/1/0 across the clubs so every rendering state — all links, two, a single
+// one, none — is visible in dev.
+const PAOBU = {
+  websiteUrl: "https://www.paoburun.com/",
+  stravaUrl: "https://www.strava.com/clubs/1930413",
+  instagramUrl: "https://www.instagram.com/paobu_running/",
+};
 const CLUBS = [
   {
     id: "club-rheinufer",
@@ -100,6 +109,7 @@ const CLUBS = [
     description: "Morning runs along the Rhine.",
     logoUrl: "/logos/rheinufer.svg",
     stampUrl: "/stamps/rheinufer.svg",
+    ...PAOBU,
     username: "rheinufer",
     password: "rheinufer-dev",
     runs: [
@@ -112,6 +122,8 @@ const CLUBS = [
     name: "Altstadt Runners",
     description: "Evening runs through the old town.",
     logoUrl: "/logos/altstadt.svg",
+    websiteUrl: PAOBU.websiteUrl,
+    stravaUrl: PAOBU.stravaUrl,
     username: "altstadt",
     password: "altstadt-dev",
     runs: [
@@ -124,6 +136,7 @@ const CLUBS = [
     name: "Nachtläufer",
     description: "Night runs under the city lights.",
     logoUrl: "/logos/nachtlaeufer.svg",
+    instagramUrl: PAOBU.instagramUrl,
     username: "nachtlaeufer",
     password: "nachtlaeufer-dev",
     runs: [
@@ -194,10 +207,11 @@ async function seedSql() {
   for (const club of CLUBS) {
     const passwordHash = await hashClubPassword(club.password);
     statements.push(
-      `INSERT INTO run_clubs (id, edition_id, name, description, logo_url, stamp_url, username, password_hash)
-       VALUES (${sqlString(club.id)}, ${sqlString(EDITION.id)}, ${sqlString(club.name)}, ${sqlString(club.description)}, ${club.logoUrl ? sqlString(club.logoUrl) : "NULL"}, ${club.stampUrl ? sqlString(club.stampUrl) : "NULL"}, ${sqlString(club.username)}, ${sqlString(passwordHash)})
+      `INSERT INTO run_clubs (id, edition_id, name, description, logo_url, stamp_url, website_url, strava_url, instagram_url, username, password_hash)
+       VALUES (${sqlString(club.id)}, ${sqlString(EDITION.id)}, ${sqlString(club.name)}, ${sqlString(club.description)}, ${club.logoUrl ? sqlString(club.logoUrl) : "NULL"}, ${club.stampUrl ? sqlString(club.stampUrl) : "NULL"}, ${club.websiteUrl ? sqlString(club.websiteUrl) : "NULL"}, ${club.stravaUrl ? sqlString(club.stravaUrl) : "NULL"}, ${club.instagramUrl ? sqlString(club.instagramUrl) : "NULL"}, ${sqlString(club.username)}, ${sqlString(passwordHash)})
        ON CONFLICT(id) DO UPDATE SET edition_id = excluded.edition_id, name = excluded.name,
          description = excluded.description, logo_url = excluded.logo_url, stamp_url = excluded.stamp_url,
+         website_url = excluded.website_url, strava_url = excluded.strava_url, instagram_url = excluded.instagram_url,
          username = excluded.username, password_hash = excluded.password_hash`
     );
     club.runs.forEach((run, i) => {

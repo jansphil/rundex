@@ -98,6 +98,17 @@ export function appleMapsUrl(query: string): string {
   return `https://maps.apple.com/?q=${encodeURIComponent(query)}`;
 }
 
+/**
+ * Render guard for Social Links: their URLs are written directly in the
+ * database, bypassing any API validation, so only http(s) values may become
+ * hrefs — a schemeless or javascript: value renders nothing instead of a
+ * broken or dangerous link.
+ */
+export function safeExternalUrl(url: string | null | undefined): string | null {
+  const trimmed = url?.trim() ?? "";
+  return /^https?:\/\//i.test(trimmed) ? trimmed : null;
+}
+
 /** Clear message for the ?auth=... redirect reason after a magic-link verify. */
 export function authMessage(reason: string): string {
   switch (reason) {

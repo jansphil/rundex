@@ -5,12 +5,14 @@ import magicLinksSql from "../migrations/0002_magic_links.sql";
 import distancePaceSql from "../migrations/0006_run_distance_pace.sql";
 import runRefinementsSql from "../migrations/0007_run_description_meeting_point.sql";
 import stampArtworkSql from "../migrations/0008_run_club_stamp_artwork.sql";
+import socialLinksSql from "../migrations/0010_run_club_social_links.sql";
 import {
   insertEdition,
   insertRunClub,
   insertRunner,
   insertRun,
   insertStamp,
+  getRunClubById,
   getStampsForRunner,
   getRunnerByEmail,
   updateRunnerDisplayName,
@@ -53,6 +55,7 @@ beforeAll(async () => {
         .filter(Boolean),
     },
     { name: "0008_run_club_stamp_artwork.sql", queries: stampArtworkSql.split(";").map((q) => q.trim()).filter(Boolean) },
+    { name: "0010_run_club_social_links.sql", queries: socialLinksSql.split(";").map((q) => q.trim()).filter(Boolean) },
   ];
   await applyD1Migrations(env.DB, migrations);
 });
@@ -83,6 +86,38 @@ describe("D1 schema", () => {
     expect(columns).toContain("meeting_point_address");
     expect(columns).not.toContain("date");
     expect(columns).not.toContain("meeting_point");
+  });
+
+  it("run_clubs table has the optional social link columns", async () => {
+    const { results } = await env.DB.prepare("PRAGMA table_info(run_clubs)").all<{ name: string }>();
+    const columns = results.map((r) => r.name);
+    expect(columns).toContain("website_url");
+    expect(columns).toContain("strava_url");
+    expect(columns).toContain("instagram_url");
+  });
+
+  it("stores and returns a run club's social links, null when not set", async () => {
+    await insertEdition(env.DB, { id: "edition-2027-03", city: "Düsseldorf", startDate: "2027-03-01", endDate: "2027-03-31" });
+    await insertRunClub(env.DB, {
+      id: "club-social",
+      editionId: "edition-2027-03",
+      name: "Social Club",
+      username: "social",
+      passwordHash: "hash",
+      websiteUrl: "https://www.paoburun.com/",
+      stravaUrl: "https://www.strava.com/clubs/1930413",
+      instagramUrl: "https://www.instagram.com/paobu_running/",
+    });
+    const club = await getRunClubById(env.DB, "club-social");
+    expect(club?.websiteUrl).toBe("https://www.paoburun.com/");
+    expect(club?.stravaUrl).toBe("https://www.strava.com/clubs/1930413");
+    expect(club?.instagramUrl).toBe("https://www.instagram.com/paobu_running/");
+
+    await insertRunClub(env.DB, { id: "club-plain", editionId: "edition-2027-03", name: "Plain Club", username: "plain", passwordHash: "hash" });
+    const plain = await getRunClubById(env.DB, "club-plain");
+    expect(plain?.websiteUrl).toBeNull();
+    expect(plain?.stravaUrl).toBeNull();
+    expect(plain?.instagramUrl).toBeNull();
   });
 
   it("records a stamp for a runner", async () => {

@@ -3,6 +3,7 @@ import { applyD1Migrations, env } from "cloudflare:test";
 import migrationSql from "../migrations/0001_initial.sql";
 import completionSql from "../migrations/0004_completed_editions.sql";
 import stampArtworkSql from "../migrations/0008_run_club_stamp_artwork.sql";
+import socialLinksSql from "../migrations/0010_run_club_social_links.sql";
 import {
   getEditionCompletion,
   insertEdition,
@@ -28,6 +29,7 @@ beforeAll(async () => {
     { name: "0001_initial.sql", queries: toQueries(migrationSql) },
     { name: "0004_completed_editions.sql", queries: toQueries(completionSql) },
     { name: "0008_run_club_stamp_artwork.sql", queries: toQueries(stampArtworkSql) },
+    { name: "0010_run_club_social_links.sql", queries: toQueries(socialLinksSql) },
   ]);
 });
 

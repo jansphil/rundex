@@ -239,6 +239,29 @@ describe("club detail (stories 10, 15)", () => {
     expect(html).toContain('class="stamp-ink"');
     expect(html).toContain("Run: Morning run");
   });
+
+  it("shows the club's social links as an icon row under About, only when set", () => {
+    const withLinks: ClubDetail = {
+      ...detail,
+      club: {
+        ...detail.club,
+        websiteUrl: "https://www.paoburun.com/",
+        stravaUrl: "https://www.strava.com/clubs/1930413",
+        instagramUrl: "https://www.instagram.com/paobu_running/",
+      },
+    };
+    const html = renderToStaticMarkup(<ClubDetailView detail={withLinks} passportIndex={1} />);
+    const aboutIdx = html.indexOf("About the club");
+    const linksIdx = html.indexOf('class="social-links"');
+    const runsIdx = html.indexOf("Upcoming runs");
+    expect(linksIdx).toBeGreaterThan(aboutIdx);
+    expect(linksIdx).toBeLessThan(runsIdx);
+    expect(html).toContain('data-network="website"');
+    expect(html).toContain('data-network="strava"');
+    expect(html).toContain('data-network="instagram"');
+    // No links set: the row renders nothing at all.
+    expect(renderToStaticMarkup(<ClubDetailView detail={detail} passportIndex={1} />)).not.toContain("social-links");
+  });
 });
 
 describe("passport routing", () => {
