@@ -1,5 +1,6 @@
 import type { PublicRun } from "../lib/api";
 import { runDateParts, runWeekday, timeWindow } from "../lib/text";
+import { useI18n } from "../i18n";
 
 // Upcoming-run rows in the prototype format (logos.js renderRuns): a date
 // block, the run title, the hosting club · meeting point, and a details line
@@ -15,8 +16,9 @@ export function Chevron() {
 }
 
 export function RunRow({ run, href, hideClub = false }: { run: PublicRun; href: string; hideClub?: boolean }) {
-  const { month, day } = runDateParts(run.date);
-  const details = [`${runWeekday(run.date)}, ${timeWindow(run.startTime, run.endTime)}`];
+  const { t, locale } = useI18n();
+  const { month, day } = runDateParts(run.date, locale);
+  const details = [`${runWeekday(run.date, locale)}, ${timeWindow(run.startTime, run.endTime)}`];
   if (run.distance) details.push(run.distance);
   if (run.pace) details.push(run.pace);
   const host = hideClub ? run.meetingPointLabel : [run.clubName, run.meetingPointLabel].filter(Boolean).join(" · ");
@@ -37,11 +39,12 @@ export function RunRow({ run, href, hideClub = false }: { run: PublicRun; href: 
 }
 
 export function RunsList({ runs }: { runs: PublicRun[] }) {
+  const { t } = useI18n();
   if (runs.length === 0) {
-    return <p role="status">No upcoming runs — check back later.</p>;
+    return <p role="status">{t("passport.noUpcomingRuns")}</p>;
   }
   return (
-    <ul aria-label="Upcoming runs" className="runs-list">
+    <ul aria-label={t("passport.upcomingRunsLabel")} className="runs-list">
       {runs.map((run) => (
         <li key={run.id}>
           <RunRow run={run} href={`#/runs/${encodeURIComponent(run.id)}`} />

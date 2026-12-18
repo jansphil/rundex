@@ -6,10 +6,15 @@ import { ClubDetailView } from "../src/passport/ClubDetail";
 import { RunDetailView } from "../src/passport/RunDetail";
 import { parsePassportRoute } from "../src/passport/PassportApp";
 import type { ClubDetail, PassportBody, PublicRun } from "../src/lib/api";
+import { I18nProvider } from "../src/i18n";
 
 // Runner-facing Passport UI (spec issue #18): presentational components render
 // as static markup, like the discovery pages — semantic HTML for a
 // phone-sized viewport.
+
+function render(element: React.ReactElement): string {
+  return renderToStaticMarkup(<I18nProvider initialLocale="en">{element}</I18nProvider>);
+}
 
 const edition = { id: "edition-2027-03", city: "Düsseldorf", startDate: "2027-03-01", endDate: "2027-03-31", status: "active" as const };
 
@@ -44,7 +49,7 @@ const lockedPassport: PassportBody = {
 
 describe("passport home (stories 1–6, 21)", () => {
   it("shows the edition header with local dates and the stamp count at the progress bar", () => {
-    const html = renderToStaticMarkup(<PassportHome passport={oneStamp} onSelectClub={() => {}} />);
+    const html = render(<PassportHome passport={oneStamp} onSelectClub={() => {}} />);
     expect(html).toContain("Düsseldorf");
     expect(html).toContain("March 1 – March 31");
     expect(html).toContain("1/2");
@@ -52,27 +57,27 @@ describe("passport home (stories 1–6, 21)", () => {
   });
 
   it("heads the passport card with the motivational line, not a label", () => {
-    const html = renderToStaticMarkup(<PassportHome passport={oneStamp} onSelectClub={() => {}} />);
+    const html = render(<PassportHome passport={oneStamp} onSelectClub={() => {}} />);
     expect(html).toContain("1 collected, only one more to go!");
     expect(html).not.toContain("Stamps collected");
-    expect(renderToStaticMarkup(<PassportHome passport={emptyPassport} onSelectClub={() => {}} />)).toContain(
+    expect(render(<PassportHome passport={emptyPassport} onSelectClub={() => {}} />)).toContain(
       "Your first stamp is waiting. 2 clubs to discover."
     );
   });
 
   it("drops the intro subtitle and the tap-a-stamp invitation", () => {
-    const html = renderToStaticMarkup(<PassportHome passport={oneStamp} onSelectClub={() => {}} />);
+    const html = render(<PassportHome passport={oneStamp} onSelectClub={() => {}} />);
     expect(html).not.toContain("Run together. Collect the memories.");
     expect(html).not.toContain("Tap a stamp to meet its club.");
   });
 
   it("mentions the prize eligibility after the steps", () => {
-    const html = renderToStaticMarkup(<PassportHome passport={oneStamp} onSelectClub={() => {}} />);
+    const html = render(<PassportHome passport={oneStamp} onSelectClub={() => {}} />);
     expect(html).toContain("eligible for prizes");
   });
 
   it("shows two gray guides and one impression using the separate stamp artwork", () => {
-    const html = renderToStaticMarkup(<PassportHome passport={oneStamp} onSelectClub={() => {}} />);
+    const html = render(<PassportHome passport={oneStamp} onSelectClub={() => {}} />);
     expect(html).toContain('data-club="club-a" data-stamped="true"');
     expect(html).toContain('data-club="club-b" data-stamped="false"');
     expect(html).toContain("/stamps/rheinufer.svg");
@@ -88,17 +93,17 @@ describe("passport home (stories 1–6, 21)", () => {
   });
 
   it("only adds the landing celebration to the newly collected stamp", () => {
-    const html = renderToStaticMarkup(
+    const html = render(
       <PassportHome passport={oneStamp} onSelectClub={() => {}} justCollected="club-a" />
     );
     expect(html.match(/class="stamp just-collected"/g)).toHaveLength(1);
     expect(html.match(/class="stamp-confetti"/g)).toHaveLength(1);
-    expect(renderToStaticMarkup(<PassportHome passport={oneStamp} onSelectClub={() => {}} />))
+    expect(render(<PassportHome passport={oneStamp} onSelectClub={() => {}} />))
       .not.toContain("stamp-confetti");
   });
 
   it("locks read-only when the edition has ended", () => {
-    const html = renderToStaticMarkup(<PassportHome passport={lockedPassport} onSelectClub={() => {}} />);
+    const html = render(<PassportHome passport={lockedPassport} onSelectClub={() => {}} />);
     expect(html).toContain("locked read-only");
   });
 });
@@ -122,7 +127,7 @@ const runs: PublicRun[] = [
 
 describe("upcoming runs list (prototype run rows)", () => {
   it("lists runs in the prototype format, linking to the run detail page", () => {
-    const html = renderToStaticMarkup(<RunsList runs={runs} />);
+    const html = render(<RunsList runs={runs} />);
     expect(html).toContain("Morning run");
     expect(html).toContain("Laufclub Rheinufer · Rheinufer, Burgplatz");
     // 2027-03-06 is a Saturday; details line: weekday, time window, distance, pace.
@@ -134,7 +139,7 @@ describe("upcoming runs list (prototype run rows)", () => {
 
 describe("run detail (prototype run page)", () => {
   it("shows the hero, date line, distance/pace facts and the meeting point", () => {
-    const html = renderToStaticMarkup(<RunDetailView run={runs[0]} />);
+    const html = render(<RunDetailView run={runs[0]} />);
     expect(html).toContain("Morning run");
     // The hosting-club link carries the run context so the club page can go back here.
     expect(html).toContain('href="#/clubs/club-a?from=runs/run-1"');
@@ -155,7 +160,7 @@ describe("run detail (prototype run page)", () => {
   });
 
   it("shows the collected/uncollected memento after the run information", () => {
-    const collected = renderToStaticMarkup(
+    const collected = render(
       <RunDetailView
         run={runs[0]}
         passportIndex={1}
@@ -169,7 +174,7 @@ describe("run detail (prototype run page)", () => {
     expect(collected.indexOf("Open in Apple Maps")).toBeLessThan(collected.indexOf("In your passport"));
     expect(collected).toContain("Collected March 6, 2027.");
     expect(collected).toContain("Run: Morning run");
-    const uncollected = renderToStaticMarkup(
+    const uncollected = render(
       <RunDetailView run={runs[0]} memento={{ clubId: "club-a", name: "Laufclub Rheinufer", logoUrl: null, stamped: false }} />
     );
     expect(uncollected).toContain("A stamp to discover");
@@ -196,7 +201,7 @@ const detail: ClubDetail = {
 
 describe("club detail (stories 10, 15)", () => {
   it("stamped club: hero, about, upcoming runs, then the memento", () => {
-    const html = renderToStaticMarkup(<ClubDetailView detail={detail} passportIndex={1} />);
+    const html = render(<ClubDetailView detail={detail} passportIndex={1} />);
     const nameIdx = html.indexOf("Laufclub Rheinufer");
     const detailsIdx = html.indexOf("About the club");
     const stampIdx = html.indexOf("In your passport");
@@ -218,7 +223,7 @@ describe("club detail (stories 10, 15)", () => {
   });
 
   it("unstamped club: same order, with the uncollected memento panel", () => {
-    const html = renderToStaticMarkup(<ClubDetailView detail={{ ...detail, stamp: null }} />);
+    const html = render(<ClubDetailView detail={{ ...detail, stamp: null }} />);
     expect(html).toContain("A stamp to discover");
     expect(html).toContain("Run with Laufclub Rheinufer and collect their stamp.");
     expect(html).not.toContain("In your passport");
@@ -231,7 +236,7 @@ describe("club detail (stories 10, 15)", () => {
   });
 
   it("treats a demo-collected stamp as collected", () => {
-    const html = renderToStaticMarkup(
+    const html = render(
       <ClubDetailView detail={{ ...detail, stamp: null }} demoStamp={{ collectedAt: "2027-03-07T09:00:00+01:00", runTitle: "Morning run", runDate: "2027-03-06" }} demoImpression={impression} />
     );
     expect(html).toContain("In your passport");
@@ -250,7 +255,7 @@ describe("club detail (stories 10, 15)", () => {
         instagramUrl: "https://www.instagram.com/paobu_running/",
       },
     };
-    const html = renderToStaticMarkup(<ClubDetailView detail={withLinks} passportIndex={1} />);
+    const html = render(<ClubDetailView detail={withLinks} passportIndex={1} />);
     const aboutIdx = html.indexOf("About the club");
     const linksIdx = html.indexOf('class="social-links"');
     const runsIdx = html.indexOf("Upcoming runs");
@@ -260,7 +265,7 @@ describe("club detail (stories 10, 15)", () => {
     expect(html).toContain('data-network="strava"');
     expect(html).toContain('data-network="instagram"');
     // No links set: the row renders nothing at all.
-    expect(renderToStaticMarkup(<ClubDetailView detail={detail} passportIndex={1} />)).not.toContain("social-links");
+    expect(render(<ClubDetailView detail={detail} passportIndex={1} />)).not.toContain("social-links");
   });
 });
 

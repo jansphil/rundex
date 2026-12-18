@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { passportApi, publicApi, type ClubDetail, type PublicClub, type PublicRun } from "../lib/api";
 import { appleMapsUrl, googleMapsUrl, mapQuery, runDateParts, runLongDate, timeWindow } from "../lib/text";
+import { useI18n } from "../i18n";
 import { SocialLinks } from "../SocialLinks";
 import SiteHeader from "../SiteHeader";
 import SiteFooter from "../SiteFooter";
@@ -66,10 +67,11 @@ function initials(name: string): string {
 
 /** Presentational club list — exported for tests. */
 export function ClubList({ clubs, loop = false }: { clubs: PublicClub[]; loop?: boolean }) {
-  if (clubs.length === 0) return <p>No run clubs yet.</p>;
+  const { t } = useI18n();
+  if (clubs.length === 0) return <p>{t("discovery.noClubsYet")}</p>;
   const copies = loop ? [-1, 0, 1] : [0];
   return (
-    <ul aria-label="Run clubs of the current edition" className="club-list">
+    <ul aria-label={t("discovery.clubsLabel")} className="club-list">
       {copies.flatMap((copy) => clubs.map((club) => (
         <li key={`${copy}-${club.id}`} data-club-copy={copy} aria-hidden={copy !== 0 || undefined}>
           <a className="club-row" href={`#/clubs/${encodeURIComponent(club.id)}`} tabIndex={copy !== 0 ? -1 : undefined}>
@@ -91,6 +93,7 @@ export function ClubList({ clubs, loop = false }: { clubs: PublicClub[]; loop?: 
 }
 
 function ClubDetailPage({ id }: { id: string }) {
+  const { t } = useI18n();
   const [detail, setDetail] = useState<ClubDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -100,13 +103,13 @@ function ClubDetailPage({ id }: { id: string }) {
     passportApi
       .club(id)
       .then(setDetail)
-      .catch(() => setError("Run club not found."));
-  }, [id]);
+      .catch(() => setError(t("discovery.notFound")));
+  }, [id, t]);
 
   return (
-    <section aria-label="Run club detail">
+    <section aria-label={t("discovery.detailLabel")}>
       {error && <p role="alert">{error}</p>}
-      {!detail && !error && <p>Loading…</p>}
+      {!detail && !error && <p>{t("common.loading")}</p>}
       {detail && <PublicClubDetail detail={detail} />}
     </section>
   );
@@ -114,26 +117,27 @@ function ClubDetailPage({ id }: { id: string }) {
 
 /** Presentational club detail — exported for tests. */
 export function PublicClubDetail({ detail }: { detail: ClubDetail }) {
+  const { t, locale } = useI18n();
   const { club, runs } = detail;
   return (
-    <article aria-label={`Run club ${club.name}`}>
-      <BackLink href="#meet-clubs">All run clubs</BackLink>
+    <article aria-label={t("discovery.clubLabel", { name: club.name })}>
+      <BackLink href="#meet-clubs">{t("discovery.allClubs")}</BackLink>
       <div className="club-hero">
         {club.logoUrl ? <img src={club.logoUrl} alt="" className="club-logo" /> : null}
         <div>
           <h1>{club.name}</h1>
-          <p className="sub">Run club</p>
+          <p className="sub">{t("discovery.runClubSubtitle")}</p>
         </div>
       </div>
-      <p>{club.description || "No description yet."}</p>
+      <p>{club.description || t("discovery.noDescription")}</p>
       <SocialLinks websiteUrl={club.websiteUrl} stravaUrl={club.stravaUrl} instagramUrl={club.instagramUrl} />
-      <h2>Upcoming runs</h2>
+      <h2>{t("discovery.upcomingRuns")}</h2>
       {runs.length === 0 ? (
-        <p>No upcoming runs right now.</p>
+        <p>{t("discovery.noUpcomingRuns")}</p>
       ) : (
-        <ul aria-label="Upcoming runs of this club" className="runs">
+        <ul aria-label={t("discovery.upcomingRunsOfClubLabel")} className="runs">
           {runs.map((run) => {
-            const { month, day } = runDateParts(run.date);
+            const { month, day } = runDateParts(run.date, locale);
             return (
               <li key={run.id}>
                 <a className="run-link" href={`#/runs/${run.id}`}>
@@ -159,6 +163,7 @@ export function PublicClubDetail({ detail }: { detail: ClubDetail }) {
 }
 
 function RunDetailPage({ id }: { id: string }) {
+  const { t } = useI18n();
   const [run, setRun] = useState<PublicRun | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -166,14 +171,14 @@ function RunDetailPage({ id }: { id: string }) {
     publicApi
       .run(id)
       .then(setRun)
-      .catch(() => setError("Run not found."));
-  }, [id]);
+      .catch(() => setError(t("discovery.runNotFound")));
+  }, [id, t]);
 
   return (
-    <section aria-label="Run detail">
-      <BackLink href="#meet-clubs">All run clubs</BackLink>
+    <section aria-label={t("discovery.runDetailLabel")}>
+      <BackLink href="#meet-clubs">{t("discovery.allClubs")}</BackLink>
       {error && <p role="alert">{error}</p>}
-      {!run && !error && <p>Loading…</p>}
+      {!run && !error && <p>{t("common.loading")}</p>}
       {run && <RunDetail run={run} />}
     </section>
   );
@@ -181,13 +186,14 @@ function RunDetailPage({ id }: { id: string }) {
 
 /** Presentational run detail — exported for tests. */
 export function RunDetail({ run }: { run: PublicRun }) {
+  const { t, locale } = useI18n();
   return (
-    <article aria-label={`Run ${run.title}`}>
+    <article aria-label={t("discovery.runLabel", { title: run.title })}>
       <div className="run-hero">
         <div>
           <h1>{run.title}</h1>
           <p className="club-name">
-            by{" "}
+            {t("discovery.byPreposition")}{" "}
             <a className="host-link" href={`#/clubs/${encodeURIComponent(run.clubId)}`}>
               <strong>{run.clubName}</strong>
             </a>
@@ -195,39 +201,39 @@ export function RunDetail({ run }: { run: PublicRun }) {
         </div>
       </div>
       <div className="run-layout">
-        <section aria-label="Run information">
+        <section aria-label={t("discovery.infoLabel")}>
           <p className="date-line">
-            {runLongDate(run.date)}
+            {runLongDate(run.date, locale)}
             <br />
-            {timeWindow(run.startTime, run.endTime)} (Europe/Berlin)
+            {timeWindow(run.startTime, run.endTime)} {t("discovery.europeBerlin")}
           </p>
           {run.description && <p className="run-description">{run.description}</p>}
           <div className="facts">
             <div className="fact">
-              <span className="label">Date</span>
+              <span className="label">{t("discovery.dateLabel")}</span>
               <span className="value">{run.date}</span>
             </div>
             <div className="fact">
-              <span className="label">Time</span>
+              <span className="label">{t("discovery.timeLabel")}</span>
               <span className="value">{timeWindow(run.startTime, run.endTime)}</span>
             </div>
             {run.distance && (
               <div className="fact">
-                <span className="label">Distance</span>
+                <span className="label">{t("discovery.distanceLabel")}</span>
                 <span className="value">{run.distance}</span>
               </div>
             )}
             {run.pace && (
               <div className="fact">
-                <span className="label">Pace</span>
+                <span className="label">{t("discovery.paceLabel")}</span>
                 <span className="value">{run.pace}</span>
               </div>
             )}
           </div>
         </section>
         {(run.meetingPointLabel || run.meetingPointAddress) && (
-          <section className="meeting" aria-label="Meeting point">
-            <h2>Meeting point</h2>
+          <section className="meeting" aria-label={t("discovery.meetingPointAriaLabel")}>
+            <h2>{t("discovery.meetingPointLabel")}</h2>
             {run.meetingPointLabel && (
               <p>
                 <strong>{run.meetingPointLabel}</strong>
@@ -236,10 +242,10 @@ export function RunDetail({ run }: { run: PublicRun }) {
             {run.meetingPointAddress && <p className="value">{run.meetingPointAddress}</p>}
             <p className="map-links">
               <a className="map" href={googleMapsUrl(mapQuery(run.meetingPointAddress, run.meetingPointLabel))} target="_blank" rel="noopener noreferrer">
-                Open in Google Maps
+                {t("discovery.openGoogleMaps")}
               </a>{" "}
               <a className="map" href={appleMapsUrl(mapQuery(run.meetingPointAddress, run.meetingPointLabel))} target="_blank" rel="noopener noreferrer">
-                Open in Apple Maps
+                {t("discovery.openAppleMaps")}
               </a>
             </p>
           </section>
@@ -250,12 +256,13 @@ export function RunDetail({ run }: { run: PublicRun }) {
 }
 
 function RunFacts({ run }: { run: PublicRun }) {
+  const { t, locale } = useI18n();
   return (
     <p className="run-details">
-      {run.date} · {timeWindow(run.startTime, run.endTime)} (Europe/Berlin)
+      {run.date} · {timeWindow(run.startTime, run.endTime)} {t("discovery.europeBerlin")}
       {run.distance ? ` · ${run.distance}` : ""}
       {run.pace ? ` · ${run.pace}` : ""}
-      {run.meetingPointLabel ? ` · Meeting point: ${run.meetingPointLabel}` : ""}
+      {run.meetingPointLabel ? ` · ${t("discovery.meetingPointPrefix")}: ${run.meetingPointLabel}` : ""}
     </p>
   );
 }

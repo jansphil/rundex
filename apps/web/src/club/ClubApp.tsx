@@ -8,6 +8,7 @@ import {
   validateRunPayload,
 } from "@rundex/domain";
 import { clubApi, publicApi, type Club, type Edition, type Run, type RunPayload } from "../lib/api";
+import { useI18n } from "../i18n";
 
 // Run Club area: shared username + password login, then create/edit/delete
 // the club's own runs. All times are local Europe/Berlin.
@@ -15,6 +16,7 @@ import { clubApi, publicApi, type Club, type Edition, type Run, type RunPayload 
 const emptyForm: RunPayload = { title: "", date: "", startTime: "", endTime: "", description: "", meetingPointLabel: "", meetingPointAddress: "", distance: "", pace: "" };
 
 export default function ClubApp() {
+  const { t } = useI18n();
   const [club, setClub] = useState<Club | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -32,10 +34,10 @@ export default function ClubApp() {
     setClub(null);
   };
 
-  if (loading) return <section aria-label="Run Club area" className="club-app">Loading…</section>;
+  if (loading) return <section aria-label={t("clubWorkspace.areaLabel")} className="club-app">{t("common.loading")}</section>;
   return (
-    <section aria-label="Run Club area" className="club-app">
-      {club && <p className="top-label">RUN CLUB WORKSPACE</p>}
+    <section aria-label={t("clubWorkspace.areaLabel")} className="club-app">
+      {club && <p className="top-label">{t("clubWorkspace.topLabel")}</p>}
       {error && <p role="alert">{error}</p>}
       {club ? <ClubRuns club={club} onLogout={onLogout} setError={setError} /> : <ClubLogin onLogin={setClub} setError={setError} />}
     </section>
@@ -43,6 +45,7 @@ export default function ClubApp() {
 }
 
 function ClubLogin({ onLogin, setError }: { onLogin: (club: Club) => void; setError: (msg: string | null) => void }) {
+  const { t } = useI18n();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -55,7 +58,7 @@ function ClubLogin({ onLogin, setError }: { onLogin: (club: Club) => void; setEr
       const body = await clubApi.login(username, password);
       onLogin(body.club);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Login failed");
+      setError(err instanceof Error ? err.message : t("clubWorkspace.loginFailed"));
     } finally {
       setBusy(false);
     }
@@ -65,23 +68,23 @@ function ClubLogin({ onLogin, setError }: { onLogin: (club: Club) => void; setEr
     <div className="club-login">
       <div className="club-login-intro">
         <p className="club-edition">
-          RUNDEX <span>✳</span> RUN CLUB RALLY
+          {t("clubWorkspace.rallyLabel")}
         </p>
         <h1>
-          Run club <span>workspace.</span>
+          {t("clubWorkspace.title")} <span>{t("clubWorkspace.titleEm")}</span>
         </h1>
-        <p>Create and manage your club's runs for the rally. Each run gets its own collect link.</p>
+        <p>{t("clubWorkspace.intro")}</p>
       </div>
       <div className="club-login-form-wrap">
-        <form onSubmit={submit} aria-label="Run Club login" className="login-form card">
-          <h2>Log in</h2>
-          <p>Log in with your club's shared username and password.</p>
+        <form onSubmit={submit} aria-label={t("clubWorkspace.loginLabel")} className="login-form card">
+          <h2>{t("clubWorkspace.loginTitle")}</h2>
+          <p>{t("clubWorkspace.loginHint")}</p>
       <label>
-        Username
+        {t("common.username")}
         <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required />
       </label>
       <label>
-        Password
+        {t("common.password")}
         <input
           type="password"
           value={password}
@@ -91,7 +94,7 @@ function ClubLogin({ onLogin, setError }: { onLogin: (club: Club) => void; setEr
         />
       </label>
           <button type="submit" disabled={busy}>
-            {busy ? "Logging in…" : "Log in"}
+            {busy ? t("clubWorkspace.loggingIn") : t("clubWorkspace.loginTitle")}
           </button>
         </form>
       </div>
@@ -108,6 +111,7 @@ function ClubRuns({
   onLogout: () => void;
   setError: (msg: string | null) => void;
 }) {
+  const { t } = useI18n();
   const [runs, setRuns] = useState<Run[] | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<RunPayload>(emptyForm);
@@ -119,9 +123,9 @@ function ClubRuns({
       const body = await clubApi.listRuns();
       setRuns(body.runs);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load runs");
+      setError(err instanceof Error ? err.message : t("clubWorkspace.loadRunsError"));
     }
-  }, [setError]);
+  }, [setError, t]);
 
   useEffect(() => {
     void refresh();
@@ -174,7 +178,7 @@ function ClubRuns({
       setForm(emptyForm);
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save the run");
+      setError(err instanceof Error ? err.message : t("clubWorkspace.saveRunError"));
     } finally {
       setBusy(false);
     }
@@ -186,7 +190,7 @@ function ClubRuns({
       await clubApi.deleteRun(run.id);
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not delete the run");
+      setError(err instanceof Error ? err.message : t("clubWorkspace.deleteRunError"));
     }
   };
 
@@ -194,41 +198,41 @@ function ClubRuns({
     <div>
       <div className="club-head">
         <p>
-          Logged in as <strong>{club.name}</strong> (@{club.username})
+          {t("clubWorkspace.loggedInAs", { name: club.name, username: club.username })}
         </p>
         <button type="button" onClick={onLogout}>
-          Log out
+          {t("common.logOut")}
         </button>
       </div>
 
-      <h3>Your runs</h3>
+      <h3>{t("clubWorkspace.yourRuns")}</h3>
       {runs === null ? (
-        <p>Loading runs…</p>
+        <p>{t("clubWorkspace.loadingRuns")}</p>
       ) : runs.length === 0 ? (
-        <p>No runs yet — create your first run below.</p>
+        <p>{t("clubWorkspace.noRunsYet")}</p>
       ) : (
-        <ul aria-label="Runs of this club">
+        <ul aria-label={t("clubDetail.runsOfClubLabel")}>
           {runs.map((run) => (
             <li key={run.id}>
               <strong>{run.title}</strong> · {run.date}, {run.startTime.slice(11, 16)}–{run.endTime.slice(11, 16)}{" "}
               {run.distance ? `· ${run.distance}` : ""}
               {run.pace ? `· ${run.pace}` : ""}
-              {run.meetingPointLabel ? `· Meeting point: ${run.meetingPointLabel}` : ""}{" "}
+              {run.meetingPointLabel ? `· ${t("clubWorkspace.meetingPointPrefix")}: ${run.meetingPointLabel}` : ""}{" "}
               <button type="button" onClick={() => startEdit(run)}>
-                Edit
+                {t("common.edit")}
               </button>{" "}
               <button type="button" onClick={() => void remove(run)}>
-                Delete
+                {t("common.delete")}
               </button>
             </li>
           ))}
         </ul>
       )}
 
-      <h3>{editingId ? "Edit run" : "Create a run"}</h3>
-      <form onSubmit={submit} aria-label={editingId ? "Edit run" : "Create run"}>
+      <h3>{editingId ? t("clubWorkspace.editRun") : t("clubWorkspace.createRun")}</h3>
+      <form onSubmit={submit} aria-label={editingId ? t("clubWorkspace.editRunLabel") : t("clubWorkspace.createRunLabel")}>
         <label>
-          Title
+          {t("clubWorkspace.titleLabel")}
           <input
             value={form.title}
             onChange={(e) => setForm({ ...form, title: e.target.value })}
@@ -237,7 +241,7 @@ function ClubRuns({
           />
         </label>
         <label>
-          Date
+          {t("clubWorkspace.dateLabel")}
           <input
             type="date"
             value={form.date}
@@ -246,7 +250,7 @@ function ClubRuns({
           />
         </label>
         <label>
-          Start time (Europe/Berlin)
+          {t("clubWorkspace.startTimeLabel")}
           <input
             type="time"
             value={form.startTime}
@@ -255,7 +259,7 @@ function ClubRuns({
           />
         </label>
         <label>
-          End time (Europe/Berlin)
+          {t("clubWorkspace.endTimeLabel")}
           <input
             type="time"
             value={form.endTime}
@@ -264,55 +268,55 @@ function ClubRuns({
           />
         </label>
         <label>
-          Description (optional, max {MAX_RUN_DESCRIPTION_LENGTH} chars){" "}
-          <span aria-label="Description character count">
+          {t("clubWorkspace.descriptionLabel", { max: MAX_RUN_DESCRIPTION_LENGTH })}{" "}
+          <span aria-label={t("clubWorkspace.descriptionCountLabel")}>
             {(form.description ?? "").length}/{MAX_RUN_DESCRIPTION_LENGTH}
           </span>
           <input
             value={form.description ?? ""}
             onChange={(e) => setForm({ ...form, description: e.target.value })}
-            placeholder="e.g. Easy 5k along the Rhine, all paces welcome"
+            placeholder={t("clubWorkspace.descriptionPlaceholder")}
             maxLength={MAX_RUN_DESCRIPTION_LENGTH}
           />
         </label>
         <label>
-          Meeting point label (optional)
+          {t("clubWorkspace.meetingLabelLabel")}
           <input
             value={form.meetingPointLabel ?? ""}
             onChange={(e) => setForm({ ...form, meetingPointLabel: e.target.value })}
-            placeholder="e.g. Rheinufer, Burgplatz"
+            placeholder={t("clubWorkspace.meetingLabelPlaceholder")}
             maxLength={MAX_RUN_MEETING_POINT_LENGTH}
           />
         </label>
         <label>
-          Meeting point address (optional, used for map links)
+          {t("clubWorkspace.meetingAddressLabel")}
           <input
             value={form.meetingPointAddress ?? ""}
             onChange={(e) => setForm({ ...form, meetingPointAddress: e.target.value })}
-            placeholder="e.g. Burgplatz, 40213 Düsseldorf"
+            placeholder={t("clubWorkspace.meetingAddressPlaceholder")}
             maxLength={MAX_RUN_MEETING_POINT_LENGTH}
           />
         </label>
         <label>
-          Distance (optional)
+          {t("clubWorkspace.distanceLabel")}
           <input
             value={form.distance ?? ""}
             onChange={(e) => setForm({ ...form, distance: e.target.value })}
-            placeholder="e.g. 5 km"
+            placeholder={t("clubWorkspace.distancePlaceholder")}
             maxLength={MAX_RUN_DISTANCE_LENGTH}
           />
         </label>
         <label>
-          Pace (optional)
+          {t("clubWorkspace.paceLabel")}
           <input
             value={form.pace ?? ""}
             onChange={(e) => setForm({ ...form, pace: e.target.value })}
-            placeholder="e.g. 6:00–7:00 min/km"
+            placeholder={t("clubWorkspace.pacePlaceholder")}
             maxLength={MAX_RUN_PACE_LENGTH}
           />
         </label>
         <button type="submit" disabled={busy}>
-          {busy ? "Saving…" : editingId ? "Save changes" : "Create run"}
+          {busy ? t("clubWorkspace.saving") : editingId ? t("clubWorkspace.saveChanges") : t("clubWorkspace.createRunButton")}
         </button>{" "}
         {editingId && (
           <button
@@ -322,10 +326,10 @@ function ClubRuns({
               setForm(emptyForm);
             }}
           >
-            Cancel
+            {t("common.cancel")}
           </button>
         )}
-        {!editingId && <p>Each run gets a unique QR scan token when it is created.</p>}
+        {!editingId && <p>{t("clubWorkspace.qrTokenNote")}</p>}
       </form>
     </div>
   );

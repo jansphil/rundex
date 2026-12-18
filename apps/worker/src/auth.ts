@@ -232,7 +232,8 @@ export async function handleLogout(request: Request, env: AuthEnv): Promise<Resp
   return Response.json({ status: "ok" }, { headers: { "set-cookie": clearSessionCookie(SESSION_COOKIE, secure) } });
 }
 
-/** Magic-link email via SMTP2GO (ADR 0001). Only called when an API key is set. */
+/** Magic-link email via SMTP2GO (ADR 0001). Only called when an API key is set.
+ *  The email is bilingual: German first, then English — no language detection. */
 async function sendMagicLinkEmail(env: AuthEnv, to: string, magicLink: string): Promise<void> {
   const from = env.MAIL_FROM ?? "rundex@paoburunning.com";
   const res = await fetch("https://api.smtp2go.com/v3/email/send", {
@@ -241,9 +242,39 @@ async function sendMagicLinkEmail(env: AuthEnv, to: string, magicLink: string): 
     body: JSON.stringify({
       sender: from,
       to: [to],
-      subject: "Your rundex magic link",
-      text: `Log in to rundex — gotta run 'em all — with this magic link (single-use, valid ~15 minutes):\n\n${magicLink}\n\nIf you did not request this, you can ignore this email.`,
-      html: `<p>Log in to <strong>rundex</strong> — gotta run 'em all — with this magic link (single-use, valid ~15 minutes):</p><p><a href="${magicLink}">${magicLink}</a></p><p>If you did not request this, you can ignore this email.</p>`,
+      subject: "Dein rundex Magic Link / Your rundex magic link",
+      text: [
+        "--- Deutsch ---",
+        "",
+        "Melde dich bei rundex an — gotta run 'em all — mit diesem magischen Link (einmalig verwendbar, ca. 15 Minuten gültig):",
+        "",
+        magicLink,
+        "",
+        "Wenn du diesen Link nicht angefordert hast, kannst du diese E-Mail ignorieren.",
+        "",
+        "--- English ---",
+        "",
+        "Log in to rundex — gotta run 'em all — with this magic link (single-use, valid ~15 minutes):",
+        "",
+        magicLink,
+        "",
+        "If you did not request this, you can ignore this email.",
+      ].join("\n"),
+      html: [
+        "<section lang=\"de\">",
+        "<p><strong>Deutsch</strong></p>",
+        "<p>Melde dich bei <strong>rundex</strong> an — gotta run 'em all — mit diesem magischen Link (einmalig verwendbar, ca. 15 Minuten gültig):</p>",
+        `<p><a href="${magicLink}">${magicLink}</a></p>`,
+        "<p>Wenn du diesen Link nicht angefordert hast, kannst du diese E-Mail ignorieren.</p>",
+        "</section>",
+        "<hr />",
+        "<section lang=\"en\">",
+        "<p><strong>English</strong></p>",
+        "<p>Log in to <strong>rundex</strong> — gotta run 'em all — with this magic link (single-use, valid ~15 minutes):</p>",
+        `<p><a href="${magicLink}">${magicLink}</a></p>`,
+        "<p>If you did not request this, you can ignore this email.</p>",
+        "</section>",
+      ].join(""),
     }),
   });
   if (!res.ok) {

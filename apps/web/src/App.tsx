@@ -4,9 +4,10 @@ import { StampShape } from "./passport/StampShape";
 import DiscoveryApp, { ClubList, parseDiscoveryRoute, type DiscoveryRoute } from "./discovery/DiscoveryApp";
 import PassportApp from "./passport/PassportApp";
 import { publicApi, runnerApi, type Edition, type Me, type PublicClub } from "./lib/api";
-import { rallySteps } from "./lib/rallySteps";
-import { faqItems } from "./lib/faqItems";
+import { useRallySteps } from "./lib/rallySteps";
+import { useFaqItems } from "./lib/faqItems";
 import { authMessage, editionHeading, editionStatusLabel, editionStatusText } from "./lib/text";
+import { useI18n } from "./i18n";
 import SiteHeader from "./SiteHeader";
 import { Chevron } from "./passport/RunsList";
 import SiteFooter from "./SiteFooter";
@@ -24,6 +25,9 @@ type RunnerProfile = Me;
 type View = "loading" | "login" | "profile";
 
 export default function App() {
+  const { t, locale } = useI18n();
+  const rallySteps = useRallySteps();
+
   // Signed-out club and run detail pages use hash routes.
   const [route, setRoute] = useState<DiscoveryRoute>(() => parseDiscoveryRoute(window.location.hash));
   useEffect(() => {
@@ -55,7 +59,7 @@ export default function App() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const auth = params.get("auth");
-    if (auth) setNotice(authMessage(auth));
+    if (auth) setNotice(authMessage(auth, locale));
     const scan = params.get("scan");
     if (scan && /^[A-Za-z0-9_-]{1,128}$/.test(scan)) setScanToken(scan);
     const collected = params.get("collected");
@@ -80,7 +84,7 @@ export default function App() {
         setView("login");
       }
     })();
-  }, []);
+  }, [locale]);
 
   useEffect(() => {
     if (view !== "login" || route.name !== "home") return;
@@ -118,14 +122,14 @@ export default function App() {
       });
       const body = (await res.json()) as { message?: string; devMagicLink?: string };
       if (!res.ok) {
-        setError(body.message ?? "Could not request a magic link.");
+        setError(body.message ?? t("auth.requestFailed"));
         return;
       }
       setSentTo(email);
       // Dev only: no email API key configured, the worker logs the link and returns it.
       setDevMagicLink(body.devMagicLink ?? null);
     } catch {
-      setError("Network error — try again.");
+      setError(t("auth.networkError"));
     } finally {
       setBusy(false);
     }
@@ -140,7 +144,7 @@ export default function App() {
     }
     setProfile(null);
     setCollectedClubId(null);
-    setNotice("Logged out.");
+    setNotice(t("auth.loggedOut"));
     setView("login");
   }
 
@@ -182,25 +186,25 @@ export default function App() {
     <>
       <SiteHeader />
       <main className="welcome-main">
-      {view === "loading" && <p>Loading…</p>}
+      {view === "loading" && <p>{t("common.loading")}</p>}
 
       {view === "login" && (
         <>
-      <section className="welcome-hero bleed" id="top" aria-label="Welcome">
+      <section className="welcome-hero bleed" id="top" aria-label={t("welcome.welcomeLabel")}>
         <div className="welcome-hero-copy">
           <h1>
-            Gotta run
+            {t("welcome.heroTitle")}
             <br />
-            <em>’em all.</em>
+            <em>{t("welcome.heroTitleEm")}</em>
           </h1>
-          <p className="hero-lede">Find a run. Collect your first stamp.</p>
+          <p className="hero-lede">{t("welcome.heroLede")}</p>
           <p className="hero-intro">
-            Run with local clubs and scan their QR codes to collect stamps in your digital Passport.
+            {t("welcome.heroIntro")}
           </p>
           {edition && (
             <div className="hero-edition" data-edition-status={edition.status}>
-              <p>{editionHeading(edition)} · <strong>{editionStatusLabel(edition.status)}</strong></p>
-              {edition.status !== "active" && <p>{editionStatusText(edition.status)}</p>}
+              <p>{editionHeading(edition, locale)} · <strong>{editionStatusLabel(edition.status, locale)}</strong></p>
+              {edition.status !== "active" && <p>{editionStatusText(edition.status, locale)}</p>}
             </div>
           )}
           <div className="signup" id="passport-sign-in" tabIndex={-1}>
@@ -212,25 +216,24 @@ export default function App() {
                   tabIndex={-1}
                   aria-describedby="signup-inbox-details"
                 >
-                  Check your inbox
+                  {t("auth.checkInbox")}
                 </h2>
                 <p id="signup-inbox-details">
-                  Open the link sent to <strong>{sentTo}</strong> to get to your Passport.
-                  The link works once and expires in about 15 minutes.
-                  {scanToken ? " Your scanned stamp will be collected right after you log in." : ""}
+                  {t("auth.checkInboxDetails", { email: sentTo })}
+                  {scanToken ? t("auth.scanCollectedNote") : ""}
                 </p>
-                <p>If it doesn’t arrive, check your spam folder or try a different email address.</p>
-                {devMagicLink && <p><a className="signup-link" href={devMagicLink}>Open sign-in link (local preview)</a></p>}
-                <button className="signup-link" type="button" onClick={changeEmail}>Use a different email</button>
+                <p>{t("auth.spamHint")}</p>
+                {devMagicLink && <p><a className="signup-link" href={devMagicLink}>{t("auth.devPreviewLink")}</a></p>}
+                <button className="signup-link" type="button" onClick={changeEmail}>{t("auth.differentEmail")}</button>
               </section>
             ) : (
-              <form onSubmit={requestMagicLink} aria-label="Open your passport">
+              <form onSubmit={requestMagicLink} aria-label={t("welcome.openPassportLabel")}>
                 {notice && <p className="signup-feedback" role="status">{notice}</p>}
-                <label htmlFor="email">Your email address</label>
+                <label htmlFor="email">{t("auth.emailLabel")}</label>
                 <p className="signup-hint" id="signup-help">
                   {scanToken
-                    ? "Use the sign-in link to open your Passport and collect the stamp you scanned."
-                    : "We’ll email you a link to open your Passport. No password needed."}
+                    ? t("auth.emailHintWithScan")
+                    : t("auth.emailHintDefault")}
                 </p>
                 <div className="input-row">
                   <input
@@ -244,18 +247,18 @@ export default function App() {
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
                   />
-                  <button type="submit" disabled={busy}>{busy ? "Sending link…" : "Email me a sign-in link"}</button>
+                  <button type="submit" disabled={busy}>{busy ? t("auth.sendingLink") : t("auth.emailMeLink")}</button>
                 </div>
                 {error && <p className="signup-feedback" role="alert">{error}</p>}
               </form>
             )}
           </div>
         </div>
-        <div className="welcome-passport-preview" role="img" aria-label="Example Passport with local run club stamps">
+        <div className="welcome-passport-preview" role="img" aria-label={t("welcome.examplePassportLabel")}>
           <div className="passport preview-passport-paper">
             <div className="passport-top">
-              <p className="preview-passport-label">Passport preview</p>
-              <p className="rally-dates">{edition ? editionHeading(edition) : "Run Club Rally"}</p>
+              <p className="preview-passport-label">{t("welcome.passportPreview")}</p>
+              <p className="rally-dates">{edition ? editionHeading(edition, locale) : t("welcome.runClubRally")}</p>
             </div>
             <div className="progress-row">
               <div className="progress"><i style={{ width: `${previewCollected * 25}%` }} /></div>
@@ -267,7 +270,7 @@ export default function App() {
       </section>
 
       <section className="how-section" id="how" aria-labelledby="how-heading">
-        <h2 id="how-heading">How it works</h2>
+        <h2 id="how-heading">{t("welcome.howItWorks")}</h2>
         <div className="how-steps">
           <article className="how-step">
             <div className="step-number">01</div>
@@ -279,9 +282,9 @@ export default function App() {
               <div className="run-row how-example-run" aria-hidden="true">
                 <span className="run-date"><span>MAR</span><strong>06</strong></span>
                 <div className="run-body">
-                  <h3>Morning run</h3>
+                  <h3>{t("welcome.exampleRunTitle")}</h3>
                   <span className="run-host">{exampleClubName}</span>
-                  <p className="run-details">Sat, 07:00–09:00 · 5 km · 6:00–7:00 min/km</p>
+                  <p className="run-details">{t("welcome.exampleRunDetails")}</p>
                 </div>
               </div>
             </div>
@@ -294,9 +297,9 @@ export default function App() {
             </div>
             <div className="how-app-example">
               <div className="run-meeting how-example-meeting" aria-hidden="true">
-                <strong>Meeting point</strong>
-                <p>Rheinufer, Burgplatz</p>
-                <p className="run-address">Burgplatz, 40213 Düsseldorf</p>
+                <strong>{t("welcome.exampleMeetingPoint")}</strong>
+                <p>{t("welcome.exampleMeetingLabel")}</p>
+                <p className="run-address">{t("welcome.exampleMeetingAddress")}</p>
               </div>
             </div>
           </article>
@@ -315,8 +318,8 @@ export default function App() {
                   />
                 </div>
                 <div className="rundex-memento-copy">
-                  <strong>In your passport</strong>
-                  <p>Collected March 6.</p>
+                  <strong>{t("welcome.exampleMementoTitle")}</strong>
+                  <p>{t("welcome.exampleMementoCollected")}</p>
                 </div>
               </div>
             </div>
@@ -325,18 +328,18 @@ export default function App() {
       </section>
 
       <section className="welcome-clubs" id="meet-clubs" aria-labelledby="meet-clubs-heading" tabIndex={-1}>
-        <h2 id="meet-clubs-heading">Meet the clubs</h2>
-        {clubsLoadFailed ? <p role="alert">Couldn’t load the run clubs. Refresh the page to try again.</p> : null}
-        {!welcomeClubs && !clubsLoadFailed ? <p role="status">Loading run clubs…</p> : null}
+        <h2 id="meet-clubs-heading">{t("welcome.meetClubs")}</h2>
+        {clubsLoadFailed ? <p role="alert">{t("welcome.clubsLoadFailed")}</p> : null}
+        {!welcomeClubs && !clubsLoadFailed ? <p role="status">{t("welcome.loadingClubs")}</p> : null}
         {welcomeClubs && <WelcomeClubCarousel clubs={welcomeClubs} />}
       </section>
 
       <FaqSection />
 
-      <section className="last-call" aria-label="Get started">
-        <h2>Ready to make some tracks?</h2>
-        <p>Every club in the city, one passport. Let's see where your next run takes you.</p>
-        <a href="#passport-sign-in">Open my passport</a>
+      <section className="last-call" aria-label={t("welcome.getStartedLabel")}>
+        <h2>{t("welcome.lastCallTitle")}</h2>
+        <p>{t("welcome.lastCallText")}</p>
+        <a href="#passport-sign-in">{t("welcome.openPassport")}</a>
       </section>
 
         </>
@@ -348,6 +351,7 @@ export default function App() {
 }
 
 function WelcomeClubCarousel({ clubs }: { clubs: PublicClub[] }) {
+  const { t } = useI18n();
   const viewportId = useId();
   const viewport = useRef<HTMLDivElement>(null);
   const [loop, setLoop] = useState(false);
@@ -456,7 +460,7 @@ function WelcomeClubCarousel({ clubs }: { clubs: PublicClub[] }) {
           className="club-carousel-viewport"
           id={viewportId}
           role="group"
-          aria-label="Club carousel"
+          aria-label={t("welcome.clubCarouselLabel")}
           tabIndex={loop ? 0 : undefined}
           onFocusCapture={() => setPaused(true)}
           onPointerDown={() => setPaused(true)}
@@ -466,15 +470,15 @@ function WelcomeClubCarousel({ clubs }: { clubs: PublicClub[] }) {
       </div>
       {loop && (
         <div className="club-carousel-controls">
-          <button type="button" aria-label={paused ? "Play carousel" : "Pause carousel"} aria-controls={viewportId} onClick={() => setPaused(!paused)}>
+          <button type="button" aria-label={paused ? t("welcome.playCarousel") : t("welcome.pauseCarousel")} aria-controls={viewportId} onClick={() => setPaused(!paused)}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d={paused ? "m9 5 11 7-11 7Z" : "M9 5v14m6-14v14"} />
             </svg>
           </button>
-          <button type="button" className="club-carousel-prev" aria-label="Previous clubs" aria-controls={viewportId} onFocus={() => setPaused(true)} onClick={() => scrollClubs(-1)}>
+          <button type="button" className="club-carousel-prev" aria-label={t("welcome.previousClubs")} aria-controls={viewportId} onFocus={() => setPaused(true)} onClick={() => scrollClubs(-1)}>
             <Chevron />
           </button>
-          <button type="button" aria-label="Next clubs" aria-controls={viewportId} onFocus={() => setPaused(true)} onClick={() => scrollClubs(1)}>
+          <button type="button" aria-label={t("welcome.nextClubs")} aria-controls={viewportId} onFocus={() => setPaused(true)} onClick={() => scrollClubs(1)}>
             <Chevron />
           </button>
         </div>
@@ -494,9 +498,11 @@ function moveClubCarousel(element: HTMLDivElement, direction: -1 | 1) {
 
 /** FAQ accordion on the welcome page — native <details>, no JavaScript. */
 export function FaqSection() {
+  const { t } = useI18n();
+  const faqItems = useFaqItems();
   return (
     <section className="faq-section" id="faq" aria-labelledby="faq-heading">
-      <h2 id="faq-heading">Frequently asked questions</h2>
+      <h2 id="faq-heading">{t("faq.title")}</h2>
       <div className="faq-list">
         {faqItems.map((item) => (
           <details key={item.question} className="faq-item">

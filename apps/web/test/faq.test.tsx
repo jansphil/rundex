@@ -1,39 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { faqItems } from "../src/lib/faqItems";
 import { FaqSection } from "../src/App";
+import { I18nProvider } from "../src/i18n";
 
 // FAQ section on the welcome page: six static Q&As rendered as a native
 // <details>/<summary> accordion between "Meet the clubs" and the final CTA.
 
-describe("faqItems", () => {
-  it("has six question-and-answer pairs", () => {
-    expect(faqItems).toHaveLength(6);
-    for (const item of faqItems) {
-      expect(item.question).toBeTruthy();
-      expect(item.answer).toBeTruthy();
-    }
-  });
-
-  it("covers participation cost, sign-up, stamp collection, pace, completion, and prizes", () => {
-    const questions = faqItems.map((item) => item.question.toLowerCase());
-    expect(questions.some((q) => q.includes("free"))).toBe(true);
-    expect(questions.some((q) => q.includes("sign up"))).toBe(true);
-    expect(questions.some((q) => q.includes("stamp"))).toBe(true);
-    expect(questions.some((q) => q.includes("pace"))).toBe(true);
-    expect(questions.some((q) => q.includes("every club"))).toBe(true);
-    expect(questions.some((q) => q.includes("prize"))).toBe(true);
-  });
-});
+function render(element: React.ReactElement): string {
+  return renderToStaticMarkup(<I18nProvider initialLocale="en">{element}</I18nProvider>);
+}
 
 describe("FaqSection", () => {
   it("renders a heading and all six questions as collapsible details", () => {
-    const html = renderToStaticMarkup(<FaqSection />);
+    const html = render(<FaqSection />);
     expect(html).toContain("Frequently asked questions");
     expect(html).toContain('id="faq"');
-    for (const item of faqItems) {
-      expect(html).toContain(item.question);
-    }
     // Each Q&A is a native <details> with a <summary> — no JavaScript needed.
     const detailsCount = (html.match(/<details/g) ?? []).length;
     const summaryCount = (html.match(/<summary/g) ?? []).length;
@@ -48,8 +29,18 @@ describe("FaqSection", () => {
   });
 
   it("starts with all items closed", () => {
-    const html = renderToStaticMarkup(<FaqSection />);
+    const html = render(<FaqSection />);
     expect(html).not.toContain(" open");
     expect(html).not.toContain("open=");
+  });
+
+  it("renders German FAQ when locale is de", () => {
+    const html = renderToStaticMarkup(
+      <I18nProvider initialLocale="de">
+        <FaqSection />
+      </I18nProvider>
+    );
+    expect(html).toContain("Häufig gestellte Fragen");
+    expect(html).toContain("kostenlos");
   });
 });

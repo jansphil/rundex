@@ -3,11 +3,16 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ClubList, PublicClubDetail, RunDetail, parseDiscoveryRoute } from "../src/discovery/DiscoveryApp";
 import type { ClubDetail, PublicClub, PublicRun } from "../src/lib/api";
 import { timeWindow } from "../src/lib/text";
+import { I18nProvider } from "../src/i18n";
 
 // Discovery UI tests (ticket #6): the presentational lists/detail render the
 // seeded clubs and runs (title, club, time window, meeting point), and the
 // hash routes parse. Rendering is checked as static markup — the pages are
 // plain semantic HTML that renders on a phone-sized viewport.
+
+function render(element: React.ReactElement): string {
+  return renderToStaticMarkup(<I18nProvider initialLocale="en">{element}</I18nProvider>);
+}
 
 const clubs: PublicClub[] = [
   { id: "club-a", name: "Laufclub Rheinufer", description: "Morning runs along the Rhine.", logoUrl: null },
@@ -64,7 +69,7 @@ describe("time window", () => {
 
 describe("club list", () => {
   it("shows every club of the current edition, each linking to its detail page", () => {
-    const html = renderToStaticMarkup(<ClubList clubs={clubs} />);
+    const html = render(<ClubList clubs={clubs} />);
     expect(html).toContain("Laufclub Rheinufer");
     expect(html).toContain("Altstadt Runners");
     expect(html).toContain("Morning runs along the Rhine.");
@@ -82,7 +87,7 @@ describe("club detail", () => {
   };
 
   it("shows the club with its upcoming runs linking to the run detail", () => {
-    const html = renderToStaticMarkup(<PublicClubDetail detail={detail} />);
+    const html = render(<PublicClubDetail detail={detail} />);
     expect(html).toContain("Laufclub Rheinufer");
     expect(html).toContain("Morning runs along the Rhine.");
     expect(html).toContain("Morning run at the Rhine");
@@ -97,17 +102,17 @@ describe("club detail", () => {
       ...detail,
       club: { ...detail.club, websiteUrl: "https://www.paoburun.com/", instagramUrl: "https://www.instagram.com/paobu_running/" },
     };
-    const html = renderToStaticMarkup(<PublicClubDetail detail={withLinks} />);
+    const html = render(<PublicClubDetail detail={withLinks} />);
     expect(html).toContain('data-network="website"');
     expect(html).toContain('data-network="instagram"');
     expect(html).not.toContain('data-network="strava"');
-    expect(renderToStaticMarkup(<PublicClubDetail detail={detail} />)).not.toContain("social-links");
+    expect(render(<PublicClubDetail detail={detail} />)).not.toContain("social-links");
   });
 });
 
 describe("run detail", () => {
   it("shows the run time, date, and meeting point", () => {
-    const html = renderToStaticMarkup(<RunDetail run={runs[0]} />);
+    const html = render(<RunDetail run={runs[0]} />);
     expect(html).toContain("Morning run at the Rhine");
     expect(html).toContain("Laufclub Rheinufer");
     expect(html).toContain("2027-03-06");
