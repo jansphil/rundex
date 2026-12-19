@@ -326,7 +326,7 @@ export default function App() {
         </div>
       </section>
 
-      <section className="welcome-clubs" id="meet-clubs" aria-labelledby="meet-clubs-heading" tabIndex={-1}>
+      <section className="welcome-clubs bleed" id="meet-clubs" aria-labelledby="meet-clubs-heading" tabIndex={-1}>
         <h2 id="meet-clubs-heading">{t("welcome.meetClubs")}</h2>
         {clubsLoadFailed ? <p role="alert">{t("welcome.clubsLoadFailed")}</p> : null}
         {!welcomeClubs && !clubsLoadFailed ? <p role="status">{t("welcome.loadingClubs")}</p> : null}
