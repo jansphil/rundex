@@ -1,6 +1,6 @@
 // Footer from the rundex prototype design: the tagline on the left; a
-// text-only DE | EN language toggle and, when a runner session exists, a
-// footer-styled Log out action sit on the right.
+// text-only DE | EN language toggle and, when a runner or club session
+// exists, a footer-styled Log out action sit on the right.
 
 import { useI18n } from "./i18n";
 

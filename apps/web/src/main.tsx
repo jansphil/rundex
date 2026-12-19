@@ -1,9 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
-import ClubApp from "./club/ClubApp";
-import SiteFooter from "./SiteFooter";
-import SiteHeader from "./SiteHeader";
+import ClubWorkspace from "./club/ClubWorkspace";
 import { I18nProvider, detectLocale } from "./i18n";
 import "./style.css";
 
@@ -19,15 +17,7 @@ if (isClubWorkspace) {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <I18nProvider>
-      {isClubWorkspace ? (
-        <>
-          <SiteHeader />
-          <main>
-            <ClubApp />
-          </main>
-          <SiteFooter />
-        </>
-      ) : <App />}
+      {isClubWorkspace ? <ClubWorkspace /> : <App />}
     </I18nProvider>
   </StrictMode>
 );
