@@ -841,7 +841,10 @@ main {
 }
 
 .welcome-clubs {
-  padding-block: clamp(38px, 7vw, 72px);
+  background: var(--ink);
+  color: #fff;
+  margin: 0 -28px;
+  padding: clamp(38px, 7vw, 72px) 28px;
   scroll-margin-top: 78px;
 }
 
@@ -853,47 +856,9 @@ main {
   margin: 0 0 25px;
 }
 
-.club-carousel-controls {
-  display: flex;
-  justify-content: center;
-  margin-top: 6px;
-}
-
-.club-carousel-controls button[type="button"] {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  background: transparent;
-  border-radius: 50%;
-}
-
-.club-carousel-controls button::before,
-.club-carousel-controls svg {
-  grid-area: 1 / 1;
-}
-
-.club-carousel-controls button::before {
-  content: "";
-  width: 32px;
-  height: 32px;
-  background: var(--card-warm);
-  border-radius: 50%;
-}
-
-.club-carousel-controls button:hover::before {
-  background: var(--line-strong);
-}
-
-.club-carousel-controls svg {
-  width: 16px;
-  height: 16px;
-  color: currentColor;
-}
-
-.club-carousel-prev svg {
-  transform: rotate(180deg);
+/* Carousel fade on the burgundy welcome section. */
+.welcome-clubs .club-carousel-track.has-overflow::after {
+  background: linear-gradient(to right, transparent, var(--ink));
 }
 
 .club-carousel-track {
@@ -1729,9 +1694,7 @@ button[type="button"] {
 }
 
 .how-section {
-  background: var(--card-blush);
-  margin: 0 -28px;
-  padding: clamp(42px, 7vw, 72px) 28px;
+  padding-block: clamp(42px, 7vw, 72px);
 }
 
 .how-section > h2 {
@@ -2236,7 +2199,7 @@ button[type="button"] {
     gap: 18px;
   }
 
-  .how-section,
+  .welcome-clubs,
   .last-call {
     margin: 0 -18px;
     padding-left: 18px;

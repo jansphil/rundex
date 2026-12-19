@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { stampImpression } from "@rundex/domain";
 import { StampShape } from "./passport/StampShape";
 import DiscoveryApp, { ClubList, parseDiscoveryRoute, type DiscoveryRoute } from "./discovery/DiscoveryApp";
@@ -9,7 +9,6 @@ import { useFaqItems } from "./lib/faqItems";
 import { authMessage, editionHeading, editionStatusLabel, editionStatusText } from "./lib/text";
 import { useI18n } from "./i18n";
 import SiteHeader from "./SiteHeader";
-import { Chevron } from "./RunRow";
 import SiteFooter from "./SiteFooter";
 
 // Runner login/profile flow (ticket #3): request an email magic link, land
@@ -350,12 +349,12 @@ export default function App() {
   );
 }
 
+// Manual scroll only — no auto-advance, no buttons. The loop copies plus the
+// recenter logic below let the viewer scroll indefinitely in either direction.
 function WelcomeClubCarousel({ clubs }: { clubs: PublicClub[] }) {
   const { t } = useI18n();
-  const viewportId = useId();
   const viewport = useRef<HTMLDivElement>(null);
   const [loop, setLoop] = useState(false);
-  const [paused, setPaused] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
   useLayoutEffect(() => {
     const element = viewport.current;
@@ -403,53 +402,6 @@ function WelcomeClubCarousel({ clubs }: { clubs: PublicClub[] }) {
     };
   }, [clubs.length, loop]);
 
-  useEffect(() => {
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const pauseForReducedMotion = () => {
-      if (reducedMotion.matches) setPaused(true);
-    };
-    reducedMotion.addEventListener("change", pauseForReducedMotion);
-    return () => reducedMotion.removeEventListener("change", pauseForReducedMotion);
-  }, []);
-
-  useEffect(() => {
-    const element = viewport.current;
-    if (!element || !loop || paused) return;
-
-    let visible = false;
-    let timer: number | undefined;
-
-    function schedule() {
-      window.clearTimeout(timer);
-      if (visible && !document.hidden) timer = window.setTimeout(advance, 5000);
-    }
-
-    function advance() {
-      if (element && visible && !document.hidden && !element.closest(".club-carousel")?.matches(":hover")) {
-        moveClubCarousel(element, 1);
-      }
-      schedule();
-    }
-
-    const observer = new IntersectionObserver(([entry]) => {
-      visible = entry.intersectionRatio >= 0.25;
-      schedule();
-    }, { threshold: 0.25 });
-    observer.observe(element);
-    document.addEventListener("visibilitychange", schedule);
-
-    return () => {
-      observer.disconnect();
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", schedule);
-    };
-  }, [loop, paused]);
-
-  function scrollClubs(direction: -1 | 1) {
-    setPaused(true);
-    if (viewport.current) moveClubCarousel(viewport.current, direction);
-  }
-
   if (clubs.length === 0) return <ClubList clubs={clubs} />;
 
   return (
@@ -458,42 +410,15 @@ function WelcomeClubCarousel({ clubs }: { clubs: PublicClub[] }) {
         <div
           ref={viewport}
           className="club-carousel-viewport"
-          id={viewportId}
           role="group"
           aria-label={t("welcome.clubCarouselLabel")}
           tabIndex={loop ? 0 : undefined}
-          onFocusCapture={() => setPaused(true)}
-          onPointerDown={() => setPaused(true)}
         >
           <ClubList clubs={clubs} loop={loop} />
         </div>
       </div>
-      {loop && (
-        <div className="club-carousel-controls">
-          <button type="button" aria-label={paused ? t("welcome.playCarousel") : t("welcome.pauseCarousel")} aria-controls={viewportId} onClick={() => setPaused(!paused)}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d={paused ? "m9 5 11 7-11 7Z" : "M9 5v14m6-14v14"} />
-            </svg>
-          </button>
-          <button type="button" className="club-carousel-prev" aria-label={t("welcome.previousClubs")} aria-controls={viewportId} onFocus={() => setPaused(true)} onClick={() => scrollClubs(-1)}>
-            <Chevron />
-          </button>
-          <button type="button" aria-label={t("welcome.nextClubs")} aria-controls={viewportId} onFocus={() => setPaused(true)} onClick={() => scrollClubs(1)}>
-            <Chevron />
-          </button>
-        </div>
-      )}
     </div>
   );
-}
-
-function moveClubCarousel(element: HTMLDivElement, direction: -1 | 1) {
-  const first = element.querySelector("li");
-  const second = first?.nextElementSibling;
-  if (!first || !second) return;
-  const step = second.getBoundingClientRect().left - first.getBoundingClientRect().left;
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  element.scrollBy({ left: direction * step, behavior: reducedMotion ? "instant" : "smooth" });
 }
 
 /** FAQ accordion on the welcome page — native <details>, no JavaScript. */
