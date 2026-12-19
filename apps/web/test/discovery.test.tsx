@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ClubList, PublicClubDetail, RunDetail, parseDiscoveryRoute } from "../src/discovery/DiscoveryApp";
+import { ClubList, parseDiscoveryRoute } from "../src/discovery/DiscoveryApp";
+import { ClubDetailView } from "../src/ClubDetailView";
+import { RunDetailView } from "../src/RunDetailView";
 import type { ClubDetail, PublicClub, PublicRun } from "../src/lib/api";
 import { timeWindow } from "../src/lib/text";
 import { I18nProvider } from "../src/i18n";
@@ -9,6 +11,10 @@ import { I18nProvider } from "../src/i18n";
 // seeded clubs and runs (title, club, time window, meeting point), and the
 // hash routes parse. Rendering is checked as static markup — the pages are
 // plain semantic HTML that renders on a phone-sized viewport.
+//
+// Club and run detail pages share the same components as the logged-in
+// passport app (src/ClubDetailView.tsx, src/RunDetailView.tsx), configured
+// without the stamp memento and with discovery-style hash hrefs.
 
 function render(element: React.ReactElement): string {
   return renderToStaticMarkup(<I18nProvider initialLocale="en">{element}</I18nProvider>);
@@ -78,23 +84,32 @@ describe("club list", () => {
   });
 });
 
-describe("club detail", () => {
+describe("club detail (shared component, discovery context)", () => {
   const detail: ClubDetail = {
-    club: clubs[0],
+    club: { ...clubs[0], websiteUrl: undefined, stravaUrl: undefined, instagramUrl: undefined },
     edition: null,
     runs: [runs[0]],
     stamp: null,
   };
 
   it("shows the club with its upcoming runs linking to the run detail", () => {
-    const html = render(<PublicClubDetail detail={detail} />);
+    const html = render(
+      <ClubDetailView
+        detail={detail}
+        showMemento={false}
+        runHref={(run) => `#/runs/${encodeURIComponent(run.id)}`}
+      />
+    );
     expect(html).toContain("Laufclub Rheinufer");
     expect(html).toContain("Morning runs along the Rhine.");
     expect(html).toContain("Morning run at the Rhine");
     expect(html).toContain("07:00–09:00");
     expect(html).toContain("Rheinufer, Burgplatz");
     expect(html).toContain('href="#/runs/run-1"');
-    expect(html).toContain('href="#meet-clubs"');
+    // No stamp memento in the logged-out context.
+    expect(html).not.toContain("rundex-memento");
+    expect(html).not.toContain("In your passport");
+    expect(html).not.toContain("A stamp to discover");
   });
 
   it("shows the club's social links as an icon row when set, nothing when not", () => {
@@ -102,22 +117,44 @@ describe("club detail", () => {
       ...detail,
       club: { ...detail.club, websiteUrl: "https://www.paoburun.com/", instagramUrl: "https://www.instagram.com/paobu_running/" },
     };
-    const html = render(<PublicClubDetail detail={withLinks} />);
+    const html = render(
+      <ClubDetailView
+        detail={withLinks}
+        showMemento={false}
+        runHref={(run) => `#/runs/${encodeURIComponent(run.id)}`}
+      />
+    );
     expect(html).toContain('data-network="website"');
     expect(html).toContain('data-network="instagram"');
     expect(html).not.toContain('data-network="strava"');
-    expect(render(<PublicClubDetail detail={detail} />)).not.toContain("social-links");
+    const noLinks = render(
+      <ClubDetailView
+        detail={detail}
+        showMemento={false}
+        runHref={(run) => `#/runs/${encodeURIComponent(run.id)}`}
+      />
+    );
+    expect(noLinks).not.toContain("social-links");
   });
 });
 
-describe("run detail", () => {
+describe("run detail (shared component, discovery context)", () => {
   it("shows the run time, date, and meeting point", () => {
-    const html = render(<RunDetail run={runs[0]} />);
+    const html = render(
+      <RunDetailView
+        run={runs[0]}
+        clubHref={`#/clubs/${encodeURIComponent(runs[0].clubId)}`}
+      />
+    );
     expect(html).toContain("Morning run at the Rhine");
     expect(html).toContain("Laufclub Rheinufer");
-    expect(html).toContain("2027-03-06");
+    expect(html).toContain("Saturday, March 6, 2027");
     expect(html).toContain("07:00–09:00");
-    expect(html).toContain("Europe/Berlin");
     expect(html).toContain("Rheinufer, Burgplatz");
+    expect(html).toContain('href="#/clubs/club-a"');
+    // No stamp memento in the logged-out context.
+    expect(html).not.toContain("rundex-memento");
+    // No passport context href on the club link.
+    expect(html).not.toContain("from=runs");
   });
 });

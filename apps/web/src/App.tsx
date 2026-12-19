@@ -9,7 +9,7 @@ import { useFaqItems } from "./lib/faqItems";
 import { authMessage, editionHeading, editionStatusLabel, editionStatusText } from "./lib/text";
 import { useI18n } from "./i18n";
 import SiteHeader from "./SiteHeader";
-import { Chevron } from "./passport/RunsList";
+import { Chevron } from "./RunRow";
 import SiteFooter from "./SiteFooter";
 
 // Runner login/profile flow (ticket #3): request an email magic link, land

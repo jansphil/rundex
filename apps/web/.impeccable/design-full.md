@@ -224,4 +224,4 @@ Use the original club logo in identifying headers and discovery rows. Use its de
 - **Don't** use a collected impression as the generic club logo.
 - **Don't** apply the Passport shadow to ordinary list rows or detail sections.
 
-Implementation references are `@src/style.css`, `@src/App.tsx`, `@src/lib/rallySteps.ts`, `@src/passport/PassportHome.tsx`, `@src/passport/RunsList.tsx`, and `@src/passport/StampShape.tsx`.
+Implementation references are `@src/style.css`, `@src/App.tsx`, `@src/lib/rallySteps.ts`, `@src/passport/PassportHome.tsx`, `@src/RunRow.tsx`, `@src/ClubDetailView.tsx`, `@src/RunDetailView.tsx`, and `@src/passport/StampShape.tsx`.
