@@ -14,7 +14,8 @@ import { I18nProvider } from "../src/i18n";
 //
 // Club and run detail pages share the same components as the logged-in
 // passport app (src/ClubDetailView.tsx, src/RunDetailView.tsx), configured
-// without the stamp memento and with discovery-style hash hrefs.
+// without the stamp memento. Hash routes carry ?from= context for
+// bidirectional back navigation, same pattern as the passport app.
 
 function render(element: React.ReactElement): string {
   return renderToStaticMarkup(<I18nProvider initialLocale="en">{element}</I18nProvider>);
@@ -61,9 +62,18 @@ describe("hash routes", () => {
     expect(parseDiscoveryRoute("")).toEqual({ name: "home" });
     expect(parseDiscoveryRoute("#/")).toEqual({ name: "home" });
     expect(parseDiscoveryRoute("#/clubs")).toEqual({ name: "home" });
-    expect(parseDiscoveryRoute("#/clubs/club-a")).toEqual({ name: "club", id: "club-a" });
+    expect(parseDiscoveryRoute("#/clubs/club-a")).toEqual({ name: "club", id: "club-a", fromRun: undefined });
     expect(parseDiscoveryRoute("#/runs")).toEqual({ name: "home" });
-    expect(parseDiscoveryRoute("#/runs/run-1")).toEqual({ name: "run", id: "run-1" });
+    expect(parseDiscoveryRoute("#/runs/run-1")).toEqual({ name: "run", id: "run-1", fromClub: undefined });
+  });
+
+  it("parses ?from= context for bidirectional back navigation", () => {
+    expect(parseDiscoveryRoute("#/runs/run-1?from=clubs/club-a")).toEqual(
+      { name: "run", id: "run-1", fromClub: "club-a" }
+    );
+    expect(parseDiscoveryRoute("#/clubs/club-a?from=runs/run-1")).toEqual(
+      { name: "club", id: "club-a", fromRun: "run-1" }
+    );
   });
 });
 
@@ -92,12 +102,12 @@ describe("club detail (shared component, discovery context)", () => {
     stamp: null,
   };
 
-  it("shows the club with its upcoming runs linking to the run detail", () => {
+  it("shows the club with its upcoming runs linking to the run detail with club context", () => {
     const html = render(
       <ClubDetailView
         detail={detail}
         showMemento={false}
-        runHref={(run) => `#/runs/${encodeURIComponent(run.id)}`}
+        runHref={(run) => `#/runs/${encodeURIComponent(run.id)}?from=clubs/${encodeURIComponent(detail.club.id)}`}
       />
     );
     expect(html).toContain("Laufclub Rheinufer");
@@ -105,7 +115,8 @@ describe("club detail (shared component, discovery context)", () => {
     expect(html).toContain("Morning run at the Rhine");
     expect(html).toContain("07:00–09:00");
     expect(html).toContain("Rheinufer, Burgplatz");
-    expect(html).toContain('href="#/runs/run-1"');
+    // Run links carry ?from=clubs/:id so the run page can navigate back.
+    expect(html).toContain('href="#/runs/run-1?from=clubs/club-a"');
     // No stamp memento in the logged-out context.
     expect(html).not.toContain("rundex-memento");
     expect(html).not.toContain("In your passport");
@@ -121,7 +132,7 @@ describe("club detail (shared component, discovery context)", () => {
       <ClubDetailView
         detail={withLinks}
         showMemento={false}
-        runHref={(run) => `#/runs/${encodeURIComponent(run.id)}`}
+        runHref={(run) => `#/runs/${encodeURIComponent(run.id)}?from=clubs/${encodeURIComponent(detail.club.id)}`}
       />
     );
     expect(html).toContain('data-network="website"');
@@ -131,7 +142,7 @@ describe("club detail (shared component, discovery context)", () => {
       <ClubDetailView
         detail={detail}
         showMemento={false}
-        runHref={(run) => `#/runs/${encodeURIComponent(run.id)}`}
+        runHref={(run) => `#/runs/${encodeURIComponent(run.id)}?from=clubs/${encodeURIComponent(detail.club.id)}`}
       />
     );
     expect(noLinks).not.toContain("social-links");
@@ -143,7 +154,7 @@ describe("run detail (shared component, discovery context)", () => {
     const html = render(
       <RunDetailView
         run={runs[0]}
-        clubHref={`#/clubs/${encodeURIComponent(runs[0].clubId)}`}
+        clubHref={`#/clubs/${encodeURIComponent(runs[0].clubId)}?from=runs/${encodeURIComponent(runs[0].id)}`}
       />
     );
     expect(html).toContain("Morning run at the Rhine");
@@ -151,10 +162,9 @@ describe("run detail (shared component, discovery context)", () => {
     expect(html).toContain("Saturday, March 6, 2027");
     expect(html).toContain("07:00–09:00");
     expect(html).toContain("Rheinufer, Burgplatz");
-    expect(html).toContain('href="#/clubs/club-a"');
+    // Club link carries ?from=runs/:id so the club page can navigate back.
+    expect(html).toContain('href="#/clubs/club-a?from=runs/run-1"');
     // No stamp memento in the logged-out context.
     expect(html).not.toContain("rundex-memento");
-    // No passport context href on the club link.
-    expect(html).not.toContain("from=runs");
   });
 });

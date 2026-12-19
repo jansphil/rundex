@@ -10,17 +10,20 @@ import { RunDetailView } from "../RunDetailView";
 // Signed-out club and run detail routes. The club directory lives on the welcome page.
 // Club and run detail pages share the same presentational components as the
 // logged-in passport app (src/ClubDetailView.tsx, src/RunDetailView.tsx).
+// Hash routes carry ?from= context for bidirectional back navigation, same
+// pattern as the passport app: #/runs/:id?from=clubs/:clubId and
+// #/clubs/:id?from=runs/:runId.
 export type DiscoveryRoute =
-  | { name: "club"; id: string }
-  | { name: "run"; id: string }
+  | { name: "club"; id: string; fromRun?: string }
+  | { name: "run"; id: string; fromClub?: string }
   | { name: "home" };
 
 export function parseDiscoveryRoute(hash: string): DiscoveryRoute {
   const h = hash.replace(/^#\/?/, "");
-  const clubMatch = h.match(/^clubs\/([A-Za-z0-9-]+)$/);
-  if (clubMatch) return { name: "club", id: clubMatch[1] };
-  const runMatch = h.match(/^runs\/([A-Za-z0-9-]+)$/);
-  if (runMatch) return { name: "run", id: runMatch[1] };
+  const clubMatch = h.match(/^clubs\/([A-Za-z0-9-]+)(?:\?from=runs\/([A-Za-z0-9-]+))?$/);
+  if (clubMatch) return { name: "club", id: clubMatch[1], fromRun: clubMatch[2] };
+  const runMatch = h.match(/^runs\/([A-Za-z0-9-]+)(?:\?from=clubs\/([A-Za-z0-9-]+))?$/);
+  if (runMatch) return { name: "run", id: runMatch[1], fromClub: runMatch[2] };
   return { name: "home" };
 }
 
@@ -28,8 +31,8 @@ export default function DiscoveryApp({ route }: { route: DiscoveryRoute }) {
   return (
     <>
       <SiteHeader />
-      {route.name === "club" && <ClubDetailPage id={route.id} />}
-      {route.name === "run" && <RunDetailPage id={route.id} />}
+      {route.name === "club" && <ClubDetailPage id={route.id} fromRun={route.fromRun} />}
+      {route.name === "run" && <RunDetailPage id={route.id} fromClub={route.fromClub} />}
       <SiteFooter />
     </>
   );
@@ -85,7 +88,7 @@ function BackLink({ href, children }: { href: string; children: string }) {
   );
 }
 
-function ClubDetailPage({ id }: { id: string }) {
+function ClubDetailPage({ id, fromRun }: { id: string; fromRun?: string }) {
   const { t } = useI18n();
   const [detail, setDetail] = useState<ClubDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -101,21 +104,25 @@ function ClubDetailPage({ id }: { id: string }) {
 
   return (
     <main className="detail-main">
-      <BackLink href="#meet-clubs">{t("discovery.allClubs")}</BackLink>
+      <BackLink href={fromRun ? `#/runs/${encodeURIComponent(fromRun)}` : "#meet-clubs"}>
+        {fromRun ? t("clubDetail.backToRun") : t("discovery.allClubs")}
+      </BackLink>
       {error && <p role="alert">{error}</p>}
       {!detail && !error && <p>{t("common.loading")}</p>}
       {detail && (
         <ClubDetailView
           detail={detail}
           showMemento={false}
-          runHref={(run) => `#/runs/${encodeURIComponent(run.id)}`}
+          runHref={(run) =>
+            `#/runs/${encodeURIComponent(run.id)}?from=clubs/${encodeURIComponent(id)}`
+          }
         />
       )}
     </main>
   );
 }
 
-function RunDetailPage({ id }: { id: string }) {
+function RunDetailPage({ id, fromClub }: { id: string; fromClub?: string }) {
   const { t } = useI18n();
   const [run, setRun] = useState<PublicRun | null>(null);
   const [clubLogoUrl, setClubLogoUrl] = useState<string | null>(null);
@@ -147,14 +154,16 @@ function RunDetailPage({ id }: { id: string }) {
 
   return (
     <main className="detail-main">
-      <BackLink href="#meet-clubs">{t("discovery.allClubs")}</BackLink>
+      <BackLink href={fromClub ? `#/clubs/${encodeURIComponent(fromClub)}` : "#meet-clubs"}>
+        {fromClub ? (run?.clubName ?? t("clubDetail.backToClub")) : t("discovery.allClubs")}
+      </BackLink>
       {error && <p role="alert">{error}</p>}
       {!run && !error && <p>{t("common.loading")}</p>}
       {run && (
         <RunDetailView
           run={run}
           logoUrl={clubLogoUrl}
-          clubHref={`#/clubs/${encodeURIComponent(run.clubId)}`}
+          clubHref={`#/clubs/${encodeURIComponent(run.clubId)}?from=runs/${encodeURIComponent(run.id)}`}
         />
       )}
     </main>
