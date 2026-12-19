@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import {
   MAX_RUN_DESCRIPTION_LENGTH,
   MAX_RUN_DISTANCE_LENGTH,
@@ -8,38 +8,71 @@ import {
   validateRunPayload,
 } from "@rundex/domain";
 import { clubApi, publicApi, type Club, type Edition, type Run, type RunPayload } from "../lib/api";
+import { runDateParts, runWeekday, timeWindow } from "../lib/text";
+import { Chevron } from "../passport/RunsList";
 import { useI18n } from "../i18n";
 
 // Run Club area: shared username + password login, then create/edit/delete
-// the club's own runs. All times are local Europe/Berlin.
+// the club's own runs. The club session is owned by <ClubWorkspace /> so the
+// page footer can offer Log out; this component renders login or workspace.
+// All times are local Europe/Berlin.
 
 const emptyForm: RunPayload = { title: "", date: "", startTime: "", endTime: "", description: "", meetingPointLabel: "", meetingPointAddress: "", distance: "", pace: "" };
 
-export default function ClubApp() {
-  const { t } = useI18n();
-  const [club, setClub] = useState<Club | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+// The workspace is hash-routed so the list, create, and edit each get their
+// own page: #runs (or any unknown hash) is the list, #new the create form,
+// #edit/<id> the edit form. Browser back/forward works because the view
+// follows the hash.
+type ClubView = { name: "list" } | { name: "new" } | { name: "edit"; id: string };
 
-  useEffect(() => {
-    clubApi
-      .me()
-      .then((body) => setClub(body.club))
-      .catch(() => setClub(null))
-      .finally(() => setLoading(false));
-  }, []);
+function parseClubView(hash: string): ClubView {
+  const clean = hash.replace(/^#\/?/, "");
+  if (clean === "new") return { name: "new" };
+  const editMatch = clean.match(/^edit\/(.+)$/);
+  if (editMatch) {
+    try {
+      return { name: "edit", id: decodeURIComponent(editMatch[1]) };
+    } catch {
+      return { name: "list" };
+    }
+  }
+  return { name: "list" };
+}
 
-  const onLogout = async () => {
-    await clubApi.logout();
-    setClub(null);
+// The API stores ISO datetimes with offset; the form edits HH:MM local time.
+function formFromRun(run: Run): RunPayload {
+  return {
+    title: run.title,
+    date: run.date,
+    startTime: run.startTime.slice(11, 16),
+    endTime: run.endTime.slice(11, 16),
+    description: run.description ?? "",
+    meetingPointLabel: run.meetingPointLabel ?? "",
+    meetingPointAddress: run.meetingPointAddress ?? "",
+    distance: run.distance ?? "",
+    pace: run.pace ?? "",
   };
+}
 
+export default function ClubApp({
+  club,
+  loading,
+  error,
+  setError,
+  onLogin,
+}: {
+  club: Club | null;
+  loading: boolean;
+  error: string | null;
+  setError: (msg: string | null) => void;
+  onLogin: (club: Club) => void;
+}) {
+  const { t } = useI18n();
   if (loading) return <section aria-label={t("clubWorkspace.areaLabel")} className="club-app">{t("common.loading")}</section>;
   return (
     <section aria-label={t("clubWorkspace.areaLabel")} className="club-app">
-      {club && <p className="top-label">{t("clubWorkspace.topLabel")}</p>}
       {error && <p role="alert">{error}</p>}
-      {club ? <ClubRuns club={club} onLogout={onLogout} setError={setError} /> : <ClubLogin onLogin={setClub} setError={setError} />}
+      {club ? <ClubRuns club={club} setError={setError} /> : <ClubLogin onLogin={onLogin} setError={setError} />}
     </section>
   );
 }
@@ -104,15 +137,14 @@ function ClubLogin({ onLogin, setError }: { onLogin: (club: Club) => void; setEr
 
 function ClubRuns({
   club,
-  onLogout,
   setError,
 }: {
   club: Club;
-  onLogout: () => void;
   setError: (msg: string | null) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [runs, setRuns] = useState<Run[] | null>(null);
+  const [view, setView] = useState<ClubView>(() => parseClubView(window.location.hash));
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<RunPayload>(emptyForm);
   const [busy, setBusy] = useState(false);
@@ -136,26 +168,50 @@ function ClubRuns({
       .catch(() => setEdition(null));
   }, [refresh]);
 
-  const startCreate = () => {
-    setEditingId(null);
-    setForm(emptyForm);
+  // The view follows the hash so browser back/forward moves between pages.
+  useEffect(() => {
+    const onHashChange = () => setView(parseClubView(window.location.hash));
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
+  // Each page starts at the top, like a real navigation.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [view]);
+
+  // Row click / deep link / back-forward into #edit/<id>: populate the form
+  // from the loaded runs before paint (no empty-form flash); unknown ids
+  // bounce back to the list with an error.
+  useLayoutEffect(() => {
+    if (view.name !== "edit" || runs === null) return;
+    const run = runs.find((r) => r.id === view.id);
+    if (!run) {
+      setError(t("clubWorkspace.runNotFound"));
+      window.location.hash = "runs";
+      return;
+    }
+    if (editingId !== run.id) {
+      setEditingId(run.id);
+      setForm(formFromRun(run));
+    }
+  }, [view, runs, editingId, setError, t]);
+
+  const goToList = () => {
+    window.location.hash = "runs";
   };
 
-  const startEdit = (run: Run) => {
-    setEditingId(run.id);
-    // The API stores ISO datetimes with offset; the form edits HH:MM local time.
-    const toTime = (iso: string) => iso.slice(11, 16);
-    setForm({
-      title: run.title,
-      date: run.date,
-      startTime: toTime(run.startTime),
-      endTime: toTime(run.endTime),
-      description: run.description ?? "",
-      meetingPointLabel: run.meetingPointLabel ?? "",
-      meetingPointAddress: run.meetingPointAddress ?? "",
-      distance: run.distance ?? "",
-      pace: run.pace ?? "",
-    });
+  const openCreate = () => {
+    setEditingId(null);
+    setForm(emptyForm);
+    setError(null);
+    window.location.hash = "new";
+  };
+
+  const cancelForm = () => {
+    setEditingId(null);
+    setForm(emptyForm);
+    goToList();
   };
 
   const submit = async (event: React.FormEvent) => {
@@ -177,6 +233,7 @@ function ClubRuns({
       setEditingId(null);
       setForm(emptyForm);
       await refresh();
+      goToList();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("clubWorkspace.saveRunError"));
     } finally {
@@ -184,11 +241,17 @@ function ClubRuns({
     }
   };
 
-  const remove = async (run: Run) => {
+  // Delete lives on the edit page: remove the run being edited, then return
+  // to the list.
+  const removeEditing = async () => {
+    if (!editingId) return;
     setError(null);
     try {
-      await clubApi.deleteRun(run.id);
+      await clubApi.deleteRun(editingId);
+      setEditingId(null);
+      setForm(emptyForm);
       await refresh();
+      goToList();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("clubWorkspace.deleteRunError"));
     }
@@ -196,141 +259,192 @@ function ClubRuns({
 
   return (
     <div>
-      <div className="club-head">
-        <p>
-          {t("clubWorkspace.loggedInAs", { name: club.name, username: club.username })}
-        </p>
-        <button type="button" onClick={onLogout}>
-          {t("common.logOut")}
-        </button>
-      </div>
+      <header className="club-workspace-head">
+        <div>
+          <h1>{club.name}</h1>
+          <p className="club-signed-in">{t("clubWorkspace.signedInAs", { username: club.username })}</p>
+        </div>
+      </header>
 
-      <h3>{t("clubWorkspace.yourRuns")}</h3>
-      {runs === null ? (
-        <p>{t("clubWorkspace.loadingRuns")}</p>
-      ) : runs.length === 0 ? (
-        <p>{t("clubWorkspace.noRunsYet")}</p>
+      {view.name === "list" ? (
+        <section aria-labelledby="club-runs-heading">
+          <div className="club-section-head">
+            <h2 className="club-section-title" id="club-runs-heading">
+              {t("clubWorkspace.yourRuns")}
+            </h2>
+            <button type="button" className="club-new-run" onClick={openCreate}>
+              {t("clubWorkspace.newRun")}
+            </button>
+          </div>
+          {runs === null ? (
+            <p>{t("clubWorkspace.loadingRuns")}</p>
+          ) : runs.length === 0 ? (
+            <div className="club-empty">
+              <p>{t("clubWorkspace.noRunsYet")}</p>
+            </div>
+          ) : (
+            <ul className="runs-list club-runs-list" aria-label={t("clubDetail.runsOfClubLabel")}>
+              {runs.map((run) => {
+                // Runner-style link rows: the whole row opens the edit page.
+                // Date block, title, meeting point, "weekday, time · distance · pace".
+                const { month, day } = runDateParts(run.date, locale);
+                const details = [`${runWeekday(run.date, locale)}, ${timeWindow(run.startTime, run.endTime)}`];
+                if (run.distance) details.push(run.distance);
+                if (run.pace) details.push(run.pace);
+                return (
+                  <li key={run.id}>
+                    <a className="run-link" href={`#edit/${encodeURIComponent(run.id)}`}>
+                      <span className="run-date">
+                        <span>{month}</span>
+                        <strong>{day}</strong>
+                      </span>
+                      <div className="run-body">
+                        <h3>{run.title}</h3>
+                        {run.meetingPointLabel ? <span className="run-host">{run.meetingPointLabel}</span> : null}
+                        <p className="run-details">{details.join(" · ")}</p>
+                      </div>
+                      <Chevron />
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
       ) : (
-        <ul aria-label={t("clubDetail.runsOfClubLabel")}>
-          {runs.map((run) => (
-            <li key={run.id}>
-              <strong>{run.title}</strong> · {run.date}, {run.startTime.slice(11, 16)}–{run.endTime.slice(11, 16)}{" "}
-              {run.distance ? `· ${run.distance}` : ""}
-              {run.pace ? `· ${run.pace}` : ""}
-              {run.meetingPointLabel ? `· ${t("clubWorkspace.meetingPointPrefix")}: ${run.meetingPointLabel}` : ""}{" "}
-              <button type="button" onClick={() => startEdit(run)}>
-                {t("common.edit")}
-              </button>{" "}
-              <button type="button" onClick={() => void remove(run)}>
-                {t("common.delete")}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <h3>{editingId ? t("clubWorkspace.editRun") : t("clubWorkspace.createRun")}</h3>
-      <form onSubmit={submit} aria-label={editingId ? t("clubWorkspace.editRunLabel") : t("clubWorkspace.createRunLabel")}>
-        <label>
-          {t("clubWorkspace.titleLabel")}
-          <input
-            value={form.title}
-            onChange={(e) => setForm({ ...form, title: e.target.value })}
-            maxLength={MAX_RUN_TITLE_LENGTH}
-            required
-          />
-        </label>
-        <label>
-          {t("clubWorkspace.dateLabel")}
-          <input
-            type="date"
-            value={form.date}
-            onChange={(e) => setForm({ ...form, date: e.target.value })}
-            required
-          />
-        </label>
-        <label>
-          {t("clubWorkspace.startTimeLabel")}
-          <input
-            type="time"
-            value={form.startTime}
-            onChange={(e) => setForm({ ...form, startTime: e.target.value })}
-            required
-          />
-        </label>
-        <label>
-          {t("clubWorkspace.endTimeLabel")}
-          <input
-            type="time"
-            value={form.endTime}
-            onChange={(e) => setForm({ ...form, endTime: e.target.value })}
-            required
-          />
-        </label>
-        <label>
-          {t("clubWorkspace.descriptionLabel", { max: MAX_RUN_DESCRIPTION_LENGTH })}{" "}
-          <span aria-label={t("clubWorkspace.descriptionCountLabel")}>
-            {(form.description ?? "").length}/{MAX_RUN_DESCRIPTION_LENGTH}
-          </span>
-          <input
-            value={form.description ?? ""}
-            onChange={(e) => setForm({ ...form, description: e.target.value })}
-            placeholder={t("clubWorkspace.descriptionPlaceholder")}
-            maxLength={MAX_RUN_DESCRIPTION_LENGTH}
-          />
-        </label>
-        <label>
-          {t("clubWorkspace.meetingLabelLabel")}
-          <input
-            value={form.meetingPointLabel ?? ""}
-            onChange={(e) => setForm({ ...form, meetingPointLabel: e.target.value })}
-            placeholder={t("clubWorkspace.meetingLabelPlaceholder")}
-            maxLength={MAX_RUN_MEETING_POINT_LENGTH}
-          />
-        </label>
-        <label>
-          {t("clubWorkspace.meetingAddressLabel")}
-          <input
-            value={form.meetingPointAddress ?? ""}
-            onChange={(e) => setForm({ ...form, meetingPointAddress: e.target.value })}
-            placeholder={t("clubWorkspace.meetingAddressPlaceholder")}
-            maxLength={MAX_RUN_MEETING_POINT_LENGTH}
-          />
-        </label>
-        <label>
-          {t("clubWorkspace.distanceLabel")}
-          <input
-            value={form.distance ?? ""}
-            onChange={(e) => setForm({ ...form, distance: e.target.value })}
-            placeholder={t("clubWorkspace.distancePlaceholder")}
-            maxLength={MAX_RUN_DISTANCE_LENGTH}
-          />
-        </label>
-        <label>
-          {t("clubWorkspace.paceLabel")}
-          <input
-            value={form.pace ?? ""}
-            onChange={(e) => setForm({ ...form, pace: e.target.value })}
-            placeholder={t("clubWorkspace.pacePlaceholder")}
-            maxLength={MAX_RUN_PACE_LENGTH}
-          />
-        </label>
-        <button type="submit" disabled={busy}>
-          {busy ? t("clubWorkspace.saving") : editingId ? t("clubWorkspace.saveChanges") : t("clubWorkspace.createRunButton")}
-        </button>{" "}
-        {editingId && (
-          <button
-            type="button"
-            onClick={() => {
-              setEditingId(null);
-              setForm(emptyForm);
-            }}
-          >
-            {t("common.cancel")}
+        <section aria-labelledby="club-form-heading">
+          <button type="button" className="club-back" onClick={cancelForm}>
+            {t("clubWorkspace.backToRuns")}
           </button>
-        )}
-        {!editingId && <p>{t("clubWorkspace.qrTokenNote")}</p>}
-      </form>
+          <h2 className="club-section-title" id="club-form-heading">
+            {view.name === "edit" ? t("clubWorkspace.editRun") : t("clubWorkspace.createRun")}
+          </h2>
+          {view.name === "edit" && (runs === null || !runs.some((r) => r.id === view.id)) ? (
+            <p>{t("clubWorkspace.loadingRuns")}</p>
+          ) : (
+            <form
+              onSubmit={submit}
+              aria-label={view.name === "edit" ? t("clubWorkspace.editRunLabel") : t("clubWorkspace.createRunLabel")}
+              className="club-run-form"
+            >
+              <fieldset>
+                <legend>{t("clubWorkspace.groupRun")}</legend>
+                <label>
+                  {t("clubWorkspace.titleLabel")}
+                  <input
+                    value={form.title}
+                    onChange={(e) => setForm({ ...form, title: e.target.value })}
+                    maxLength={MAX_RUN_TITLE_LENGTH}
+                    required
+                  />
+                </label>
+                <label>
+                  {t("clubWorkspace.descriptionLabel", { max: MAX_RUN_DESCRIPTION_LENGTH })}{" "}
+                  <span className="char-count" aria-label={t("clubWorkspace.descriptionCountLabel")}>
+                    {(form.description ?? "").length}/{MAX_RUN_DESCRIPTION_LENGTH}
+                  </span>
+                  <input
+                    value={form.description ?? ""}
+                    onChange={(e) => setForm({ ...form, description: e.target.value })}
+                    placeholder={t("clubWorkspace.descriptionPlaceholder")}
+                    maxLength={MAX_RUN_DESCRIPTION_LENGTH}
+                  />
+                </label>
+              </fieldset>
+              <fieldset>
+                <legend>{t("clubWorkspace.groupWhen")}</legend>
+                <div className="club-field-row">
+                  <label>
+                    {t("clubWorkspace.dateLabel")}
+                    <input
+                      type="date"
+                      value={form.date}
+                      onChange={(e) => setForm({ ...form, date: e.target.value })}
+                      required
+                    />
+                  </label>
+                  <label>
+                    {t("clubWorkspace.startTimeLabel")}
+                    <input
+                      type="time"
+                      value={form.startTime}
+                      onChange={(e) => setForm({ ...form, startTime: e.target.value })}
+                      required
+                    />
+                  </label>
+                  <label>
+                    {t("clubWorkspace.endTimeLabel")}
+                    <input
+                      type="time"
+                      value={form.endTime}
+                      onChange={(e) => setForm({ ...form, endTime: e.target.value })}
+                      required
+                    />
+                  </label>
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend>{t("clubWorkspace.groupMeeting")}</legend>
+                <label>
+                  {t("clubWorkspace.meetingLabelLabel")}
+                  <input
+                    value={form.meetingPointLabel ?? ""}
+                    onChange={(e) => setForm({ ...form, meetingPointLabel: e.target.value })}
+                    placeholder={t("clubWorkspace.meetingLabelPlaceholder")}
+                    maxLength={MAX_RUN_MEETING_POINT_LENGTH}
+                  />
+                </label>
+                <label>
+                  {t("clubWorkspace.meetingAddressLabel")}
+                  <input
+                    value={form.meetingPointAddress ?? ""}
+                    onChange={(e) => setForm({ ...form, meetingPointAddress: e.target.value })}
+                    placeholder={t("clubWorkspace.meetingAddressPlaceholder")}
+                    maxLength={MAX_RUN_MEETING_POINT_LENGTH}
+                  />
+                </label>
+              </fieldset>
+              <fieldset>
+                <legend>{t("clubWorkspace.groupDetails")}</legend>
+                <div className="club-field-row club-field-row-2">
+                  <label>
+                    {t("clubWorkspace.distanceLabel")}
+                    <input
+                      value={form.distance ?? ""}
+                      onChange={(e) => setForm({ ...form, distance: e.target.value })}
+                      placeholder={t("clubWorkspace.distancePlaceholder")}
+                      maxLength={MAX_RUN_DISTANCE_LENGTH}
+                    />
+                  </label>
+                  <label>
+                    {t("clubWorkspace.paceLabel")}
+                    <input
+                      value={form.pace ?? ""}
+                      onChange={(e) => setForm({ ...form, pace: e.target.value })}
+                      placeholder={t("clubWorkspace.pacePlaceholder")}
+                      maxLength={MAX_RUN_PACE_LENGTH}
+                    />
+                  </label>
+                </div>
+              </fieldset>
+              <div className="club-form-actions">
+                <button type="submit" disabled={busy}>
+                  {busy ? t("clubWorkspace.saving") : view.name === "edit" ? t("clubWorkspace.saveChanges") : t("clubWorkspace.createRunButton")}
+                </button>
+                <button type="button" onClick={cancelForm}>
+                  {t("common.cancel")}
+                </button>
+                {view.name === "edit" && (
+                  <button type="button" className="club-delete club-delete-page" onClick={() => void removeEditing()}>
+                    {t("common.delete")}
+                  </button>
+                )}
+              </div>
+              {view.name === "new" && <p className="club-form-note">{t("clubWorkspace.qrTokenNote")}</p>}
+            </form>
+          )}
+        </section>
+      )}
     </div>
   );
 }

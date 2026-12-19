@@ -1116,15 +1116,6 @@ button[type="button"] {
 
 /* --- Club workspace --- */
 
-.club-app h2 {
-  font-size: 30px;
-  font-weight: 900;
-}
-
-.club-app h3 {
-  font-size: 20px;
-}
-
 .club-app table {
   width: 100%;
   border-collapse: collapse;
@@ -2042,43 +2033,185 @@ button[type="button"] {
   color: var(--muted);
 }
 
-.club-app .club-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-  margin-bottom: 24px;
-}
-
-.club-app ul[aria-label="Runs of this club"] {
-  list-style: none;
-  margin: 0 0 28px;
-  padding: 0;
-  background: var(--card);
-  border-radius: var(--radius);
-  overflow: hidden;
-}
-
-.club-app ul[aria-label="Runs of this club"] li {
-  margin: 0;
-  padding: 18px 22px;
-  border-bottom: 1px solid var(--line);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.club-app ul[aria-label="Runs of this club"] li:last-child {
-  border-bottom: 0;
-}
-
+/* Shared card frame for the workspace forms (login + run editor). */
 .club-app form[aria-label] {
   background: var(--card);
   border-radius: var(--radius);
   padding: 24px 28px;
   margin-bottom: 20px;
+}
+
+/* Error banner (login and workspace share the ClubApp-level alert). */
+.club-app p[role="alert"] {
+  background: var(--blush);
+  color: var(--ink-deep);
+  border-radius: 9px;
+  padding: 12px 16px;
+  font-weight: 700;
+  margin: 0 0 20px;
+}
+
+/* Workspace header: club name as the page title, session + logout beside it. */
+.club-workspace-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 32px;
+}
+
+.club-workspace-head h1 {
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  margin: 0 0 6px;
+}
+
+.club-signed-in {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 0;
+}
+
+.club-section-title {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin: 0 0 14px;
+}
+
+.club-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.club-section-head .club-section-title {
+  margin: 0;
+}
+
+/* Primary create action of the list page. */
+.club-app .club-new-run {
+  background: var(--ink);
+  color: #fff;
+  font-weight: 800;
+  padding: 10px 18px;
+}
+
+.club-app .club-new-run:hover {
+  background: var(--ink-deep);
+}
+
+/* Quiet page-level back action above the form heading. */
+.club-app .club-back {
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 14px;
+}
+
+.club-app .club-back:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Runs list: runner-style link rows via the shared .runs-list / .run-link
+   patterns; this class only adds the section spacing. */
+.runs-list.club-runs-list {
+  margin: 0 0 36px;
+}
+
+/* Delete stays quiet until hover; it lives on the edit page. */
+.club-app .club-delete {
+  background: transparent;
+  color: var(--muted);
+}
+
+.club-app .club-delete:hover {
+  background: var(--blush);
+  color: var(--ink-deep);
+}
+
+/* On the edit page, Delete sits apart from Save/Cancel at the row's end. */
+.club-app .club-delete-page {
+  margin-left: auto;
+}
+
+.club-empty {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 24px 28px;
+  margin: 0 0 36px;
+  color: var(--muted);
+}
+
+.club-empty p {
+  margin: 0;
+}
+
+/* Run editor: four labeled groups; short fields share a row. */
+.club-run-form fieldset {
+  border: 0;
+  margin: 0 0 22px;
+  padding: 0;
+  min-width: 0;
+}
+
+.club-run-form legend {
+  padding: 0;
+  margin-bottom: 12px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.club-run-form input {
+  max-width: none;
+}
+
+.club-field-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 16px;
+}
+
+.club-field-row-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.club-run-form .char-count {
+  float: right;
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 13px;
+}
+
+.club-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.club-form-note {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 14px 0 0;
+}
+
+@media (max-width: 720px) {
+  .club-field-row,
+  .club-field-row-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* --- Responsive additions --- */
@@ -2311,15 +2444,7 @@ button[type="button"] {
   opacity: 1;
 }
 
-/* --- Club workspace: split login + workspace label (runclub admin design) --- */
-
-.club-app .top-label {
-  color: var(--ink);
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  margin: 0 0 20px;
-}
+/* --- Club workspace: split login (runclub admin design) --- */
 
 .club-login {
   display: grid;
