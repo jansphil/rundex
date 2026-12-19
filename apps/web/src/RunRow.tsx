@@ -1,8 +1,9 @@
-import type { PublicRun } from "../lib/api";
-import { runDateParts, runWeekday, timeWindow } from "../lib/text";
-import { useI18n } from "../i18n";
+import type { PublicRun } from "./lib/api";
+import { runDateParts, runWeekday, timeWindow } from "./lib/text";
+import { useI18n } from "./i18n";
 
-// Upcoming-run rows in the prototype format (logos.js renderRuns): a date
+// Shared upcoming-run rows, used by both the passport (logged-in) and
+// discovery (logged-out) apps. Prototype format (logos.js renderRuns): a date
 // block, the run title, the hosting club · meeting point, and a details line
 // "weekday, time · distance · pace". Rows link to the run detail page via
 // their hash href.

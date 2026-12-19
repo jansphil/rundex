@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PassportHome } from "../src/passport/PassportHome";
-import { RunsList } from "../src/passport/RunsList";
-import { ClubDetailView } from "../src/passport/ClubDetail";
-import { RunDetailView } from "../src/passport/RunDetail";
+import { RunsList } from "../src/RunRow";
+import { ClubDetailView } from "../src/ClubDetailView";
+import { RunDetailView } from "../src/RunDetailView";
 import { parsePassportRoute } from "../src/passport/PassportApp";
 import type { ClubDetail, PassportBody, PublicRun } from "../src/lib/api";
 import { I18nProvider } from "../src/i18n";

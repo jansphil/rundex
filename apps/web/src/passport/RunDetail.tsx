@@ -1,78 +1,9 @@
 import { useEffect, useState } from "react";
 import type { StampImpression } from "@rundex/domain";
 import { passportApi, publicApi, type ClubDetail, type PassportClub, type PublicRun } from "../lib/api";
-import { appleMapsUrl, googleMapsUrl, mapQuery, runLongDate, timeWindow } from "../lib/text";
 import { useI18n } from "../i18n";
-import { StampMemento, type StampMementoData } from "./StampMemento";
-
-export function RunDetailView({ run, memento, passportIndex }: {
-  run: PublicRun;
-  memento?: StampMementoData;
-  passportIndex?: number;
-}) {
-  const { t, locale } = useI18n();
-  return (
-    <article className="passport-run-detail" aria-label={t("runDetail.runLabel", { title: run.title })}>
-      <div className="run-hero">
-        {memento?.logoUrl ? <img src={memento.logoUrl} alt="" className="club-logo vivid" /> : null}
-        <div>
-          <h1>{run.title}</h1>
-          <p className="club-name">
-            {t("runDetail.byPreposition")}{" "}
-            <a className="host-link" href={`#/clubs/${encodeURIComponent(run.clubId)}?from=runs/${encodeURIComponent(run.id)}`}>
-              {run.clubName}
-            </a>
-          </p>
-        </div>
-      </div>
-      <div className="run-layout">
-        <section aria-label={t("runDetail.infoLabel")}>
-          <p className="date-line">
-            <time dateTime={run.date}>{runLongDate(run.date, locale)}</time>{" "}
-            <span className="run-time">{timeWindow(run.startTime, run.endTime)}</span>
-          </p>
-          {run.description && <p className="run-description">{run.description}</p>}
-          {(run.distance || run.pace) && (
-            <dl className="facts">
-              {run.distance && (
-                <div className="fact">
-                  <dt className="label">{t("common.distance")}</dt>
-                  <dd className="value">{run.distance}</dd>
-                </div>
-              )}
-              {run.pace && (
-                <div className="fact">
-                  <dt className="label">{t("common.pace")}</dt>
-                  <dd className="value">{run.pace}</dd>
-                </div>
-              )}
-            </dl>
-          )}
-        </section>
-        {(run.meetingPointLabel || run.meetingPointAddress) && (
-          <section className="run-meeting" aria-label={t("runDetail.meetingPointLabel")}>
-            <h2>{t("common.meetingPoint")}</h2>
-            {run.meetingPointLabel && (
-              <p>
-                <strong>{run.meetingPointLabel}</strong>
-              </p>
-            )}
-            {run.meetingPointAddress && <p className="run-address">{run.meetingPointAddress}</p>}
-            <div className="run-map-links">
-              <a href={googleMapsUrl(mapQuery(run.meetingPointAddress, run.meetingPointLabel))} target="_blank" rel="noopener noreferrer">
-                {t("runDetail.openGoogleMaps")}
-              </a>
-              <a href={appleMapsUrl(mapQuery(run.meetingPointAddress, run.meetingPointLabel))} target="_blank" rel="noopener noreferrer">
-                {t("runDetail.openAppleMaps")}
-              </a>
-            </div>
-          </section>
-        )}
-      </div>
-      {memento && <StampMemento {...memento} passportIndex={passportIndex} />}
-    </article>
-  );
-}
+import { RunDetailView } from "../RunDetailView";
+import type { StampMementoData } from "./StampMemento";
 
 export default function RunDetail({
   runId,
@@ -144,7 +75,14 @@ export default function RunDetail({
       </p>
       {error && <p role="alert">{error}</p>}
       {!run && !error && <p>{t("common.loading")}</p>}
-      {run && <RunDetailView run={run} memento={memento} passportIndex={passportIndex ?? undefined} />}
+      {run && (
+        <RunDetailView
+          run={run}
+          logoUrl={club?.logoUrl}
+          memento={memento}
+          passportIndex={passportIndex ?? undefined}
+        />
+      )}
     </main>
   );
 }

@@ -3,7 +3,7 @@ import { passportApi, publicApi, type PassportBody, type PublicClub, type Public
 import { runShortDate } from "../lib/text";
 import { useI18n } from "../i18n";
 import { PassportHome } from "./PassportHome";
-import { RunsList } from "./RunsList";
+import { RunsList } from "../RunRow";
 import ClubDetail from "./ClubDetail";
 import RunDetail from "./RunDetail";
 
