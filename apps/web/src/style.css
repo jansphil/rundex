@@ -841,7 +841,10 @@ main {
 }
 
 .welcome-clubs {
-  padding-block: clamp(38px, 7vw, 72px);
+  background: var(--ink);
+  color: #fff;
+  margin: 0 -28px;
+  padding: clamp(38px, 7vw, 72px) 28px;
   scroll-margin-top: 78px;
 }
 
@@ -851,6 +854,19 @@ main {
   letter-spacing: -0.04em;
   font-weight: 900;
   margin: 0 0 25px;
+}
+
+/* Carousel on the burgundy welcome section: fade and controls adapt. */
+.welcome-clubs .club-carousel-track.has-overflow::after {
+  background: linear-gradient(to right, transparent, var(--ink));
+}
+
+.welcome-clubs .club-carousel-controls button::before {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.welcome-clubs .club-carousel-controls button:hover::before {
+  background: rgba(255, 255, 255, 0.28);
 }
 
 .club-carousel-controls {
@@ -1738,9 +1754,7 @@ button[type="button"] {
 }
 
 .how-section {
-  background: var(--card-blush);
-  margin: 0 -28px;
-  padding: clamp(42px, 7vw, 72px) 28px;
+  padding-block: clamp(42px, 7vw, 72px);
 }
 
 .how-section > h2 {
@@ -2103,7 +2117,7 @@ button[type="button"] {
     gap: 18px;
   }
 
-  .how-section,
+  .welcome-clubs,
   .last-call {
     margin: 0 -18px;
     padding-left: 18px;
