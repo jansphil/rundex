@@ -9,7 +9,16 @@ export default function SiteHeader() {
 
   return (
     <header className="site-header">
-      <a className="skip-link" href="#main-content">
+      <a
+        className="skip-link"
+        href="#main-content"
+        onClick={(e) => {
+          // Hash-routed app: a raw hash href would reset the route and throw
+          // the user back to the welcome page (code review, F12).
+          e.preventDefault();
+          document.getElementById("main-content")?.focus();
+        }}
+      >
         {t("header.skipToContent")}
       </a>
       <a className="rundex-brand" href="/#/" aria-label={t("header.homeLabel")}>

@@ -107,7 +107,7 @@ function ClubDetailPage({ id, fromRun }: { id: string; fromRun?: string }) {
   }, [id, t]);
 
   return (
-    <main className="detail-main" id="main-content">
+    <main className="detail-main" id="main-content" tabIndex={-1}>
       <BackLink href={fromRun ? `#/runs/${encodeURIComponent(fromRun)}` : "#meet-clubs"}>
         {fromRun ? t("clubDetail.backToRun") : t("discovery.allClubs")}
       </BackLink>
@@ -157,7 +157,7 @@ function RunDetailPage({ id, fromClub }: { id: string; fromClub?: string }) {
   }, [id, t]);
 
   return (
-    <main className="detail-main" id="main-content">
+    <main className="detail-main" id="main-content" tabIndex={-1}>
       <BackLink href={fromClub ? `#/clubs/${encodeURIComponent(fromClub)}` : "#meet-clubs"}>
         {fromClub ? (run?.clubName ?? t("clubDetail.backToClub")) : t("discovery.allClubs")}
       </BackLink>

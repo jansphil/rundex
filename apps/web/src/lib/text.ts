@@ -1,4 +1,4 @@
-import type { Edition, EditionStatus } from "@rundex/domain";
+import { EMAIL_PATTERN, type Edition, type EditionStatus } from "@rundex/domain";
 import { useI18n } from "../i18n";
 
 // All user-facing date formatting and UI copy helpers. Date functions take an
@@ -125,11 +125,13 @@ export function safeExternalUrl(url: string | null | undefined): string | null {
 /**
  * Signup email validation (critique F10): localized inline errors replace the
  * browser-native validation bubbles, which arrive in the browser's locale.
+ * Returns the i18n message key for the problem, or null when the address is
+ * well-formed. The shape check is the domain's shared EMAIL_PATTERN.
  */
-export function validateEmail(email: string): "required" | "invalid" | null {
+export function validateEmail(email: string): "auth.emailRequired" | "auth.emailInvalid" | null {
   const trimmed = email.trim();
-  if (!trimmed) return "required";
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed) ? null : "invalid";
+  if (!trimmed) return "auth.emailRequired";
+  return EMAIL_PATTERN.test(trimmed) ? null : "auth.emailInvalid";
 }
 
 /**

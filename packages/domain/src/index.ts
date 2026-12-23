@@ -17,6 +17,10 @@ export {
   type RunPayloadResult,
 } from "./run";
 
+// --- Runner signup email (critique F10) ---
+/** Shared email shape check so client and worker validation cannot drift apart. */
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 // --- Scan-to-stamp (ticket #5) ---
 
 /** The five distinct result screens of a QR scan (GET /scan/<token>). */

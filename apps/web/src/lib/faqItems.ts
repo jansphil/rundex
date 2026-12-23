@@ -5,7 +5,7 @@ import { useI18n } from "../i18n";
  * Grouped into two labeled clusters of at most four questions each
  * (critique F15): "Joining" (free / sign up / pace) and "Stamps & prizes".
  */
-export function useFaqItems() {
+export function useFaqGroups() {
   const { t } = useI18n();
   const item = (n: number) => ({ question: t(`faq.item${n}Question`), answer: t(`faq.item${n}Answer`) });
   return [

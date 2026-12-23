@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import stylesheet from "../src/style.css?raw";
 import { tagline, editionHeading, editionStatusLabel, editionStatusText, authMessage, validateEmail, clubDescription } from "../src/lib/text";
 
 describe("placeholder UI text", () => {
@@ -49,20 +50,28 @@ describe("edition lifecycle labels (ticket #9)", () => {
 
 describe("signup email validation (critique F10)", () => {
   it("requires an email address", () => {
-    expect(validateEmail("")).toBe("required");
-    expect(validateEmail("   ")).toBe("required");
+    expect(validateEmail("")).toBe("auth.emailRequired");
+    expect(validateEmail("   ")).toBe("auth.emailRequired");
   });
 
   it("rejects malformed addresses", () => {
-    expect(validateEmail("not-an-email")).toBe("invalid");
-    expect(validateEmail("a@b")).toBe("invalid");
-    expect(validateEmail("a b@example.com")).toBe("invalid");
-    expect(validateEmail("runner@example")).toBe("invalid");
+    expect(validateEmail("not-an-email")).toBe("auth.emailInvalid");
+    expect(validateEmail("a@b")).toBe("auth.emailInvalid");
+    expect(validateEmail("a b@example.com")).toBe("auth.emailInvalid");
+    expect(validateEmail("runner@example")).toBe("auth.emailInvalid");
   });
 
   it("accepts a well-formed address", () => {
     expect(validateEmail("runner@example.com")).toBeNull();
     expect(validateEmail("  runner@example.com  ")).toBeNull();
+  });
+});
+
+describe("club card contrast guard (critique F1 regression check)", () => {
+  it("declares an explicit text color on .club-row so names never inherit a dark section's white", () => {
+    const block = stylesheet.match(/\.club-row\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(block).toContain("color: var(--text)");
+    expect(block).not.toContain("color: inherit");
   });
 });
 

@@ -5,7 +5,7 @@ import DiscoveryApp, { ClubList, parseDiscoveryRoute, type DiscoveryRoute } from
 import PassportApp from "./passport/PassportApp";
 import { publicApi, runnerApi, type Edition, type Me, type PublicClub } from "./lib/api";
 import { useRallySteps } from "./lib/rallySteps";
-import { useFaqItems } from "./lib/faqItems";
+import { useFaqGroups } from "./lib/faqItems";
 import { authMessage, editionHeading, editionStatusLabel, editionStatusText, validateEmail } from "./lib/text";
 import { useI18n } from "./i18n";
 import SiteHeader from "./SiteHeader";
@@ -113,7 +113,7 @@ export default function App() {
     // Localized inline validation instead of browser-native bubbles (critique F10).
     const problem = validateEmail(email);
     if (problem) {
-      setFieldError(t(problem === "required" ? "auth.emailRequired" : "auth.emailInvalid"));
+      setFieldError(t(problem));
       setError(null);
       return;
     }
@@ -201,7 +201,7 @@ export default function App() {
   return (
     <>
       <SiteHeader />
-      <main className="welcome-main" id="main-content">
+      <main className="welcome-main" id="main-content" tabIndex={-1}>
       {view === "loading" && <p>{t("common.loading")}</p>}
 
       {view === "login" && (
@@ -267,7 +267,7 @@ export default function App() {
                     }}
                     placeholder="you@example.com"
                   />
-                  <button type="submit" disabled={busy}>{busy ? t("auth.sendingLink") : t("auth.emailMeLink")}</button>
+                  <button type="submit" disabled={busy}>{busy ? t("auth.sendingLink") : t("welcome.signUpCta")}</button>
                 </div>
                 {fieldError && <p className="signup-feedback" role="alert" id="signup-error">{fieldError}</p>}
                 {error && <p className="signup-feedback" role="alert">{error}</p>}
@@ -361,7 +361,7 @@ export default function App() {
       <section className="last-call bleed" aria-label={t("welcome.getStartedLabel")}>
         <h2>{t("welcome.lastCallTitle")}</h2>
         <p>{t("welcome.lastCallText")}</p>
-        <a href="#passport-sign-in" onClick={focusSignup}>{t("welcome.openPassport")}</a>
+        <a href="#passport-sign-in" onClick={focusSignup}>{t("welcome.signUpCta")}</a>
       </section>
 
         </>
@@ -447,7 +447,7 @@ function WelcomeClubCarousel({ clubs }: { clubs: PublicClub[] }) {
 /** FAQ accordion on the welcome page — native <details>, no JavaScript. */
 export function FaqSection() {
   const { t } = useI18n();
-  const faqGroups = useFaqItems();
+  const faqGroups = useFaqGroups();
   return (
     <section className="faq-section" id="faq" aria-labelledby="faq-heading">
       <h2 id="faq-heading">{t("faq.title")}</h2>

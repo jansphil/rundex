@@ -162,7 +162,7 @@ export default function PassportApp({ collectedClubId }: { collectedClubId: stri
     );
 
   return (
-    <main id="main-content">
+    <main id="main-content" tabIndex={-1}>
       {passportError && <p role="alert">{passportError}</p>}
 
       {effectivePassport && (

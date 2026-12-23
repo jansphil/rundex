@@ -2,7 +2,7 @@
 // session tokens in an HttpOnly cookie backed by a D1 sessions row.
 // Vocabulary follows GLOSSARY.md; TTLs and validity rules live in @rundex/domain.
 
-import { MAGIC_LINK_TTL_MS, SESSION_TTL_MS, magicLinkStatus } from "@rundex/domain";
+import { EMAIL_PATTERN, MAGIC_LINK_TTL_MS, SESSION_TTL_MS, magicLinkStatus } from "@rundex/domain";
 import {
   createMagicLink,
   createSession,
@@ -28,7 +28,6 @@ export interface AuthEnv {
 }
 
 export const SESSION_COOKIE = "rundex_session";
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DISPLAY_NAME_MAX = 50;
 /** QR scan tokens are URL-safe random hex; shared with the /scan/<token> route. */
 export const SCAN_TOKEN_RE = /^[A-Za-z0-9_-]{1,128}$/;
