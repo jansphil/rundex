@@ -6,7 +6,7 @@ import PassportApp from "./passport/PassportApp";
 import { publicApi, runnerApi, type Edition, type Me, type PublicClub } from "./lib/api";
 import { useRallySteps } from "./lib/rallySteps";
 import { useFaqItems } from "./lib/faqItems";
-import { authMessage, editionHeading, editionStatusLabel, editionStatusText } from "./lib/text";
+import { authMessage, editionHeading, editionStatusLabel, editionStatusText, validateEmail } from "./lib/text";
 import { useI18n } from "./i18n";
 import SiteHeader from "./SiteHeader";
 import SiteFooter from "./SiteFooter";
@@ -46,6 +46,7 @@ export default function App() {
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [devMagicLink, setDevMagicLink] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const emailInput = useRef<HTMLInputElement>(null);
   const inboxHeading = useRef<HTMLHeadingElement>(null);
@@ -109,6 +110,14 @@ export default function App() {
 
   async function requestMagicLink(e: React.FormEvent) {
     e.preventDefault();
+    // Localized inline validation instead of browser-native bubbles (critique F10).
+    const problem = validateEmail(email);
+    if (problem) {
+      setFieldError(t(problem === "required" ? "auth.emailRequired" : "auth.emailInvalid"));
+      setError(null);
+      return;
+    }
+    setFieldError(null);
     setBusy(true);
     setNotice(null);
     setError(null);
@@ -153,6 +162,14 @@ export default function App() {
     window.requestAnimationFrame(() => emailInput.current?.focus());
   }
 
+  // Last-call CTA: scroll to the form (CSS smooth scroll, reduced-motion aware)
+  // and put the cursor in the email field (critique F4).
+  function focusSignup(e: React.MouseEvent<HTMLAnchorElement>) {
+    e.preventDefault();
+    document.getElementById("passport-sign-in")?.scrollIntoView();
+    emailInput.current?.focus({ preventScroll: true });
+  }
+
   // Logged in: the runner-facing Passport app (spec issue #18) owns every
   // route — Passport home, Runs/Camera/Profile tabs, club and stamp detail.
   if (view === "profile" && profile) {
@@ -184,7 +201,7 @@ export default function App() {
   return (
     <>
       <SiteHeader />
-      <main className="welcome-main">
+      <main className="welcome-main" id="main-content">
       {view === "loading" && <p>{t("common.loading")}</p>}
 
       {view === "login" && (
@@ -197,13 +214,13 @@ export default function App() {
             <em>{t("welcome.heroTitleEm")}</em>
           </h1>
           <p className="hero-lede">{t("welcome.heroLede")}</p>
-          <p className="hero-intro">
-            {t("welcome.heroIntro")}
-          </p>
           {edition && (
             <div className="hero-edition" data-edition-status={edition.status}>
               <p>{editionHeading(edition, locale)} · <strong>{editionStatusLabel(edition.status, locale)}</strong></p>
-              {edition.status !== "active" && <p>{editionStatusText(edition.status, locale)}</p>}
+              {edition.status === "upcoming" && welcomeClubs && (
+                <p>{t("welcome.editionEarlySignup", { count: welcomeClubs.length })}</p>
+              )}
+              {edition.status === "ended" && <p>{editionStatusText(edition.status, locale)}</p>}
             </div>
           )}
           <div className="signup" id="passport-sign-in" tabIndex={-1}>
@@ -226,7 +243,7 @@ export default function App() {
                 <button className="signup-link" type="button" onClick={changeEmail}>{t("auth.differentEmail")}</button>
               </section>
             ) : (
-              <form onSubmit={requestMagicLink} aria-label={t("welcome.openPassportLabel")}>
+              <form onSubmit={requestMagicLink} aria-label={t("welcome.openPassportLabel")} noValidate>
                 {notice && <p className="signup-feedback" role="status">{notice}</p>}
                 <label htmlFor="email">{t("auth.emailLabel")}</label>
                 <p className="signup-hint" id="signup-help">
@@ -240,15 +257,21 @@ export default function App() {
                     id="email"
                     type="email"
                     autoComplete="email"
-                    aria-describedby="signup-help"
+                    aria-describedby={fieldError ? "signup-help signup-error" : "signup-help"}
+                    aria-invalid={fieldError ? true : undefined}
                     required
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setFieldError(null);
+                    }}
                     placeholder="you@example.com"
                   />
                   <button type="submit" disabled={busy}>{busy ? t("auth.sendingLink") : t("auth.emailMeLink")}</button>
                 </div>
+                {fieldError && <p className="signup-feedback" role="alert" id="signup-error">{fieldError}</p>}
                 {error && <p className="signup-feedback" role="alert">{error}</p>}
+                <p className="signup-reassurance">{t("auth.signupReassurance")}</p>
               </form>
             )}
           </div>
@@ -326,7 +349,7 @@ export default function App() {
         </div>
       </section>
 
-      <section className="welcome-clubs" id="meet-clubs" aria-labelledby="meet-clubs-heading" tabIndex={-1}>
+      <section className="welcome-clubs bleed" id="meet-clubs" aria-labelledby="meet-clubs-heading" tabIndex={-1}>
         <h2 id="meet-clubs-heading">{t("welcome.meetClubs")}</h2>
         {clubsLoadFailed ? <p role="alert">{t("welcome.clubsLoadFailed")}</p> : null}
         {!welcomeClubs && !clubsLoadFailed ? <p role="status">{t("welcome.loadingClubs")}</p> : null}
@@ -335,10 +358,10 @@ export default function App() {
 
       <FaqSection />
 
-      <section className="last-call" aria-label={t("welcome.getStartedLabel")}>
+      <section className="last-call bleed" aria-label={t("welcome.getStartedLabel")}>
         <h2>{t("welcome.lastCallTitle")}</h2>
         <p>{t("welcome.lastCallText")}</p>
-        <a href="#passport-sign-in">{t("welcome.openPassport")}</a>
+        <a href="#passport-sign-in" onClick={focusSignup}>{t("welcome.openPassport")}</a>
       </section>
 
         </>
@@ -424,18 +447,23 @@ function WelcomeClubCarousel({ clubs }: { clubs: PublicClub[] }) {
 /** FAQ accordion on the welcome page — native <details>, no JavaScript. */
 export function FaqSection() {
   const { t } = useI18n();
-  const faqItems = useFaqItems();
+  const faqGroups = useFaqItems();
   return (
     <section className="faq-section" id="faq" aria-labelledby="faq-heading">
       <h2 id="faq-heading">{t("faq.title")}</h2>
-      <div className="faq-list">
-        {faqItems.map((item) => (
-          <details key={item.question} className="faq-item">
-            <summary>{item.question}</summary>
-            <p>{item.answer}</p>
-          </details>
-        ))}
-      </div>
+      {faqGroups.map((group) => (
+        <div className="faq-group" key={group.label} role="group" aria-label={group.label}>
+          <h3 className="faq-group-label">{group.label}</h3>
+          <div className="faq-list">
+            {group.items.map((item) => (
+              <details key={item.question} className="faq-item">
+                <summary>{item.question}</summary>
+                <p>{item.answer}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      ))}
     </section>
   );
 }

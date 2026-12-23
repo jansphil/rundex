@@ -9,6 +9,9 @@ export default function SiteHeader() {
 
   return (
     <header className="site-header">
+      <a className="skip-link" href="#main-content">
+        {t("header.skipToContent")}
+      </a>
       <a className="rundex-brand" href="/#/" aria-label={t("header.homeLabel")}>
         rundex<span>.</span>
       </a>

@@ -37,7 +37,7 @@ export default function ClubDetail({
   }, [clubId, t]);
 
   return (
-    <main className="detail-main">
+    <main className="detail-main" id="main-content">
       <p>
         <a className="back" href={fromRun ? `#/runs/${encodeURIComponent(fromRun)}` : "#/"}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">

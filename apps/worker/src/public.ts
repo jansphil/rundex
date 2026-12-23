@@ -45,8 +45,8 @@ export async function handleListClubs(_request: Request, env: PublicEnv): Promis
   const edition = await getCurrentEdition(env.DB, berlinDate(now));
   if (!edition) return Response.json({ edition: null, clubs: [] });
   // The club list is visible in every lifecycle state, including "upcoming".
-  const clubs = (await getClubsForEdition(env.DB, edition.id)).map(({ id, name, description, logoUrl, stampUrl }) => ({
-    id, name, description, logoUrl, ...(stampUrl ? { stampUrl } : {}),
+  const clubs = (await getClubsForEdition(env.DB, edition.id)).map(({ id, name, description, descriptionDe, logoUrl, stampUrl }) => ({
+    id, name, description, ...(descriptionDe ? { descriptionDe } : {}), logoUrl, ...(stampUrl ? { stampUrl } : {}),
   }));
   return Response.json({ edition: withStatus(edition, now), clubs });
 }

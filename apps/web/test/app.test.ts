@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tagline, editionHeading, editionStatusLabel, editionStatusText, authMessage } from "../src/lib/text";
+import { tagline, editionHeading, editionStatusLabel, editionStatusText, authMessage, validateEmail, clubDescription } from "../src/lib/text";
 
 describe("placeholder UI text", () => {
   it("uses the rundex tagline", () => {
@@ -8,12 +8,22 @@ describe("placeholder UI text", () => {
   });
 
   it("heads the current edition with city and locally formatted dates", () => {
+    // Same-month ranges collapse the repeated month (critique F9).
     expect(
       editionHeading({ id: "edition-2027-03", city: "Düsseldorf", startDate: "2027-03-01", endDate: "2027-03-31" }, "en")
-    ).toBe("Düsseldorf · March 1 – March 31");
+    ).toBe("Düsseldorf · March 1–31");
     expect(
       editionHeading({ id: "edition-2027-03", city: "Düsseldorf", startDate: "2027-03-01", endDate: "2027-03-31" }, "de")
-    ).toBe("Düsseldorf · 1. März – 31. März");
+    ).toBe("Düsseldorf · 1.–31. März");
+  });
+
+  it("keeps the full date form when the range spans two months", () => {
+    expect(
+      editionHeading({ id: "edition-x", city: "Düsseldorf", startDate: "2027-03-25", endDate: "2027-04-05" }, "en")
+    ).toBe("Düsseldorf · March 25 – April 5");
+    expect(
+      editionHeading({ id: "edition-x", city: "Düsseldorf", startDate: "2027-03-25", endDate: "2027-04-05" }, "de")
+    ).toBe("Düsseldorf · 25. März – 5. April");
   });
 });
 
@@ -34,6 +44,44 @@ describe("edition lifecycle labels (ticket #9)", () => {
     expect(editionStatusText("upcoming", "de")).toContain("nicht begonnen");
     expect(editionStatusText("active", "de")).toContain("läuft");
     expect(editionStatusText("ended", "de")).toContain("gesperrt");
+  });
+});
+
+describe("signup email validation (critique F10)", () => {
+  it("requires an email address", () => {
+    expect(validateEmail("")).toBe("required");
+    expect(validateEmail("   ")).toBe("required");
+  });
+
+  it("rejects malformed addresses", () => {
+    expect(validateEmail("not-an-email")).toBe("invalid");
+    expect(validateEmail("a@b")).toBe("invalid");
+    expect(validateEmail("a b@example.com")).toBe("invalid");
+    expect(validateEmail("runner@example")).toBe("invalid");
+  });
+
+  it("accepts a well-formed address", () => {
+    expect(validateEmail("runner@example.com")).toBeNull();
+    expect(validateEmail("  runner@example.com  ")).toBeNull();
+  });
+});
+
+describe("localized club descriptions (critique F16)", () => {
+  const club = { description: "Morning runs along the Rhine.", descriptionDe: "Morgenläufe entlang des Rheins." };
+
+  it("shows the German description in the German UI", () => {
+    expect(clubDescription(club, "de")).toEqual({ text: "Morgenläufe entlang des Rheins." });
+  });
+
+  it("falls back to the default description with a language tag in the German UI", () => {
+    expect(clubDescription({ description: "Morning runs along the Rhine." }, "de")).toEqual({
+      text: "Morning runs along the Rhine.",
+      lang: "en",
+    });
+  });
+
+  it("shows the default description in the English UI", () => {
+    expect(clubDescription(club, "en")).toEqual({ text: "Morning runs along the Rhine." });
   });
 });
 

@@ -43,4 +43,30 @@ describe("FaqSection", () => {
     expect(html).toContain("Häufig gestellte Fragen");
     expect(html).toContain("kostenlos");
   });
+
+  it("groups the six questions into two labeled clusters of at most four (critique F15)", () => {
+    const html = render(<FaqSection />);
+    expect(html).toContain("Joining");
+    expect(html).toContain("Stamps &amp; prizes");
+    // Joining: free / sign up / pace — then the Stamps & prizes cluster starts.
+    expect(html.indexOf("Is it free")).toBeLessThan(html.indexOf("Stamps &amp; prizes"));
+    expect(html.indexOf("What pace")).toBeLessThan(html.indexOf("Stamps &amp; prizes"));
+    expect(html.indexOf("Stamps &amp; prizes")).toBeLessThan(html.indexOf("How do I collect"));
+    // Each cluster holds at most four questions.
+    const groups = html.split(/<h3 class="faq-group-label">/).slice(1);
+    expect(groups.length).toBe(2);
+    for (const group of groups) {
+      expect((group.match(/<details/g) ?? []).length).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it("renders German group labels when locale is de", () => {
+    const html = renderToStaticMarkup(
+      <I18nProvider initialLocale="de">
+        <FaqSection />
+      </I18nProvider>
+    );
+    expect(html).toContain("Mitmachen");
+    expect(html).toContain("Stempel &amp; Preise");
+  });
 });

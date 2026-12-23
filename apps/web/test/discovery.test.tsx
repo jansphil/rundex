@@ -168,3 +168,37 @@ describe("run detail (shared component, discovery context)", () => {
     expect(html).not.toContain("rundex-memento");
   });
 });
+
+describe("localized club descriptions (critique F16)", () => {
+  it("renders the German description in the German UI", () => {
+    const html = renderToStaticMarkup(
+      <I18nProvider initialLocale="de">
+        <ClubList
+          clubs={[
+            {
+              id: "club-a",
+              name: "Laufclub Rheinufer",
+              description: "Morning runs along the Rhine.",
+              descriptionDe: "Morgenläufe entlang des Rheins.",
+              logoUrl: null,
+            },
+          ]}
+        />
+      </I18nProvider>
+    );
+    expect(html).toContain("Morgenläufe entlang des Rheins.");
+    expect(html).not.toContain("Morning runs along the Rhine.");
+  });
+
+  it("tags the fallback description with its language in the German UI", () => {
+    const html = renderToStaticMarkup(
+      <I18nProvider initialLocale="de">
+        <ClubList
+          clubs={[{ id: "club-a", name: "Laufclub Rheinufer", description: "Morning runs along the Rhine.", logoUrl: null }]}
+        />
+      </I18nProvider>
+    );
+    expect(html).toContain('lang="en"');
+    expect(html).toContain("Morning runs along the Rhine.");
+  });
+});

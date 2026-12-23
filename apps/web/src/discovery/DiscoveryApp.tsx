@@ -4,6 +4,7 @@ import { useI18n } from "../i18n";
 import SiteHeader from "../SiteHeader";
 import SiteFooter from "../SiteFooter";
 import { Chevron } from "../RunRow";
+import { clubDescription } from "../lib/text";
 import { ClubDetailView } from "../ClubDetailView";
 import { RunDetailView } from "../RunDetailView";
 
@@ -50,12 +51,14 @@ function initials(name: string): string {
 
 /** Presentational club list — exported for tests. */
 export function ClubList({ clubs, loop = false }: { clubs: PublicClub[]; loop?: boolean }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   if (clubs.length === 0) return <p>{t("discovery.noClubsYet")}</p>;
   const copies = loop ? [-1, 0, 1] : [0];
   return (
     <ul aria-label={t("discovery.clubsLabel")} className="club-list">
-      {copies.flatMap((copy) => clubs.map((club) => (
+      {copies.flatMap((copy) => clubs.map((club) => {
+        const description = clubDescription(club, locale);
+        return (
         <li key={`${copy}-${club.id}`} data-club-copy={copy} aria-hidden={copy !== 0 || undefined}>
           <a className="club-row" href={`#/clubs/${encodeURIComponent(club.id)}`} tabIndex={copy !== 0 ? -1 : undefined}>
             <span className="badge" aria-hidden="true">
@@ -65,12 +68,13 @@ export function ClubList({ clubs, loop = false }: { clubs: PublicClub[]; loop?: 
               <h3>
                 <strong>{club.name}</strong>
               </h3>
-              {club.description ? <p>{club.description}</p> : null}
+              {description.text ? <p lang={description.lang}>{description.text}</p> : null}
             </div>
             <Chevron />
           </a>
         </li>
-      )))}
+        );
+      }))}
     </ul>
   );
 }
@@ -103,7 +107,7 @@ function ClubDetailPage({ id, fromRun }: { id: string; fromRun?: string }) {
   }, [id, t]);
 
   return (
-    <main className="detail-main">
+    <main className="detail-main" id="main-content">
       <BackLink href={fromRun ? `#/runs/${encodeURIComponent(fromRun)}` : "#meet-clubs"}>
         {fromRun ? t("clubDetail.backToRun") : t("discovery.allClubs")}
       </BackLink>
@@ -153,7 +157,7 @@ function RunDetailPage({ id, fromClub }: { id: string; fromClub?: string }) {
   }, [id, t]);
 
   return (
-    <main className="detail-main">
+    <main className="detail-main" id="main-content">
       <BackLink href={fromClub ? `#/clubs/${encodeURIComponent(fromClub)}` : "#meet-clubs"}>
         {fromClub ? (run?.clubName ?? t("clubDetail.backToClub")) : t("discovery.allClubs")}
       </BackLink>

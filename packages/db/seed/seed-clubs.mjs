@@ -107,6 +107,7 @@ const CLUBS = [
     id: "club-rheinufer",
     name: "Laufclub Rheinufer",
     description: "Morning runs along the Rhine.",
+    descriptionDe: "Morgenläufe entlang des Rheins.",
     logoUrl: "/logos/rheinufer.svg",
     stampUrl: "/stamps/rheinufer.svg",
     ...PAOBU,
@@ -121,6 +122,7 @@ const CLUBS = [
     id: "club-altstadt",
     name: "Altstadt Runners",
     description: "Evening runs through the old town.",
+    descriptionDe: "Abendläufe durch die Altstadt.",
     logoUrl: "/logos/altstadt.svg",
     websiteUrl: PAOBU.websiteUrl,
     stravaUrl: PAOBU.stravaUrl,
@@ -135,6 +137,7 @@ const CLUBS = [
     id: "club-nachtlaeufer",
     name: "Nachtläufer",
     description: "Night runs under the city lights.",
+    descriptionDe: "Nachtläufe im Licht der Stadt.",
     logoUrl: "/logos/nachtlaeufer.svg",
     instagramUrl: PAOBU.instagramUrl,
     username: "nachtlaeufer",
@@ -148,6 +151,7 @@ const CLUBS = [
     id: "club-huegelpark",
     name: "Hügelpark Run Club",
     description: "Hilly trail runs in the park.",
+    descriptionDe: "Hügelige Trail-Läufe im Park.",
     logoUrl: "/logos/huegelpark.svg",
     username: "huegelpark",
     password: "huegelpark-dev",
@@ -207,10 +211,10 @@ async function seedSql() {
   for (const club of CLUBS) {
     const passwordHash = await hashClubPassword(club.password);
     statements.push(
-      `INSERT INTO run_clubs (id, edition_id, name, description, logo_url, stamp_url, website_url, strava_url, instagram_url, username, password_hash)
-       VALUES (${sqlString(club.id)}, ${sqlString(EDITION.id)}, ${sqlString(club.name)}, ${sqlString(club.description)}, ${club.logoUrl ? sqlString(club.logoUrl) : "NULL"}, ${club.stampUrl ? sqlString(club.stampUrl) : "NULL"}, ${club.websiteUrl ? sqlString(club.websiteUrl) : "NULL"}, ${club.stravaUrl ? sqlString(club.stravaUrl) : "NULL"}, ${club.instagramUrl ? sqlString(club.instagramUrl) : "NULL"}, ${sqlString(club.username)}, ${sqlString(passwordHash)})
+      `INSERT INTO run_clubs (id, edition_id, name, description, description_de, logo_url, stamp_url, website_url, strava_url, instagram_url, username, password_hash)
+       VALUES (${sqlString(club.id)}, ${sqlString(EDITION.id)}, ${sqlString(club.name)}, ${sqlString(club.description)}, ${sqlString(club.descriptionDe ?? "")}, ${club.logoUrl ? sqlString(club.logoUrl) : "NULL"}, ${club.stampUrl ? sqlString(club.stampUrl) : "NULL"}, ${club.websiteUrl ? sqlString(club.websiteUrl) : "NULL"}, ${club.stravaUrl ? sqlString(club.stravaUrl) : "NULL"}, ${club.instagramUrl ? sqlString(club.instagramUrl) : "NULL"}, ${sqlString(club.username)}, ${sqlString(passwordHash)})
        ON CONFLICT(id) DO UPDATE SET edition_id = excluded.edition_id, name = excluded.name,
-         description = excluded.description, logo_url = excluded.logo_url, stamp_url = excluded.stamp_url,
+         description = excluded.description, description_de = excluded.description_de, logo_url = excluded.logo_url, stamp_url = excluded.stamp_url,
          website_url = excluded.website_url, strava_url = excluded.strava_url, instagram_url = excluded.instagram_url,
          username = excluded.username, password_hash = excluded.password_hash`
     );

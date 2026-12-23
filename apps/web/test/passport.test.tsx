@@ -51,7 +51,7 @@ describe("passport home (stories 1–6, 21)", () => {
   it("shows the edition header with local dates and the stamp count at the progress bar", () => {
     const html = render(<PassportHome passport={oneStamp} onSelectClub={() => {}} />);
     expect(html).toContain("Düsseldorf");
-    expect(html).toContain("March 1 – March 31");
+    expect(html).toContain("March 1–31");
     expect(html).toContain("1/2");
     expect(html).toContain('class="progress-count"');
   });

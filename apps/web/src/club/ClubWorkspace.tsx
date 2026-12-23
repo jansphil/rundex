@@ -31,7 +31,7 @@ export default function ClubWorkspace() {
   return (
     <>
       <SiteHeader />
-      <main>
+      <main id="main-content">
         <ClubApp club={club} loading={loading} error={error} setError={setError} onLogin={setClub} />
       </main>
       <SiteFooter onLogout={club ? onLogout : undefined} />

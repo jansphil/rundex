@@ -64,7 +64,7 @@ export default function RunDetail({
   const passportIndex = run && passportClubs?.findIndex((entry) => entry.id === run.clubId);
 
   return (
-    <main className="detail-main">
+    <main className="detail-main" id="main-content">
       <p>
         <a className="back" href={fromClub ? `#/clubs/${encodeURIComponent(fromClub)}` : "#/"}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
