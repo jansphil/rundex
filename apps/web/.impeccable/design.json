@@ -481,5 +481,10 @@
       "Don't use a collected impression as the generic club logo.",
       "Don't apply the Passport shadow to ordinary list rows or detail sections."
     ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "1e5931672aac6d4d58e22b342ea360d5627adac99c376fcfcfce1f86d2037a45"
   }
 }
