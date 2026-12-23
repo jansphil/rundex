@@ -15,6 +15,8 @@ export interface RunClubInput {
   editionId: string;
   name: string;
   description?: string;
+  /** German translation of the description (critique F16). */
+  descriptionDe?: string;
   logoUrl?: string | null;
   stampUrl?: string | null;
   websiteUrl?: string | null;
@@ -35,6 +37,8 @@ export interface RunClub {
   editionId: string;
   name: string;
   description: string;
+  /** German translation of the description, "" when unset (critique F16). */
+  descriptionDe: string;
   logoUrl: string | null;
   stampUrl: string | null;
   /** Social Links (GLOSSARY.md): full external URLs, shown on the club detail page only when set. */
@@ -118,13 +122,14 @@ export async function insertEdition(db: D1Database, edition: EditionInput): Prom
 export async function insertRunClub(db: D1Database, club: RunClubInput): Promise<void> {
   await db
     .prepare(
-      "INSERT INTO run_clubs (id, edition_id, name, description, logo_url, stamp_url, website_url, strava_url, instagram_url, username, password_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      "INSERT INTO run_clubs (id, edition_id, name, description, description_de, logo_url, stamp_url, website_url, strava_url, instagram_url, username, password_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     )
     .bind(
       club.id,
       club.editionId,
       club.name,
       club.description ?? "",
+      club.descriptionDe ?? "",
       club.logoUrl ?? null,
       club.stampUrl ?? null,
       club.websiteUrl ?? null,
@@ -171,6 +176,7 @@ interface RunClubRow {
   edition_id: string;
   name: string;
   description: string;
+  description_de: string;
   logo_url: string | null;
   stamp_url: string | null;
   website_url: string | null;
@@ -186,6 +192,7 @@ function runClubFromRow(row: RunClubRow): RunClub {
     editionId: row.edition_id,
     name: row.name,
     description: row.description,
+    descriptionDe: row.description_de,
     logoUrl: row.logo_url,
     stampUrl: row.stamp_url,
     websiteUrl: row.website_url,
@@ -198,7 +205,7 @@ function runClubFromRow(row: RunClubRow): RunClub {
 
 /** Column list shared by every Run Club lookup (single source for runClubFromRow). */
 const RUN_CLUB_SELECT =
-  "SELECT id, edition_id, name, description, logo_url, stamp_url, website_url, strava_url, instagram_url, username, password_hash FROM run_clubs";
+  "SELECT id, edition_id, name, description, description_de, logo_url, stamp_url, website_url, strava_url, instagram_url, username, password_hash FROM run_clubs";
 
 interface RunRow {
   id: string;
@@ -435,17 +442,19 @@ export interface PublicRunClub {
   id: string;
   name: string;
   description: string;
+  /** German translation of the description, when set (critique F16). */
+  descriptionDe?: string;
   logoUrl: string | null;
 }
 
 /** Lists all Run Clubs of an Edition, ordered by name. */
 export async function getClubsForEdition(db: D1Database, editionId: string): Promise<(PublicRunClub & { stampUrl: string | null })[]> {
   const { results } = await db
-    .prepare("SELECT id, name, description, logo_url, stamp_url FROM run_clubs WHERE edition_id = ? ORDER BY name")
+    .prepare("SELECT id, name, description, description_de, logo_url, stamp_url FROM run_clubs WHERE edition_id = ? ORDER BY name")
     .bind(editionId)
-    .all<{ id: string; name: string; description: string; logo_url: string | null; stamp_url: string | null }>();
+    .all<{ id: string; name: string; description: string; description_de: string; logo_url: string | null; stamp_url: string | null }>();
   return results.map((row) => ({
-    id: row.id, name: row.name, description: row.description, logoUrl: row.logo_url, stampUrl: row.stamp_url,
+    id: row.id, name: row.name, description: row.description, descriptionDe: row.description_de, logoUrl: row.logo_url, stampUrl: row.stamp_url,
   }));
 }
 

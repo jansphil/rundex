@@ -86,6 +86,8 @@ export interface PublicClub {
   id: string;
   name: string;
   description: string;
+  /** German translation of the description, when set (critique F16). */
+  descriptionDe?: string;
   logoUrl: string | null;
   stampUrl?: string;
 }
@@ -217,6 +219,8 @@ export interface ClubDetail {
     id: string;
     name: string;
     description: string;
+    /** German translation of the description, when set (critique F16). */
+    descriptionDe?: string;
     logoUrl: string | null;
     stampUrl?: string;
     /** Social Links (GLOSSARY.md): omitted by the API when not set. */

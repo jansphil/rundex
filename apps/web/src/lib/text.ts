@@ -1,4 +1,4 @@
-import type { Edition, EditionStatus } from "@rundex/domain";
+import { EMAIL_PATTERN, type Edition, type EditionStatus } from "@rundex/domain";
 import { useI18n } from "../i18n";
 
 // All user-facing date formatting and UI copy helpers. Date functions take an
@@ -10,11 +10,22 @@ export function tagline(locale: string): string {
   return locale === "de" ? "gotta run 'em all" : "gotta run 'em all";
 }
 
-/** Edition heading with locale-aware date formatting (e.g. "Düsseldorf · 1. März – 31. März" in DE). */
+/** Edition heading with locale-aware date formatting (e.g. "Düsseldorf · 1.–31. März" in DE). */
 export function editionHeading(edition: Edition, locale: string): string {
-  const start = new Date(`${edition.startDate}T12:00:00`).toLocaleDateString(locale, { day: "numeric", month: "long" });
-  const end = new Date(`${edition.endDate}T12:00:00`).toLocaleDateString(locale, { day: "numeric", month: "long" });
-  return `${edition.city} · ${start} – ${end}`;
+  const start = new Date(`${edition.startDate}T12:00:00`);
+  const end = new Date(`${edition.endDate}T12:00:00`);
+  // Same-month ranges collapse the repeated month: "March 1–31" / "1.–31. März".
+  if (start.getFullYear() === end.getFullYear() && start.getMonth() === end.getMonth()) {
+    const month = start.toLocaleDateString(locale, { month: "long" });
+    const range =
+      locale === "de"
+        ? `${start.getDate()}.–${end.getDate()}. ${month}`
+        : `${month} ${start.getDate()}–${end.getDate()}`;
+    return `${edition.city} · ${range}`;
+  }
+  const startText = start.toLocaleDateString(locale, { day: "numeric", month: "long" });
+  const endText = end.toLocaleDateString(locale, { day: "numeric", month: "long" });
+  return `${edition.city} · ${startText} – ${endText}`;
 }
 
 /** Edition lifecycle label; unknown statuses pass through unchanged. */
@@ -109,6 +120,33 @@ export function appleMapsUrl(query: string): string {
 export function safeExternalUrl(url: string | null | undefined): string | null {
   const trimmed = url?.trim() ?? "";
   return /^https?:\/\//i.test(trimmed) ? trimmed : null;
+}
+
+/**
+ * Signup email validation (critique F10): localized inline errors replace the
+ * browser-native validation bubbles, which arrive in the browser's locale.
+ * Returns the i18n message key for the problem, or null when the address is
+ * well-formed. The shape check is the domain's shared EMAIL_PATTERN.
+ */
+export function validateEmail(email: string): "auth.emailRequired" | "auth.emailInvalid" | null {
+  const trimmed = email.trim();
+  if (!trimmed) return "auth.emailRequired";
+  return EMAIL_PATTERN.test(trimmed) ? null : "auth.emailInvalid";
+}
+
+/**
+ * Localized club description (critique F16): the German UI shows descriptionDe
+ * when present; otherwise the default description is tagged with its language
+ * so assistive technology reads it correctly.
+ */
+export function clubDescription(
+  club: { description: string; descriptionDe?: string | null },
+  locale: string
+): { text: string; lang?: string } {
+  if (locale === "de") {
+    return club.descriptionDe ? { text: club.descriptionDe } : { text: club.description, lang: "en" };
+  }
+  return { text: club.description };
 }
 
 /** Clear message for the ?auth=... redirect reason after a magic-link verify. */

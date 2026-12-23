@@ -10,6 +10,9 @@ export default function SiteFooter({ onLogout }: { onLogout?: () => void }) {
     <footer className="site-footer">
       <span className="tagline">{t("footer.tagline")}</span>
       <div className="footer-right">
+        <a className="footer-clubs-link" href="/club-workspace">
+          {t("footer.forClubs")}
+        </a>
         <nav className="footer-lang" aria-label={t("footer.languageLabel")}>
           <button
             type="button"

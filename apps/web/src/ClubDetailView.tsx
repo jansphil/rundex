@@ -3,6 +3,7 @@ import type { ClubDetail, PublicRun } from "./lib/api";
 import { SocialLinks } from "./SocialLinks";
 import { useI18n } from "./i18n";
 import { RunRow } from "./RunRow";
+import { clubDescription } from "./lib/text";
 import { StampMemento } from "./passport/StampMemento";
 
 // Shared club detail page, used by both the passport (logged-in) and discovery
@@ -31,8 +32,9 @@ export function ClubDetailView({
   showMemento?: boolean;
   runHref?: (run: PublicRun) => string;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { club, runs, stamp } = detail;
+  const description = clubDescription(club, locale);
   const impression = stamp?.impression ?? demoImpression;
   const collected = !!stamp || !!demoStamp || !!demoImpression;
   const collectedAt = stamp?.scannedAt ?? demoStamp?.collectedAt;
@@ -50,7 +52,7 @@ export function ClubDetailView({
   const about = (
     <section aria-label={t("clubDetail.detailsLabel")} className="club-about">
       <h2>{t("clubDetail.aboutTitle")}</h2>
-      <p>{club.description || t("common.noDescription")}</p>
+      <p lang={description.lang}>{description.text || t("common.noDescription")}</p>
       <SocialLinks websiteUrl={club.websiteUrl} stravaUrl={club.stravaUrl} instagramUrl={club.instagramUrl} />
     </section>
   );

@@ -251,6 +251,8 @@ export interface ClubDetailBody {
     id: string;
     name: string;
     description: string;
+    /** German translation of the description, omitted when unset (critique F16). */
+    descriptionDe?: string;
     logoUrl: string | null;
     stampUrl?: string;
     /** Social Links (GLOSSARY.md): omitted when not set. */
@@ -302,6 +304,7 @@ export async function handleClubDetail(request: Request, env: PassportEnv, clubI
       id: club.id,
       name: club.name,
       description: club.description,
+      descriptionDe: club.descriptionDe || undefined,
       logoUrl: club.logoUrl,
       stampUrl: club.stampUrl ?? undefined,
       websiteUrl: club.websiteUrl ?? undefined,

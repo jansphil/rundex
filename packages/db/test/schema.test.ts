@@ -6,6 +6,7 @@ import distancePaceSql from "../migrations/0006_run_distance_pace.sql";
 import runRefinementsSql from "../migrations/0007_run_description_meeting_point.sql";
 import stampArtworkSql from "../migrations/0008_run_club_stamp_artwork.sql";
 import socialLinksSql from "../migrations/0010_run_club_social_links.sql";
+import descriptionDeSql from "../migrations/0011_club_description_de.sql";
 import {
   insertEdition,
   insertRunClub,
@@ -56,6 +57,7 @@ beforeAll(async () => {
     },
     { name: "0008_run_club_stamp_artwork.sql", queries: stampArtworkSql.split(";").map((q) => q.trim()).filter(Boolean) },
     { name: "0010_run_club_social_links.sql", queries: socialLinksSql.split(";").map((q) => q.trim()).filter(Boolean) },
+    { name: "0011_club_description_de.sql", queries: descriptionDeSql.split(";").map((q) => q.trim()).filter(Boolean) },
   ];
   await applyD1Migrations(env.DB, migrations);
 });
@@ -118,6 +120,26 @@ describe("D1 schema", () => {
     expect(plain?.websiteUrl).toBeNull();
     expect(plain?.stravaUrl).toBeNull();
     expect(plain?.instagramUrl).toBeNull();
+  });
+
+  it("stores and returns a run club's German description, empty when unset (critique F16)", async () => {
+    await insertEdition(env.DB, { id: "edition-2027-03", city: "Düsseldorf", startDate: "2027-03-01", endDate: "2027-03-31" });
+    await insertRunClub(env.DB, {
+      id: "club-de",
+      editionId: "edition-2027-03",
+      name: "Deutscher Club",
+      username: "deutsch",
+      passwordHash: "hash",
+      description: "Morning runs along the Rhine.",
+      descriptionDe: "Morgenläufe entlang des Rheins.",
+    });
+    const club = await getRunClubById(env.DB, "club-de");
+    expect(club?.description).toBe("Morning runs along the Rhine.");
+    expect(club?.descriptionDe).toBe("Morgenläufe entlang des Rheins.");
+
+    await insertRunClub(env.DB, { id: "club-node", editionId: "edition-2027-03", name: "Plain Club", username: "plain-de", passwordHash: "hash" });
+    const plain = await getRunClubById(env.DB, "club-node");
+    expect(plain?.descriptionDe).toBe("");
   });
 
   it("records a stamp for a runner", async () => {
