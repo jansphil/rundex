@@ -9,7 +9,7 @@ import {
 } from "@rundex/domain";
 import { clubApi, publicApi, type Club, type Edition, type Run, type RunPayload } from "../lib/api";
 import { runDateParts, runWeekday, timeWindow } from "../lib/text";
-import { Chevron } from "../passport/RunsList";
+import { Chevron } from "../RunRow";
 import { useI18n } from "../i18n";
 
 // Run Club area: shared username + password login, then create/edit/delete
