@@ -845,7 +845,7 @@ main {
 .welcome-clubs {
   background: var(--ink);
   color: #fff;
-  padding: clamp(38px, 7vw, 72px) max(28px, calc((100vw - 1064px) / 2));
+  padding: clamp(38px, 7vw, 72px) max(28px, calc((100vw - 1008px) / 2));
   scroll-margin-top: 78px;
 }
 
@@ -862,6 +862,10 @@ main {
   background: linear-gradient(to right, transparent, var(--ink));
 }
 
+.welcome-clubs .club-carousel-track.has-overflow::before {
+  background: linear-gradient(to left, transparent, var(--ink));
+}
+
 .club-carousel-track {
   position: relative;
 }
@@ -875,7 +879,17 @@ main {
   pointer-events: none;
 }
 
-.club-carousel-track:has(.club-row:focus-visible)::after {
+.club-carousel-track.has-overflow::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 10px 0;
+  width: clamp(24px, 5vw, 56px);
+  background: linear-gradient(to left, transparent, var(--paper));
+  pointer-events: none;
+}
+
+.club-carousel-track:has(.club-row:focus-visible)::after,
+.club-carousel-track:has(.club-row:focus-visible)::before {
   opacity: 0;
 }
 
@@ -1860,7 +1874,7 @@ button[type="button"] {
 .last-call {
   background: var(--ink);
   color: #fff;
-  padding: clamp(30px, 7vw, 52px) max(28px, calc((100vw - 1064px) / 2));
+  padding: clamp(30px, 7vw, 52px) max(28px, calc((100vw - 1008px) / 2));
 }
 
 .last-call h2 {
@@ -2191,7 +2205,11 @@ button[type="button"] {
     gap: 18px;
   }
 
-  .welcome-clubs,
+  .welcome-clubs {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
   .last-call {
     padding-left: 18px;
     padding-right: 18px;
