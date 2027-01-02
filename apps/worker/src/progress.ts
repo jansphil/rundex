@@ -85,7 +85,7 @@ export async function buildRunnerProgress(db: D1Database, runnerId: string): Pro
 export async function handleProgress(request: Request, env: AuthEnv): Promise<Response> {
   const runner = await currentRunner(request, env);
   if (!runner) {
-    return Response.json({ error: "not_authenticated", message: "Log in with a magic link first." }, { status: 401 });
+    return Response.json({ error: "not_authenticated", message: "Log in first." }, { status: 401 });
   }
   return Response.json(await buildRunnerProgress(env.DB, runner.id));
 }

@@ -1,11 +1,14 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { applyD1Migrations, env, SELF } from "cloudflare:test";
+import { applyD1Migrations, env } from "cloudflare:test";
 import { berlinDate, hashClubPassword } from "@rundex/domain";
 import { insertEdition, insertRunClub, insertRun, insertRunner, insertStamp } from "@rundex/db";
+import { createTestWorker, loginRunner, type TestContext } from "./helpers";
 
 // Seam 2 (spec issue #18): the edition-lock. With only an ended Edition in
 // the database, the Passport reports locked: true and scans are not-live —
-// the final collection is preserved read-only as a completed book.
+// the final collection is preserved read-only as a completed book. Runner
+// login goes through the session exchange (POST /api/auth/session) with a
+// stub verifier — see test/helpers.ts.
 
 const migrations = __RUNDEX_MIGRATIONS__.map((m) => ({
   name: m.name,
@@ -15,25 +18,15 @@ const migrations = __RUNDEX_MIGRATIONS__.map((m) => ({
     .filter(Boolean),
 }));
 
-const BASE = "http://localhost";
 const ENDED = "edition-passport-ended";
 
 function berlinDateOffset(days: number): string {
   return berlinDate(new Date(Date.now() + days * 24 * 60 * 60 * 1000));
 }
 
-async function loginRunner(email: string): Promise<string> {
-  const res = await SELF.fetch(`${BASE}/api/auth/magic-link`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email }),
-  });
-  const magicLink = (await res.json()) as { devMagicLink: string };
-  const verify = await SELF.fetch(magicLink.devMagicLink, { redirect: "manual" });
-  const cookie = verify.headers.get("set-cookie")?.match(/rundex_session=([^;]+)/)?.[1];
-  expect(cookie).toBeTruthy();
-  return cookie!;
-}
+// One shared test worker for this file; the stub verifier auto-maps
+// `token-<email>` to verified claims (see test/helpers.ts).
+const ctx: TestContext = createTestWorker();
 
 beforeAll(async () => {
   await applyD1Migrations(env.DB, migrations);
@@ -77,8 +70,8 @@ beforeAll(async () => {
 
 describe("read-only passport after the edition ends (spec issue #18)", () => {
   it("GET /api/passport reports the ended edition locked with the final collection preserved", async () => {
-    const cookie = await loginRunner("locked@example.com");
-    const res = await SELF.fetch(`${BASE}/api/passport`, {
+    const cookie = await loginRunner(ctx, "locked@example.com");
+    const res = await ctx.fetch("/api/passport", {
       headers: { cookie: `rundex_session=${cookie}` },
     });
     expect(res.status).toBe(200);
@@ -103,8 +96,8 @@ describe("read-only passport after the edition ends (spec issue #18)", () => {
   });
 
   it("POST /api/scan is not-live once the edition has ended, even inside the run window", async () => {
-    const cookie = await loginRunner("locked@example.com");
-    const res = await SELF.fetch(`${BASE}/api/scan`, {
+    const cookie = await loginRunner(ctx, "locked@example.com");
+    const res = await ctx.fetch("/api/scan", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: `rundex_session=${cookie}` },
       body: JSON.stringify({ code: "token-ended" }),

@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { applyD1Migrations, env, SELF } from "cloudflare:test";
+import { applyD1Migrations, env } from "cloudflare:test";
+import { createTestWorker, loginRunner, sessionCookieOf, type TestContext } from "./helpers";
 
 // Injected by vitest.config.ts (workerd cannot import files outside its root).
 const migrations = __RUNDEX_MIGRATIONS__.map((m) => ({
@@ -10,195 +11,194 @@ const migrations = __RUNDEX_MIGRATIONS__.map((m) => ({
     .filter(Boolean),
 }));
 
-// HTTP-level e2e seam for runner magic-link auth (ticket #3): drive the
-// worker like a browser — request a magic link, follow the verify redirect,
-// reuse the session cookie across requests — against local D1.
+// HTTP-level seam for Runner auth (spec #67, tickets #71+#72): drive the
+// worker like the SPA does — POST a Firebase ID token to /api/auth/session,
+// read the set-cookie header, reuse the cookie against the session-scoped
+// API — against local D1. ID-token verification is the one injected seam:
+// tests stub the IdTokenVerifier via createWorker({ verifier }) (see
+// test/helpers.ts), production wires the JWKS verifier (firebaseVerify.ts).
+//
+// This file consolidates the former test/session.test.ts (ticket #71) and
+// the old ticket-#3 auth suite (removed): all Runner-auth behavior tests
+// live here.
 
 beforeAll(async () => {
   await applyD1Migrations(env.DB, migrations);
 });
 
-const BASE = "http://localhost";
+/** Tests share one D1 database within this file, so compare counts. */
+async function countSessions(): Promise<number> {
+  const row = await env.DB.prepare("SELECT COUNT(*) AS count FROM sessions").first<{ count: number }>();
+  return row?.count ?? 0;
+}
 
 async function sha256Hex(input: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-interface MagicLinkResponse {
-  status: string;
-  message?: string;
-  devMagicLink?: string;
-}
-
-async function requestMagicLink(email: string): Promise<Response> {
-  return SELF.fetch(`${BASE}/api/auth/magic-link`, {
+function postSession(ctx: TestContext, rawBody: string): Promise<Response> {
+  return ctx.fetch("/api/auth/session", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email }),
+    body: rawBody,
   });
 }
 
-/** The dev fallback (no SMTP2GO_API_KEY in tests) returns the link in the body. */
-async function requestMagicLinkAndGetLink(email: string): Promise<string> {
-  const res = await requestMagicLink(email);
-  expect(res.status).toBe(200);
-  const body = (await res.json()) as MagicLinkResponse;
-  expect(body.status).toBe("ok");
-  expect(body.devMagicLink).toBeDefined();
-  return body.devMagicLink as string;
-}
-
-function verifyUrl(token: string): string {
-  return `${BASE}/api/auth/verify?token=${encodeURIComponent(token)}`;
-}
-
-function tokenOf(magicLinkUrl: string): string {
-  return new URL(magicLinkUrl).searchParams.get("token") as string;
-}
-
-/** Follows the magic link like a browser click, without auto-following redirects. */
-async function clickMagicLink(magicLinkUrl: string): Promise<Response> {
-  return SELF.fetch(verifyUrl(tokenOf(magicLinkUrl)), { redirect: "manual" });
-}
-
-function sessionCookieOf(res: Response): string | null {
-  const setCookie = res.headers.get("set-cookie");
-  if (!setCookie) return null;
-  const match = setCookie.match(/rundex_session=([^;]+)/);
-  return match ? match[1] : null;
-}
-
-async function me(cookie: string | null): Promise<Response> {
-  return SELF.fetch(`${BASE}/api/me`, {
+function me(ctx: TestContext, cookie: string | null): Promise<Response> {
+  return ctx.fetch("/api/me", {
     headers: cookie ? { cookie: `rundex_session=${cookie}` } : {},
   });
 }
 
-describe("runner magic-link auth (ticket #3)", () => {
-  it("happy path: request link, log in by clicking it, account auto-created", async () => {
-    const magicLink = await requestMagicLinkAndGetLink("lena@example.com");
+describe("POST /api/auth/session — token exchange (spec #67)", () => {
+  it("exchanges a valid verified ID token for a session cookie and creates the Runner", async () => {
+    const ctx = createTestWorker({
+      "token-lena": { uid: "uid-lena", email: "lena@example.com", emailVerified: true },
+    });
 
-    const res = await clickMagicLink(magicLink);
-    expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe("/");
-
-    const setCookie = res.headers.get("set-cookie");
-    expect(setCookie).toContain("rundex_session=");
+    const res = await postSession(ctx, JSON.stringify({ idToken: "token-lena" }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ status: "ok" });
+    const setCookie = res.headers.get("set-cookie") ?? "";
     expect(setCookie).toContain("HttpOnly");
     const cookie = sessionCookieOf(res);
-    expect(cookie).not.toBeNull();
+    expect(cookie).toBeTruthy();
 
-    // Session works on a later visit (cookie only, no other state).
-    const profile = await me(cookie);
-    expect(profile.status).toBe(200);
-    const body = (await profile.json()) as { email: string; displayName: string | null };
-    expect(body.email).toBe("lena@example.com");
-    expect(body.displayName).toBeNull();
-
-    // Account was auto-created on first login and the session is backed by a D1 row.
-    const runner = await env.DB.prepare("SELECT id, email FROM runners WHERE email = ?")
+    // The Runner is created with the Firebase uid, and a session row exists.
+    const runner = await env.DB
+      .prepare("SELECT id, email, firebase_uid FROM runners WHERE email = ?")
       .bind("lena@example.com")
-      .first<{ id: string; email: string }>();
-    expect(runner).not.toBeNull();
-    const sessionCount = await env.DB.prepare("SELECT COUNT(*) AS n FROM sessions WHERE runner_id = ?")
+      .first<{ id: string; email: string; firebase_uid: string | null }>();
+    expect(runner?.firebase_uid).toBe("uid-lena");
+    const session = await env.DB
+      .prepare("SELECT runner_id FROM sessions WHERE runner_id = ?")
       .bind(runner!.id)
-      .first<{ n: number }>();
-    expect(sessionCount?.n).toBe(1);
+      .first();
+    expect(session).not.toBeNull();
+
+    // The cookie resolves against the existing session-scoped API.
+    const profile = await me(ctx, cookie);
+    expect(profile.status).toBe(200);
+    expect(((await profile.json()) as { email: string }).email).toBe("lena@example.com");
   });
 
-  it("rejects an invalid email address", async () => {
-    const res = await requestMagicLink("not-an-email");
-    expect(res.status).toBe(400);
-  });
-
-  it("rejects a magic link on second use (single-use)", async () => {
-    const magicLink = await requestMagicLinkAndGetLink("max@example.com");
-
-    const first = await clickMagicLink(magicLink);
-    expect(first.status).toBe(302);
-    expect(first.headers.get("location")).toBe("/");
-    expect(sessionCookieOf(first)).not.toBeNull();
-
-    const second = await clickMagicLink(magicLink);
-    expect(second.status).toBe(302);
-    expect(second.headers.get("location")).toContain("auth=used");
-    expect(sessionCookieOf(second)).toBeNull();
-
-    // No session was created by the second attempt.
-    expect((await me(null)).status).toBe(401);
-  });
-
-  it("keeps a pending scan token in the rejection redirect when verify fails", async () => {
-    // The SPA submits the pending scan token with the magic-link request, so
-    // the verify link carries ?scan=... — a failed verify must not drop it.
-    const res = await SELF.fetch(`${BASE}/api/auth/magic-link`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: "scanfail@example.com", scan: "token-scan-fail" }),
+  it("same Firebase uid again → same Runner, no duplicate", async () => {
+    const ctx = createTestWorker({
+      "token-max": { uid: "uid-max", email: "max@example.com", emailVerified: true },
     });
-    expect(res.status).toBe(200);
-    const magicLink = ((await res.json()) as MagicLinkResponse).devMagicLink as string;
-    expect(new URL(magicLink).searchParams.get("scan")).toBe("token-scan-fail");
 
-    // First use succeeds and redirects to the scan target.
-    const first = await SELF.fetch(magicLink, { redirect: "manual" });
-    expect(first.status).toBe(302);
-    expect(first.headers.get("location")).toBe("/scan/token-scan-fail");
+    const first = await postSession(ctx, JSON.stringify({ idToken: "token-max" }));
+    const second = await postSession(ctx, JSON.stringify({ idToken: "token-max" }));
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
 
-    // Second use fails — the rejection redirect still carries the scan token,
-    // so the SPA can re-offer the pending stamp instead of losing it.
-    const second = await SELF.fetch(magicLink, { redirect: "manual" });
-    expect(second.status).toBe(302);
-    expect(second.headers.get("location")).toBe("/?auth=used&scan=token-scan-fail");
-    expect(sessionCookieOf(second)).toBeNull();
-
-    // An unknown token with a scan param keeps it in the invalid redirect too.
-    const unknown = await SELF.fetch(`${BASE}/api/auth/verify?token=nope&scan=token-scan-fail`, { redirect: "manual" });
-    expect(unknown.status).toBe(302);
-    expect(unknown.headers.get("location")).toBe("/?auth=invalid&scan=token-scan-fail");
+    const { count } = (await env.DB
+      .prepare("SELECT COUNT(*) AS count FROM runners WHERE email = ?")
+      .bind("max@example.com")
+      .first<{ count: number }>())!;
+    expect(count).toBe(1);
   });
 
-  it("rejects an expired magic link (~15 min validity)", async () => {
-    // Seed an already-expired link directly: raw token known to the test.
-    const token = "expired-test-token";
-    const tokenHash = await sha256Hex(token);
-    const now = Date.now();
-    await env.DB.prepare(
-      "INSERT INTO magic_links (id, token_hash, email, created_at, expires_at, used_at) VALUES (?, ?, ?, ?, ?, NULL)"
-    )
-      .bind(
-        "ml-expired",
-        tokenHash,
-        "old@example.com",
-        new Date(now - 20 * 60 * 1000).toISOString(),
-        new Date(now - 5 * 60 * 1000).toISOString()
-      )
+  it("verified email matching an existing Runner → links and backfills the uid", async () => {
+    // Existing Runner from before the Firebase cutover (no firebase_uid yet).
+    await env.DB
+      .prepare("INSERT INTO runners (id, email, display_name, firebase_uid) VALUES (?, ?, NULL, NULL)")
+      .bind("runner-nadia", "nadia@example.com")
       .run();
+    const ctx = createTestWorker({
+      // Same person signing in via a different method (spec #67 story 7).
+      "token-nadia": { uid: "uid-nadia-new", email: "nadia@example.com", emailVerified: true },
+    });
 
-    const res = await SELF.fetch(verifyUrl(token), { redirect: "manual" });
-    expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toContain("auth=expired");
-    expect(sessionCookieOf(res)).toBeNull();
+    const res = await postSession(ctx, JSON.stringify({ idToken: "token-nadia" }));
+    expect(res.status).toBe(200);
+
+    // No second Runner; the existing one now carries the Firebase uid, and
+    // the session belongs to that Runner.
+    const runners = await env.DB
+      .prepare("SELECT id, firebase_uid FROM runners WHERE email = ?")
+      .bind("nadia@example.com")
+      .all<{ id: string; firebase_uid: string | null }>();
+    expect(runners.results).toHaveLength(1);
+    expect(runners.results[0].id).toBe("runner-nadia");
+    expect(runners.results[0].firebase_uid).toBe("uid-nadia-new");
+    const session = await env.DB
+      .prepare("SELECT runner_id FROM sessions WHERE runner_id = ?")
+      .bind("runner-nadia")
+      .first();
+    expect(session).not.toBeNull();
   });
 
-  it("rejects an unknown magic link token", async () => {
-    const res = await SELF.fetch(verifyUrl("no-such-token"), { redirect: "manual" });
-    expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toContain("auth=invalid");
-    expect(sessionCookieOf(res)).toBeNull();
+  it("unverified email matching an existing Runner → 401 refusal, no link, no session (takeover guard)", async () => {
+    await env.DB
+      .prepare("INSERT INTO runners (id, email, display_name, firebase_uid) VALUES (?, ?, NULL, NULL)")
+      .bind("runner-otto", "otto@example.com")
+      .run();
+    const ctx = createTestWorker({
+      // Someone registering otto's email without verifying it (story 8).
+      // runners.email is UNIQUE, so no second Runner can be created either —
+      // the sign-in is refused (401) rather than attaching a session to the
+      // existing Runner (defense-in-depth, see #72 addendum).
+      "token-attacker": { uid: "uid-attacker", email: "otto@example.com", emailVerified: false },
+    });
+
+    const sessionsBefore = await countSessions();
+    const res = await postSession(ctx, JSON.stringify({ idToken: "token-attacker" }));
+    expect(res.status).toBe(401);
+    expect(res.headers.get("set-cookie")).toBeNull();
+    expect(await countSessions()).toBe(sessionsBefore);
+
+    // The existing Runner is untouched: no uid backfilled, no session.
+    const runner = await env.DB
+      .prepare("SELECT firebase_uid FROM runners WHERE id = ?")
+      .bind("runner-otto")
+      .first<{ firebase_uid: string | null }>();
+    expect(runner?.firebase_uid).toBeNull();
+    const session = await env.DB
+      .prepare("SELECT runner_id FROM sessions WHERE runner_id = ?")
+      .bind("runner-otto")
+      .first();
+    expect(session).toBeNull();
   });
 
-  it("session persists across visits and logout ends it", async () => {
-    const magicLink = await requestMagicLinkAndGetLink("persistent@example.com");
-    const login = await clickMagicLink(magicLink);
-    const cookie = sessionCookieOf(login);
-    expect(cookie).not.toBeNull();
+  it("invalid token (stub returns null) → 401 invalid_token, no cookie, no session", async () => {
+    // Explicitly map the forged token to null (the default stub would
+    // auto-verify any `token-<email>` shape).
+    const ctx = createTestWorker({ "token-forged": null });
+    const sessionsBefore = await countSessions();
+
+    const res = await postSession(ctx, JSON.stringify({ idToken: "token-forged" }));
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: "invalid_token" });
+    expect(res.headers.get("set-cookie")).toBeNull();
+    expect(await countSessions()).toBe(sessionsBefore);
+  });
+
+  it("malformed body → 401 invalid_token, no cookie", async () => {
+    const ctx = createTestWorker({
+      "token-lena": { uid: "uid-lena", email: "lena@example.com", emailVerified: true },
+    });
+
+    const notJson = await postSession(ctx, "this is not json");
+    expect(notJson.status).toBe(401);
+    expect(notJson.headers.get("set-cookie")).toBeNull();
+
+    const noToken = await postSession(ctx, JSON.stringify({}));
+    expect(noToken.status).toBe(401);
+    expect(noToken.headers.get("set-cookie")).toBeNull();
+  });
+});
+
+describe("session lifecycle over the cookie", () => {
+  it("session persists across visits and logout ends it (D1 row deleted)", async () => {
+    const ctx = createTestWorker();
+    const cookie = await loginRunner(ctx, "persistent@example.com");
 
     // A later visit with just the cookie is still authenticated.
-    expect((await me(cookie)).status).toBe(200);
+    expect((await me(ctx, cookie)).status).toBe(200);
 
-    const logout = await SELF.fetch(`${BASE}/api/auth/logout`, {
+    const logout = await ctx.fetch("/api/auth/logout", {
       method: "POST",
       headers: { cookie: `rundex_session=${cookie}` },
     });
@@ -206,33 +206,43 @@ describe("runner magic-link auth (ticket #3)", () => {
     expect(logout.headers.get("set-cookie")).toContain("rundex_session=");
 
     // The old cookie no longer works and the D1 session row is gone.
-    expect((await me(cookie)).status).toBe(401);
-    const sessionHash = await sha256Hex(cookie as string);
+    expect((await me(ctx, cookie)).status).toBe(401);
+    const sessionHash = await sha256Hex(cookie);
     const row = await env.DB.prepare("SELECT id FROM sessions WHERE id = ?").bind(sessionHash).first();
     expect(row).toBeNull();
   });
 
-  it("runner can set and see their display name on the profile", async () => {
-    const magicLink = await requestMagicLinkAndGetLink("nadia@example.com");
-    const login = await clickMagicLink(magicLink);
-    const cookie = sessionCookieOf(login) as string;
+  it("GET /api/me without a cookie → 401", async () => {
+    const ctx = createTestWorker();
+    const res = await me(ctx, null);
+    expect(res.status).toBe(401);
+    expect(((await res.json()) as { error: string }).error).toBe("not_authenticated");
+  });
+});
 
-    const setName = await SELF.fetch(`${BASE}/api/me/display-name`, {
+describe("display name over the cookie (unchanged behavior)", () => {
+  it("runner can set and see their display name on the profile", async () => {
+    const ctx = createTestWorker();
+    const cookie = await loginRunner(ctx, "nadia@example.com");
+
+    const setName = await ctx.fetch("/api/me/display-name", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: `rundex_session=${cookie}` },
       body: JSON.stringify({ displayName: "Nadia" }),
     });
     expect(setName.status).toBe(200);
 
-    const profile = await me(cookie);
+    const profile = await me(ctx, cookie);
     const body = (await profile.json()) as { email: string; displayName: string | null };
     expect(body.displayName).toBe("Nadia");
   });
 
   it("rejects display-name updates without a session or with an empty name", async () => {
+    const ctx = createTestWorker();
+
     expect(
       (
-        await SELF.fetch(`${BASE}/api/me/display-name`, {
+        await ctx.fetch("/api/me/display-name", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ displayName: "Ghost" }),
@@ -240,19 +250,12 @@ describe("runner magic-link auth (ticket #3)", () => {
       ).status
     ).toBe(401);
 
-    const magicLink = await requestMagicLinkAndGetLink("empty@example.com");
-    const login = await clickMagicLink(magicLink);
-    const cookie = sessionCookieOf(login) as string;
-    const res = await SELF.fetch(`${BASE}/api/me/display-name`, {
+    const cookie = await loginRunner(ctx, "empty@example.com");
+    const res = await ctx.fetch("/api/me/display-name", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: `rundex_session=${cookie}` },
       body: JSON.stringify({ displayName: "   " }),
     });
     expect(res.status).toBe(400);
-  });
-
-  it("GET /api/me without a cookie is 401", async () => {
-    const res = await me(null);
-    expect(res.status).toBe(401);
   });
 });

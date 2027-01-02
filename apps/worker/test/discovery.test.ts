@@ -1,9 +1,10 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { applyD1Migrations, env, SELF } from "cloudflare:test";
+import { applyD1Migrations, env } from "cloudflare:test";
 import { hashClubPassword } from "@rundex/domain";
 import { insertEdition, insertRun, insertRunClub } from "@rundex/db";
 import { isDev } from "../src/public";
 import type { AuthEnv } from "../src/auth";
+import { createTestWorker, loginRunner, type TestContext } from "./helpers";
 
 // Injected by vitest.config.ts (workerd cannot import files outside its root).
 const migrations = __RUNDEX_MIGRATIONS__;
@@ -11,9 +12,9 @@ const migrations = __RUNDEX_MIGRATIONS__;
 // HTTP-level e2e seam for ticket #6: public discovery API (no login required).
 // GET /api/clubs lists every Run Club of the current Edition, GET /api/runs
 // lists upcoming Runs with the club name, GET /api/runs/:id is the detail view.
-// Seeded the way Paobu does: directly in D1 (no admin UI).
-
-const BASE = "http://localhost";
+// Seeded the way Paobu does: directly in D1 (no admin UI). Runner login (for
+// the dev collect-link tests) goes through the session exchange
+// (POST /api/auth/session) with a stub verifier — see test/helpers.ts.
 
 interface PublicClubJson {
   id: string;
@@ -121,9 +122,13 @@ beforeAll(async () => {
   });
 });
 
+// One shared test worker for this file; the stub verifier auto-maps
+// `token-<email>` to verified claims (see test/helpers.ts).
+const ctx: TestContext = createTestWorker();
+
 describe("public discovery API (no login)", () => {
   it("GET /api/clubs lists every club of the current edition, without credentials", async () => {
-    const res = await SELF.fetch(`${BASE}/api/clubs`);
+    const res = await ctx.fetch("/api/clubs");
     expect(res.status).toBe(200);
     const body = (await res.json()) as { edition: { id: string; city: string }; clubs: PublicClubJson[] };
     expect(body.edition.id).toBe("edition-2027-03");
@@ -140,7 +145,7 @@ describe("public discovery API (no login)", () => {
   });
 
   it("GET /api/runs lists upcoming runs with title, club, time window and meeting point", async () => {
-    const res = await SELF.fetch(`${BASE}/api/runs`);
+    const res = await ctx.fetch("/api/runs");
     expect(res.status).toBe(200);
     const body = (await res.json()) as { runs: PublicRunJson[] };
     const titles = body.runs.map((r) => r.title);
@@ -172,7 +177,7 @@ describe("public discovery API (no login)", () => {
   });
 
   it("GET /api/runs/:id returns the run detail with the same information", async () => {
-    const res = await SELF.fetch(`${BASE}/api/runs/run-upcoming-a`);
+    const res = await ctx.fetch("/api/runs/run-upcoming-a");
     expect(res.status).toBe(200);
     const run = (await res.json()) as PublicRunJson;
     expect(run).toMatchObject({
@@ -180,14 +185,14 @@ describe("public discovery API (no login)", () => {
       title: "Morning run at the Rhine",
       clubName: "Laufclub Rheinufer",
       meetingPointLabel: "Rheinufer, Burgplatz",
-    distance: "5 km",
-    pace: "6:00–7:00 min/km",
+      distance: "5 km",
+      pace: "6:00–7:00 min/km",
     });
     expect(run).not.toHaveProperty("qrToken");
   });
 
   it("GET /api/runs/:id returns 404 for an unknown run", async () => {
-    const res = await SELF.fetch(`${BASE}/api/runs/no-such-run`);
+    const res = await ctx.fetch("/api/runs/no-such-run");
     expect(res.status).toBe(404);
   });
 });
@@ -197,34 +202,17 @@ describe("public discovery API (no login)", () => {
 // can be tested from the run page. Logged-out visitors and production
 // (ENVIRONMENT=production) never get the token.
 
-/** Logs a runner in through the dev magic-link fallback and returns the session cookie. */
-async function loginRunner(email: string): Promise<string> {
-  const res = await SELF.fetch(`${BASE}/api/auth/magic-link`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email }),
-  });
-  expect(res.status).toBe(200);
-  const body = (await res.json()) as { devMagicLink?: string };
-  expect(body.devMagicLink).toBeDefined();
-  const verify = await SELF.fetch(body.devMagicLink as string, { redirect: "manual" });
-  expect(verify.status).toBe(302);
-  const match = (verify.headers.get("set-cookie") ?? "").match(/rundex_session=([^;]+)/);
-  expect(match).not.toBeNull();
-  return match![1];
-}
-
 describe("dev collect-link token on GET /api/runs/:id", () => {
   it("omits the QR token for a logged-out visitor, even on localhost", async () => {
-    const res = await SELF.fetch(`${BASE}/api/runs/run-upcoming-a`);
+    const res = await ctx.fetch("/api/runs/run-upcoming-a");
     expect(res.status).toBe(200);
     const run = (await res.json()) as PublicRunJson & { qrToken?: string };
     expect(run.qrToken).toBeUndefined();
   });
 
   it("includes the QR token for a logged-in runner on a loopback host (dev)", async () => {
-    const cookie = await loginRunner("dev-runner@example.com");
-    const res = await SELF.fetch(`${BASE}/api/runs/run-upcoming-a`, {
+    const cookie = await loginRunner(ctx, "dev-runner@example.com");
+    const res = await ctx.fetch("/api/runs/run-upcoming-a", {
       headers: { cookie: `rundex_session=${cookie}` },
     });
     expect(res.status).toBe(200);
@@ -234,8 +222,8 @@ describe("dev collect-link token on GET /api/runs/:id", () => {
   });
 
   it("includes the QR token for a logged-in runner on any host when not production (e.g. deployed dev)", async () => {
-    const cookie = await loginRunner("deployed-runner@example.com");
-    const res = await SELF.fetch(`http://rundex.example.com/api/runs/run-upcoming-a`, {
+    const cookie = await loginRunner(ctx, "deployed-runner@example.com");
+    const res = await ctx.fetch(`http://rundex.example.com/api/runs/run-upcoming-a`, {
       headers: { cookie: `rundex_session=${cookie}` },
     });
     expect(res.status).toBe(200);

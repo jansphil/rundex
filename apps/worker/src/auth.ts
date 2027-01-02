@@ -97,8 +97,8 @@ export async function handleSession(request: Request, env: AuthEnv, verifier: Id
   const claims = idToken ? await verifyClaims(verifier, idToken) : null;
   if (!claims) return invalidToken();
 
-  // Runner identity is keyed by email (GLOSSARY.md); normalize the claim the
-  // way the removed magic-link flow stored emails (trimmed, lowercased).
+  // Runner identity is keyed by email (GLOSSARY.md); normalize the claim
+  // (trimmed, lowercased) so email matching is case-insensitive.
   const normalized: RunnerAuthClaims = { ...claims, email: claims.email.trim().toLowerCase() };
 
   const byUid = await getRunnerByFirebaseUid(env.DB, normalized.uid);
@@ -181,7 +181,7 @@ export interface ChecklistEntry {
  */
 export async function handleMe(request: Request, env: AuthEnv): Promise<Response> {
   const runner = await currentRunner(request, env);
-  if (!runner) return Response.json({ error: "not_authenticated", message: "Log in with a magic link first." }, { status: 401 });
+  if (!runner) return Response.json({ error: "not_authenticated", message: "Log in first." }, { status: 401 });
 
   const progress = await buildRunnerProgress(env.DB, runner.id);
   const checklist: ChecklistEntry[] = progress.clubs.map((club) => ({
@@ -202,7 +202,7 @@ export async function handleMe(request: Request, env: AuthEnv): Promise<Response
 /** POST /api/me/display-name — body { displayName }. Sets the profile name. */
 export async function handleDisplayName(request: Request, env: AuthEnv): Promise<Response> {
   const runner = await currentRunner(request, env);
-  if (!runner) return Response.json({ error: "not_authenticated", message: "Log in with a magic link first." }, { status: 401 });
+  if (!runner) return Response.json({ error: "not_authenticated", message: "Log in first." }, { status: 401 });
 
   let displayName: string;
   try {

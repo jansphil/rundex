@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { applyD1Migrations, env, SELF } from "cloudflare:test";
+import { applyD1Migrations, env } from "cloudflare:test";
 import { berlinDate, hashClubPassword, STAMP_MESSAGES } from "@rundex/domain";
 import { insertEdition, insertRunClub, insertRun } from "@rundex/db";
+import { createTestWorker, loginRunner, type TestContext } from "./helpers";
 
 // Injected by vitest.config.ts (workerd cannot import files outside its root).
 const migrations = __RUNDEX_MIGRATIONS__.map((m) => ({
@@ -14,9 +15,10 @@ const migrations = __RUNDEX_MIGRATIONS__.map((m) => ({
 
 // Seam 2 (spec issue #18): HTTP-level e2e for the runner-facing Passport API —
 // POST /api/scan, GET /api/passport, GET /api/clubs/:id. Runs are seeded
-// directly in D1 with explicit ISO windows, the way Paobu seeds data.
+// directly in D1 with explicit ISO windows, the way Paobu seeds data. Runner
+// login goes through the session exchange (POST /api/auth/session) with a
+// stub verifier — see test/helpers.ts.
 
-const BASE = "http://localhost";
 const EDITION = "edition-passport-active";
 
 function berlinDateOffset(days: number): string {
@@ -42,33 +44,24 @@ async function seedRun(clubId: string, window: { startTime: string; endTime: str
   });
 }
 
-async function loginRunner(email: string): Promise<string> {
-  const res = await SELF.fetch(`${BASE}/api/auth/magic-link`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email }),
-  });
-  expect(res.status).toBe(200);
-  const magicLink = (await res.json()) as { devMagicLink: string };
-  const verify = await SELF.fetch(magicLink.devMagicLink, { redirect: "manual" });
-  expect(verify.status).toBe(302);
-  const cookie = verify.headers.get("set-cookie")?.match(/rundex_session=([^;]+)/)?.[1];
-  expect(cookie).toBeTruthy();
-  return cookie!;
-}
+// One shared test worker for this file; the stub verifier auto-maps
+// `token-<email>` to verified claims (see test/helpers.ts).
+const ctx: TestContext = createTestWorker();
 
 async function apiScan(code: string, cookie?: string): Promise<{ status: number; body: Record<string, unknown> }> {
-  const res = await SELF.fetch(`${BASE}/api/scan`, {
+  const res = await ctx.fetch("/api/scan", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+      ...(cookie ? { cookie: `rundex_session=${cookie}` } : {}),
+    },
     body: JSON.stringify({ code }),
-    ...(cookie ? { headers: { "content-type": "application/json", cookie: `rundex_session=${cookie}` } } : {}),
   });
   return { status: res.status, body: (await res.json()) as Record<string, unknown> };
 }
 
 async function apiGet(path: string, cookie?: string): Promise<{ status: number; body: Record<string, unknown> }> {
-  const res = await SELF.fetch(`${BASE}${path}`, {
+  const res = await ctx.fetch(path, {
     headers: cookie ? { cookie: `rundex_session=${cookie}` } : {},
   });
   return { status: res.status, body: (await res.json()) as Record<string, unknown> };
@@ -117,7 +110,7 @@ describe("POST /api/scan (spec issue #18)", () => {
   });
 
   it("stamped: an active run's code awards the stamp with the next pool message", async () => {
-    const cookie = await loginRunner("stamped@example.com");
+    const cookie = await loginRunner(ctx, "stamped@example.com");
     const { status, body } = await apiScan("token-live-a", cookie);
     expect(status).toBe(200);
     expect(body.result).toBe("stamped");
@@ -135,7 +128,7 @@ describe("POST /api/scan (spec issue #18)", () => {
   });
 
   it("already-collected: rescanning the same club in the same edition is friendly, not an error", async () => {
-    const cookie = await loginRunner("dupe@example.com");
+    const cookie = await loginRunner(ctx, "dupe@example.com");
     const first = await apiScan("token-live-a", cookie);
     expect(first.body.result).toBe("stamped");
     const { status, body } = await apiScan("token-live-a", cookie);
@@ -145,7 +138,7 @@ describe("POST /api/scan (spec issue #18)", () => {
   });
 
   it("shows the next message in the fixed pool in order for each collected stamp", async () => {
-    const cookie = await loginRunner("sequence@example.com");
+    const cookie = await loginRunner(ctx, "sequence@example.com");
     const first = await apiScan("token-live-a", cookie);
     expect(first.body.message).toBe(STAMP_MESSAGES[0]);
     const second = await apiScan("token-live-b", cookie);
@@ -155,14 +148,14 @@ describe("POST /api/scan (spec issue #18)", () => {
   });
 
   it("not-live: a code outside its run's time window", async () => {
-    const cookie = await loginRunner("early@example.com");
+    const cookie = await loginRunner(ctx, "early@example.com");
     const { status, body } = await apiScan("token-future-a", cookie);
     expect(status).toBe(200);
     expect(body.result).toBe("not-live");
   });
 
   it("invalid: an unrecognized code", async () => {
-    const cookie = await loginRunner("invalid@example.com");
+    const cookie = await loginRunner(ctx, "invalid@example.com");
     const { status, body } = await apiScan("no-such-code", cookie);
     expect(status).toBe(200);
     expect(body.result).toBe("invalid");
@@ -178,7 +171,7 @@ describe("GET /api/passport (spec issue #18)", () => {
   });
 
   it("returns the edition, the stamp count and the logo-only club grid state", async () => {
-    const cookie = await loginRunner("passport@example.com");
+    const cookie = await loginRunner(ctx, "passport@example.com");
     await apiScan("token-live-a", cookie);
     const { status, body } = await apiGet("/api/passport", cookie);
     expect(status).toBe(200);
@@ -203,8 +196,8 @@ describe("GET /api/passport (spec issue #18)", () => {
   });
 
   it("keeps the club ink color and personal placement consistent across views", async () => {
-    const runner = await loginRunner("first-impression@example.com");
-    const otherRunner = await loginRunner("second-impression@example.com");
+    const runner = await loginRunner(ctx, "first-impression@example.com");
+    const otherRunner = await loginRunner(ctx, "second-impression@example.com");
     const scan = await apiScan("token-live-a", runner);
     const otherScan = await apiScan("token-live-a", otherRunner);
     const passport = await apiGet("/api/passport", runner);
@@ -239,7 +232,7 @@ describe("GET /api/runs (story 8: future runs from today only)", () => {
 
 describe("GET /api/clubs/:id (spec issue #18)", () => {
   it("unstamped club: detail with upcoming runs, no stamp record", async () => {
-    const cookie = await loginRunner("detail@example.com");
+    const cookie = await loginRunner(ctx, "detail@example.com");
     const { status, body } = await apiGet("/api/clubs/club-b", cookie);
     expect(status).toBe(200);
     const club = body.club as Record<string, unknown>;
@@ -253,7 +246,7 @@ describe("GET /api/clubs/:id (spec issue #18)", () => {
   });
 
   it("stamped club: includes the stamp record with date, run and meeting point", async () => {
-    const cookie = await loginRunner("stamped-detail@example.com");
+    const cookie = await loginRunner(ctx, "stamped-detail@example.com");
     await apiScan("token-live-a", cookie);
     const { status, body } = await apiGet("/api/clubs/club-a", cookie);
     expect(status).toBe(200);

@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { applyD1Migrations, env, SELF } from "cloudflare:test";
+import { applyD1Migrations, env } from "cloudflare:test";
 import { berlinDate, hashClubPassword } from "@rundex/domain";
 import { insertEdition, insertRunClub, insertRun } from "@rundex/db";
+import { createTestWorker, loginRunner, type TestContext } from "./helpers";
 
 // Injected by vitest.config.ts (workerd cannot import files outside its root).
 const migrations = __RUNDEX_MIGRATIONS__.map((m) => ({
@@ -14,12 +15,13 @@ const migrations = __RUNDEX_MIGRATIONS__.map((m) => ({
 
 // HTTP-level e2e seam for ticket #5: the scan-to-stamp core flow. A phone
 // camera opens GET /scan/<qr-token>; the worker enforces the run window
-// server-side (Europe/Berlin), preserves the token through magic-link login,
-// and awards at most one Stamp per runner per club per edition. Runs for the
-// window-boundary tests are seeded directly in D1 (second resolution), the
-// way Paobu seeds data; club-facing flows go through the HTTP API.
-
-const BASE = "http://localhost";
+// server-side (Europe/Berlin), redirects logged-out runners to the app with
+// the token preserved (/?scan=<token>, spec #67), and awards at most one
+// Stamp per runner per club per edition. Runs for the window-boundary tests
+// are seeded directly in D1 (second resolution), the way Paobu seeds data;
+// club-facing flows go through the HTTP API. Runner login goes through the
+// session exchange (POST /api/auth/session) with a stub verifier — see
+// test/helpers.ts.
 
 // The scan gate (ticket #9) only awards stamps while the edition is active, so
 // the clubs here belong to a test edition with dates around "now" in
@@ -54,6 +56,10 @@ beforeAll(async () => {
   });
 });
 
+// One shared test worker for this file; the stub verifier auto-maps
+// `token-<email>` to verified claims (see test/helpers.ts).
+const ctx: TestContext = createTestWorker();
+
 // --- helpers ---------------------------------------------------------------
 
 /** Seeds a run directly in D1 with an explicit ISO window (second resolution). */
@@ -82,7 +88,7 @@ function windowAroundNow(startOffsetMs: number, endOffsetMs: number) {
 }
 
 async function scan(qrToken: string, cookie?: string | null): Promise<Response> {
-  return SELF.fetch(`${BASE}/scan/${encodeURIComponent(qrToken)}`, {
+  return ctx.fetch(`/scan/${encodeURIComponent(qrToken)}`, {
     redirect: "manual",
     headers: cookie ? { cookie: `rundex_session=${cookie}` } : {},
   });
@@ -108,31 +114,8 @@ async function stampCount(runnerEmail: string, clubId: string): Promise<number> 
   return row?.n ?? 0;
 }
 
-async function requestMagicLink(email: string, scanToken?: string): Promise<string> {
-  const res = await SELF.fetch(`${BASE}/api/auth/magic-link`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(scanToken ? { email, scan: scanToken } : { email }),
-  });
-  expect(res.status).toBe(200);
-  const body = (await res.json()) as { devMagicLink?: string };
-  expect(body.devMagicLink).toBeDefined();
-  return body.devMagicLink as string;
-}
-
-/** Logs a runner in through the magic link and returns the session cookie. */
-async function loginRunner(email: string): Promise<string> {
-  const magicLink = await requestMagicLink(email);
-  const res = await SELF.fetch(magicLink, { redirect: "manual" });
-  expect(res.status).toBe(302);
-  const setCookie = res.headers.get("set-cookie") ?? "";
-  const match = setCookie.match(/rundex_session=([^;]+)/);
-  expect(match).not.toBeNull();
-  return match![1];
-}
-
 async function loginClub(username: string, password: string): Promise<string> {
-  const res = await SELF.fetch(`${BASE}/api/club/login`, {
+  const res = await ctx.fetch("/api/club/login", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ username, password }),
@@ -147,7 +130,7 @@ async function loginClub(username: string, password: string): Promise<string> {
 describe("scan-to-stamp (ticket #5)", () => {
   it("success: scanning an active run's QR while logged in collects the stamp", async () => {
     await seedRun("club-a", windowAroundNow(-60_000, 3_600_000), "token-success");
-    const cookie = await loginRunner("success@example.com");
+    const cookie = await loginRunner(ctx, "success@example.com");
 
     const res = await scan("token-success", cookie);
     expect(res.status).toBe(302);
@@ -155,29 +138,23 @@ describe("scan-to-stamp (ticket #5)", () => {
     expect(await stampCount("success@example.com", "club-a")).toBe(1);
   });
 
-  it("logged out: the scan token survives the magic-link login and stamps right after", async () => {
+  it("logged out: the scan token survives sign-in and stamps right after (spec #67 carry-through)", async () => {
     await seedRun("club-a", windowAroundNow(-60_000, 3_600_000), "token-login");
 
-    // 1. Phone camera opens the scan URL without a session.
+    // 1. Phone camera opens the scan URL without a session → redirect to the
+    //    app with the token preserved.
     const first = await scan("token-login");
     expect(first.status).toBe(302);
     const location = first.headers.get("location") ?? "";
     expect(location.startsWith("/?scan=")).toBe(true);
     expect(location).toContain("token-login");
 
-    // 2. The login form submits the pending scan token with the magic-link request.
-    const magicLink = await requestMagicLink("flow@example.com", "token-login");
-    expect(new URL(magicLink).searchParams.get("scan")).toBe("token-login");
+    // 2. The SPA holds the token through Firebase sign-in, then POSTs the ID
+    //    token to /api/auth/session (stub verifier) and gets the cookie.
+    const cookie = await loginRunner(ctx, "flow@example.com");
 
-    // 3. Clicking the magic link lands back on the scan URL with a session cookie.
-    const verify = await SELF.fetch(magicLink, { redirect: "manual" });
-    expect(verify.status).toBe(302);
-    expect(verify.headers.get("location")).toBe("/scan/token-login");
-    const setCookie = verify.headers.get("set-cookie") ?? "";
-    const cookie = setCookie.match(/rundex_session=([^;]+)/)?.[1];
-    expect(cookie).toBeTruthy();
-
-    // 4. The stamp is applied immediately and the passport opens.
+    // 3. The SPA navigates back to /scan/<token> with the cookie — the stamp
+    //    is applied immediately and the passport opens.
     const res = await scan("token-login", cookie);
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe("/?collected=club-a");
@@ -185,7 +162,7 @@ describe("scan-to-stamp (ticket #5)", () => {
   });
 
   it("unknown token: clear error screen, no stamp", async () => {
-    const cookie = await loginRunner("unknown@example.com");
+    const cookie = await loginRunner(ctx, "unknown@example.com");
     const res = await scan("no-such-token", cookie);
     expect(res.status).toBe(404);
     expect(await resultOf(res)).toBe("unknown");
@@ -194,7 +171,7 @@ describe("scan-to-stamp (ticket #5)", () => {
 
   it("run not started: rejected server-side even with a valid token and login", async () => {
     await seedRun("club-a", windowAroundNow(60_000, 3_600_000), "token-future");
-    const cookie = await loginRunner("early@example.com");
+    const cookie = await loginRunner(ctx, "early@example.com");
     const res = await scan("token-future", cookie);
     expect(await resultOf(res)).toBe("not_started");
     expect(await stampCount("early@example.com", "club-a")).toBe(0);
@@ -202,7 +179,7 @@ describe("scan-to-stamp (ticket #5)", () => {
 
   it("run ended: rejected server-side even with a valid token and login", async () => {
     await seedRun("club-a", windowAroundNow(-3_600_000, -60_000), "token-past");
-    const cookie = await loginRunner("late@example.com");
+    const cookie = await loginRunner(ctx, "late@example.com");
     const res = await scan("token-past", cookie);
     expect(await resultOf(res)).toBe("ended");
     expect(await stampCount("late@example.com", "club-a")).toBe(0);
@@ -212,7 +189,7 @@ describe("scan-to-stamp (ticket #5)", () => {
     await seedRun("club-a", windowAroundNow(-60_000, 3_600_000), "token-twice");
     // A second run of the same club, also active.
     await seedRun("club-a", windowAroundNow(-60_000, 3_600_000), "token-twice-2");
-    const cookie = await loginRunner("twice@example.com");
+    const cookie = await loginRunner(ctx, "twice@example.com");
 
     expect(await resultOf(await scan("token-twice", cookie))).toBe("success");
     expect(await resultOf(await scan("token-twice", cookie))).toBe("already_collected");
@@ -227,7 +204,7 @@ describe("scan-to-stamp (ticket #5)", () => {
     await seedRun("club-b", { startTime: startNow.toISOString(), endTime: new Date(startNow.getTime() + 3_600_000).toISOString() }, "token-at-start");
     await seedRun("club-b", windowAroundNow(-3_600_000, -1_000), "token-after-end"); // ended 1s ago
 
-    const cookie = await loginRunner("bounds@example.com");
+    const cookie = await loginRunner(ctx, "bounds@example.com");
     expect(await resultOf(await scan("token-before-start", cookie))).toBe("not_started");
     expect(await resultOf(await scan("token-at-start", cookie))).toBe("success");
     expect(await resultOf(await scan("token-after-end", cookie))).toBe("ended");
@@ -239,13 +216,13 @@ describe("scan-to-stamp (ticket #5)", () => {
     const clubBCookie = await loginClub("altstadt", "altstadt-secret");
     const runId = await seedRun("club-a", windowAroundNow(-60_000, 3_600_000), "token-immutable", "run-immutable");
     const editId = await seedRun("club-b", windowAroundNow(-60_000, 3_600_000), "token-immutable-edit", "run-immutable-edit");
-    const cookie = await loginRunner("keeper@example.com");
+    const cookie = await loginRunner(ctx, "keeper@example.com");
 
     expect(await resultOf(await scan("token-immutable", cookie))).toBe("success");
     expect(await resultOf(await scan("token-immutable-edit", cookie))).toBe("success");
 
     // Club A deletes its run, club B edits its run — both after the scans.
-    const edit = await SELF.fetch(`${BASE}/api/club/runs/${editId}`, {
+    const edit = await ctx.fetch(`/api/club/runs/${editId}`, {
       method: "PUT",
       headers: { "content-type": "application/json", cookie: clubBCookie },
       body: JSON.stringify({
@@ -259,7 +236,7 @@ describe("scan-to-stamp (ticket #5)", () => {
       }),
     });
     expect(edit.status).toBe(200);
-    const del = await SELF.fetch(`${BASE}/api/club/runs/${runId}`, { method: "DELETE", headers: { cookie: clubACookie } });
+    const del = await ctx.fetch(`/api/club/runs/${runId}`, { method: "DELETE", headers: { cookie: clubACookie } });
     expect(del.status).toBe(204);
 
     // Both stamps survive; the deleted run's QR is now unknown.

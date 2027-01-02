@@ -91,7 +91,7 @@ export interface ScanApiBody {
 export async function handleApiScan(request: Request, env: PassportEnv): Promise<Response> {
   const runner = await currentRunner(request, env);
   if (!runner) {
-    return Response.json({ error: "not_authenticated", message: "Log in with a magic link first." }, { status: 401 });
+    return Response.json({ error: "not_authenticated", message: "Log in first." }, { status: 401 });
   }
 
   let code: unknown;
@@ -204,7 +204,7 @@ export interface PassportBody {
 export async function handlePassport(request: Request, env: PassportEnv): Promise<Response> {
   const runner = await currentRunner(request, env);
   if (!runner) {
-    return Response.json({ error: "not_authenticated", message: "Log in with a magic link first." }, { status: 401 });
+    return Response.json({ error: "not_authenticated", message: "Log in first." }, { status: 401 });
   }
   const now = new Date();
   const edition = await getCurrentEdition(env.DB, berlinDate(now));
