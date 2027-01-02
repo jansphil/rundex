@@ -12,7 +12,8 @@
   },
   "dependencies": {
     "@rundex/db": "*",
-    "@rundex/domain": "*"
+    "@rundex/domain": "*",
+    "jose": "^6.3.2"
   },
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "0.12.0",

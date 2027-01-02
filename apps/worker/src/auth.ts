@@ -1,30 +1,44 @@
-// Runner authentication: email magic links (single-use, ~15 min) and opaque
-// session tokens in an HttpOnly cookie backed by a D1 sessions row.
-// Vocabulary follows GLOSSARY.md; TTLs and validity rules live in @rundex/domain.
+// Runner authentication: Firebase ID-token exchange (spec #67, ADR-0004) and
+// opaque session tokens in an HttpOnly cookie backed by a D1 sessions row.
+// Vocabulary follows GLOSSARY.md; TTLs and the Runner mapping rule live in
+// @rundex/domain.
+//
+// ID-token verification is the injected seam: handlers take an IdTokenVerifier
+// parameter — production wires the JWKS verifier from firebaseVerify.ts (see
+// src/index.ts), tests stub it (test/session.test.ts).
 
-import { EMAIL_PATTERN, MAGIC_LINK_TTL_MS, SESSION_TTL_MS, magicLinkStatus } from "@rundex/domain";
+import { SESSION_TTL_MS, resolveRunnerMapping, type RunnerAuthClaims } from "@rundex/domain";
 import {
-  createMagicLink,
   createSession,
   deleteSession,
-  getMagicLinkByTokenHash,
   getRunnerByEmail,
+  getRunnerByFirebaseUid,
   getRunnerById,
   getValidSessionByTokenHash,
   insertRunner,
-  markMagicLinkUsed,
   updateRunnerDisplayName,
+  updateRunnerFirebaseUid,
   type Runner,
 } from "@rundex/db";
-import { clearSessionCookie, getCookie, redirect, sessionCookie, sha256Hex } from "./http";
+import { clearSessionCookie, getCookie, sessionCookie, sha256Hex } from "./http";
 import { buildRunnerProgress } from "./progress";
 
 export interface AuthEnv {
   DB: D1Database;
   ENVIRONMENT: string;
-  SMTP2GO_API_KEY?: string;
-  MAIL_FROM?: string;
-  APP_URL?: string;
+  /** Firebase project id — issuer/audience of the production ID-token verifier (spec #67). */
+  FIREBASE_PROJECT_ID: string;
+}
+
+/**
+ * The ID-token verification seam (spec #67): verifies a Firebase ID token and
+ * returns its Runner-relevant claims, or null when the token is invalid,
+ * expired, or fails any check (signature, issuer, audience). Implementations
+ * must not throw for bad tokens — every failure maps to null (the endpoint
+ * answers 401).
+ */
+export interface IdTokenVerifier {
+  verify(idToken: string): Promise<RunnerAuthClaims | null>;
 }
 
 export const SESSION_COOKIE = "rundex_session";
@@ -45,114 +59,99 @@ export function sessionCookieFromRequest(request: Request): string | null {
   return getCookie(request, SESSION_COOKIE);
 }
 
-/**
- * POST /api/auth/magic-link — body { email, scan? }. Always answers 200 for a
- * well-formed email (the account is auto-created on first login, so there is
- * nothing to enumerate). The optional `scan` token (a /scan/<token> QR that
- * was opened while logged out, ticket #5) is carried into the verify link so
- * the stamp is applied right after login. In dev without SMTP2GO_API_KEY the
- * link is written to the worker log and returned as devMagicLink.
- */
-export async function handleMagicLinkRequest(request: Request, env: AuthEnv): Promise<Response> {
-  let email: string;
-  let scan: string | null = null;
+function invalidToken(): Response {
+  return Response.json({ error: "invalid_token" }, { status: 401 });
+}
+
+/** A throwing verifier means "not verified" — same as a null claims result. */
+async function verifyClaims(verifier: IdTokenVerifier, idToken: string): Promise<RunnerAuthClaims | null> {
   try {
-    const body = (await request.json()) as { email?: unknown; scan?: unknown };
-    email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-    if (typeof body.scan === "string" && SCAN_TOKEN_RE.test(body.scan)) scan = body.scan;
+    return await verifier.verify(idToken);
   } catch {
-    return Response.json({ error: "invalid_email", message: "Send a JSON body with an email address." }, { status: 400 });
+    return null;
   }
-  if (!EMAIL_PATTERN.test(email)) {
-    return Response.json({ error: "invalid_email", message: "That does not look like an email address." }, { status: 400 });
-  }
-
-  const now = new Date();
-  const token = randomToken();
-  const tokenHash = await sha256Hex(token);
-  await createMagicLink(env.DB, {
-    id: crypto.randomUUID(),
-    tokenHash,
-    email,
-    createdAt: now.toISOString(),
-    expiresAt: new Date(now.getTime() + MAGIC_LINK_TTL_MS).toISOString(),
-  });
-
-  const baseUrl = env.APP_URL ?? new URL(request.url).origin;
-  const scanParam = scan ? `&scan=${encodeURIComponent(scan)}` : "";
-  const magicLink = `${baseUrl}/api/auth/verify?token=${encodeURIComponent(token)}${scanParam}`;
-
-  let devMagicLink: string | undefined;
-  if (env.SMTP2GO_API_KEY) {
-    try {
-      await sendMagicLinkEmail(env, email, magicLink);
-    } catch (err) {
-      console.error(`[rundex] failed to send magic link to ${email}:`, err);
-      return Response.json({ error: "email_failed", message: "Could not send the email — please try again." }, { status: 500 });
-    }
-  } else {
-    // Dev fallback: no email API key configured, log the link to the worker log.
-    console.log(`[rundex dev] magic link for ${email}: ${magicLink}`);
-    devMagicLink = magicLink;
-  }
-
-  return Response.json({
-    status: "ok",
-    message: "If this email can join rundex, a magic link is on its way — check your inbox.",
-    ...(devMagicLink ? { devMagicLink } : {}),
-  });
 }
 
 /**
- * GET /api/auth/verify?token=...&scan=... — the emailed link. Redeems a
- * single-use magic link, auto-creates the Runner account on first login, sets
- * the HttpOnly session cookie and redirects to the app — or back to
- * /scan/<token> when a pending scan token was carried through (ticket #5), so
- * the stamp is applied right after login. Rejections redirect with a clear
- * ?auth= reason for the UI to show.
+ * POST /api/auth/session — body { idToken }. Exchanges a Firebase ID token
+ * for the D1-backed HttpOnly session cookie (spec #67, ADR-0004): the SPA
+ * signs in with Firebase, then posts the ID token here once; the cookie is
+ * the only session afterwards (30-day TTL unchanged).
+ *
+ * The token is verified by the injected IdTokenVerifier. On valid claims the
+ * Runner mapping rule (@rundex/domain resolveRunnerMapping) resolves the
+ * Runner — by firebase_uid first, else by verified email (the uid is
+ * backfilled), else a new Runner is created — and a session row plus the
+ * rundex_session cookie are issued. Every token failure (malformed body,
+ * missing token, invalid/expired token) answers 401 { error: "invalid_token" }
+ * with no cookie.
  */
-export async function handleVerify(request: Request, env: AuthEnv): Promise<Response> {
-  const url = new URL(request.url);
-  const token = url.searchParams.get("token");
-  const scan = url.searchParams.get("scan");
-  const validScan = scan && SCAN_TOKEN_RE.test(scan) ? scan : null;
-  const scanTarget = validScan ? `/scan/${validScan}` : null;
-  // A pending scan token rides along in rejection redirects too, so a failed
-  // login mid-scan does not silently drop it — the SPA re-offers ?scan=...
-  const reject = (reason: string) =>
-    redirect(`/?auth=${reason}${validScan ? `&scan=${encodeURIComponent(validScan)}` : ""}`);
-  if (!token) return reject("invalid");
+export async function handleSession(request: Request, env: AuthEnv, verifier: IdTokenVerifier): Promise<Response> {
+  let idToken = "";
+  try {
+    const body = (await request.json()) as { idToken?: unknown };
+    if (typeof body.idToken === "string") idToken = body.idToken;
+  } catch {
+    // Malformed JSON body — treated as an invalid token below.
+  }
+  const claims = idToken ? await verifyClaims(verifier, idToken) : null;
+  if (!claims) return invalidToken();
 
-  const tokenHash = await sha256Hex(token);
-  const link = await getMagicLinkByTokenHash(env.DB, tokenHash);
-  const status = magicLinkStatus(link, new Date());
+  // Runner identity is keyed by email (GLOSSARY.md); normalize the claim the
+  // way the removed magic-link flow stored emails (trimmed, lowercased).
+  const normalized: RunnerAuthClaims = { ...claims, email: claims.email.trim().toLowerCase() };
 
-  if (status === "unknown") return reject("invalid");
-  if (status === "used") return reject("used");
-  if (status === "expired") return reject("expired");
+  const byUid = await getRunnerByFirebaseUid(env.DB, normalized.uid);
+  const byEmail = await getRunnerByEmail(env.DB, normalized.email);
+  const mapping = resolveRunnerMapping(normalized, { byUid, byEmail });
 
-  const now = new Date();
-  const nowIso = now.toISOString();
-  await markMagicLinkUsed(env.DB, link!.id, nowIso);
-
-  // Auto-create the account on first login.
-  let runner = await getRunnerByEmail(env.DB, link!.email);
-  if (!runner) {
-    await insertRunner(env.DB, { id: crypto.randomUUID(), email: link!.email });
-    runner = await getRunnerByEmail(env.DB, link!.email);
+  let runner: Runner;
+  switch (mapping.kind) {
+    case "existing":
+      runner = mapping.runner;
+      break;
+    case "link":
+      // Verified email matches an existing Runner (same person, different
+      // sign-in method — spec #67 story 7): backfill the Firebase uid so the
+      // next sign-in resolves by uid.
+      await updateRunnerFirebaseUid(env.DB, mapping.runner.id, normalized.uid);
+      runner = mapping.runner;
+      break;
+    case "create": {
+      if (byEmail) {
+        // Unverified email claim matching an existing Runner: the mapping rule
+        // refuses to link it (account-takeover guard, spec #67 story 8), and
+        // runners.email is UNIQUE so a second Runner with that email cannot be
+        // created either. Refuse the sign-in rather than attach a session to
+        // the existing Runner.
+        console.warn(`[rundex] refused unverified-email sign-in matching runner ${byEmail.id}`);
+        return invalidToken();
+      }
+      const id = crypto.randomUUID();
+      await insertRunner(env.DB, { id, email: mapping.email, firebaseUid: normalized.uid });
+      runner = { id, email: mapping.email, displayName: null, firebaseUid: normalized.uid };
+      break;
+    }
   }
 
+  const now = new Date();
   const sessionToken = randomToken();
   await createSession(env.DB, {
     id: await sha256Hex(sessionToken),
-    runnerId: runner!.id,
-    createdAt: nowIso,
+    runnerId: runner.id,
+    createdAt: now.toISOString(),
     expiresAt: new Date(now.getTime() + SESSION_TTL_MS).toISOString(),
   });
 
   // Secure in production, like the club cookie (plain HTTP on localhost dev).
   const secure = env.ENVIRONMENT === "production";
-  return redirect(scanTarget ?? "/", sessionCookie(SESSION_COOKIE, sessionToken, Math.floor(SESSION_TTL_MS / 1000), secure));
+  return Response.json(
+    { status: "ok" },
+    {
+      status: 200,
+      headers: { "set-cookie": sessionCookie(SESSION_COOKIE, sessionToken, Math.floor(SESSION_TTL_MS / 1000), secure) },
+    }
+  );
 }
 
 /** Resolves the session cookie to a Runner, or null when logged out/expired. */
@@ -229,54 +228,4 @@ export async function handleLogout(request: Request, env: AuthEnv): Promise<Resp
   if (token) await deleteSession(env.DB, await sha256Hex(token));
   const secure = env.ENVIRONMENT === "production";
   return Response.json({ status: "ok" }, { headers: { "set-cookie": clearSessionCookie(SESSION_COOKIE, secure) } });
-}
-
-/** Magic-link email via SMTP2GO (ADR 0001). Only called when an API key is set.
- *  The email is bilingual: German first, then English — no language detection. */
-async function sendMagicLinkEmail(env: AuthEnv, to: string, magicLink: string): Promise<void> {
-  const from = env.MAIL_FROM ?? "rundex@paoburunning.com";
-  const res = await fetch("https://api.smtp2go.com/v3/email/send", {
-    method: "POST",
-    headers: { "content-type": "application/json", "api-key": env.SMTP2GO_API_KEY as string },
-    body: JSON.stringify({
-      sender: from,
-      to: [to],
-      subject: "Dein rundex Magic Link / Your rundex magic link",
-      text: [
-        "--- Deutsch ---",
-        "",
-        "Melde dich bei rundex an — gotta run 'em all — mit diesem magischen Link (einmalig verwendbar, ca. 15 Minuten gültig):",
-        "",
-        magicLink,
-        "",
-        "Wenn du diesen Link nicht angefordert hast, kannst du diese E-Mail ignorieren.",
-        "",
-        "--- English ---",
-        "",
-        "Log in to rundex — gotta run 'em all — with this magic link (single-use, valid ~15 minutes):",
-        "",
-        magicLink,
-        "",
-        "If you did not request this, you can ignore this email.",
-      ].join("\n"),
-      html: [
-        "<section lang=\"de\">",
-        "<p><strong>Deutsch</strong></p>",
-        "<p>Melde dich bei <strong>rundex</strong> an — gotta run 'em all — mit diesem magischen Link (einmalig verwendbar, ca. 15 Minuten gültig):</p>",
-        `<p><a href="${magicLink}">${magicLink}</a></p>`,
-        "<p>Wenn du diesen Link nicht angefordert hast, kannst du diese E-Mail ignorieren.</p>",
-        "</section>",
-        "<hr />",
-        "<section lang=\"en\">",
-        "<p><strong>English</strong></p>",
-        "<p>Log in to <strong>rundex</strong> — gotta run 'em all — with this magic link (single-use, valid ~15 minutes):</p>",
-        `<p><a href="${magicLink}">${magicLink}</a></p>`,
-        "<p>If you did not request this, you can ignore this email.</p>",
-        "</section>",
-      ].join(""),
-    }),
-  });
-  if (!res.ok) {
-    throw new Error(`SMTP2GO email/send returned ${res.status}: ${await res.text()}`);
-  }
 }
