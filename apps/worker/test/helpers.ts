@@ -64,7 +64,7 @@ export function createTestWorker(claimsByToken: Record<string, RunnerAuthClaims 
       return null;
     },
   };
-  const worker = createWorker({ verifier });
+  const worker = createWorker({ verifier: () => verifier });
   const env = testEnv();
   return {
     worker,

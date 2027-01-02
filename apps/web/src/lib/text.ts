@@ -151,10 +151,12 @@ export function clubDescription(
 
 /**
  * Localized message for a Firebase Auth error code (ticket #73, spec #67):
- * the SPA maps common `auth/...` codes to bilingual copy. Unknown or empty
- * codes — including a rejected session exchange at POST /api/auth/session —
- * fall back to a generic sign-in failure. The old verify-redirect reasons
- * no longer exist.
+ * the SPA maps common `auth/...` codes to bilingual copy. Server error codes
+ * from the API (e.g. "email_not_verified" from a refused session exchange at
+ * POST /api/auth/session) are mapped too — api.ts carries them on the thrown
+ * error's `code`, which firebaseErrorCode reads. Unknown or empty codes fall
+ * back to a generic sign-in failure. The old verify-redirect reasons no
+ * longer exist.
  */
 export function authMessage(code: string, locale: string): string {
   const messages: Record<string, Record<string, string>> = {
@@ -167,6 +169,11 @@ export function authMessage(code: string, locale: string): string {
       "auth/expired-action-code": "Dieser Anmeldelink ist abgelaufen. Fordere einen neuen an.",
       "auth/invalid-action-code": "Dieser Anmeldelink ist nicht gültig. Fordere einen neuen an.",
       "auth/missing-email": "Bitte gib deine E-Mail-Adresse ein, um die Anmeldung abzuschließen.",
+      // Session-exchange refusal (POST /api/auth/session, spec #67 story 8):
+      // the email is already registered but the token's email claim is
+      // unverified, so the worker refuses to link it (403 email_not_verified).
+      email_not_verified:
+        "Diese E-Mail-Adresse ist bereits registriert, aber nicht bestätigt. Bitte melde dich mit derselben Anmeldemethode an wie zuvor.",
       fallback: "Die Anmeldung ist fehlgeschlagen — bitte versuche es erneut.",
     },
     en: {
@@ -178,6 +185,11 @@ export function authMessage(code: string, locale: string): string {
       "auth/expired-action-code": "This sign-in link has expired. Request a new one.",
       "auth/invalid-action-code": "This sign-in link is not valid. Request a new one.",
       "auth/missing-email": "Please enter your email address to complete sign-in.",
+      // Session-exchange refusal (POST /api/auth/session, spec #67 story 8):
+      // the email is already registered but the token's email claim is
+      // unverified, so the worker refuses to link it (403 email_not_verified).
+      email_not_verified:
+        "This email address is already registered but not verified. Please use the same sign-in method you used before.",
       fallback: "Sign-in failed — please try again.",
     },
   };

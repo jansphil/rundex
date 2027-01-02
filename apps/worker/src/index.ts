@@ -36,12 +36,12 @@ export interface Env extends AuthEnv {
 
 export interface WorkerDeps {
   /**
-   * The ID-token verifier seam. Either a ready IdTokenVerifier (tests stub
-   * it) or a factory receiving the request env — production needs env because
-   * FIREBASE_PROJECT_ID is configuration. The JWKS key cache lives at module
+   * The ID-token verifier seam, as a factory receiving the request env —
+   * production needs env because FIREBASE_PROJECT_ID is configuration
+   * (tests pass `() => stubVerifier`). The JWKS key cache lives at module
    * level in firebaseVerify.ts, so calling the factory per request is cheap.
    */
-  verifier: IdTokenVerifier | ((env: Env) => IdTokenVerifier);
+  verifier: (env: Env) => IdTokenVerifier;
 }
 
 const runPathMatch = (pathname: string) => pathname.match(/^\/api\/club\/runs\/([A-Za-z0-9-]+)$/);
@@ -59,8 +59,7 @@ export function createWorker(deps: WorkerDeps) {
       // Runner auth (spec #67): Firebase ID-token exchange for the HttpOnly
       // session cookie; the cookie session itself is unchanged.
       if (pathname === "/api/auth/session" && method === "POST") {
-        const verifier = typeof deps.verifier === "function" ? deps.verifier(env) : deps.verifier;
-        return handleSession(request, env, verifier);
+        return handleSession(request, env, deps.verifier(env));
       }
       if (pathname === "/api/auth/logout" && method === "POST") {
         return handleLogout(request, env);

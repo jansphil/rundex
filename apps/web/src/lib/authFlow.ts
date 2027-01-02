@@ -21,11 +21,20 @@ export function emailLinkContinueUrl(origin: string, scanToken: string | null): 
   return scanToken ? `${origin}/?scan=${encodeURIComponent(scanToken)}` : `${origin}/`;
 }
 
+/**
+ * Exchange a Firebase ID token for the cookie session, then load the profile.
+ * Shared tail of every sign-in flow: POST /api/auth/session once, then
+ * GET /api/me over the resulting cookie session.
+ */
+async function exchangeSession(idToken: string): Promise<Me> {
+  await authApi.session(idToken);
+  return runnerApi.me();
+}
+
 /** Google sign-in → exchange the ID token for the cookie session → profile. */
 export async function signInWithGoogleAndExchange(): Promise<Me> {
   const idToken = await signInWithGoogle();
-  await authApi.session(idToken);
-  return runnerApi.me();
+  return exchangeSession(idToken);
 }
 
 /** Email-link sign-in: Firebase sends the link; the continue URL carries any pending scan. */
@@ -40,8 +49,7 @@ export async function sendEmailLink(
 /** Returning from the emailed link: complete Firebase sign-in → exchange → profile. */
 export async function completeEmailLinkSignIn(email: string, url: string): Promise<Me> {
   const idToken = await completeEmailSignIn(email, url);
-  await authApi.session(idToken);
-  return runnerApi.me();
+  return exchangeSession(idToken);
 }
 
 /**

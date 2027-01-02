@@ -676,12 +676,15 @@ export async function updateRunnerDisplayName(db: D1Database, runnerId: string, 
 
 /**
  * Backfills a Runner's Firebase Auth uid when a verified-email sign-in links
- * to the existing Runner (spec #67 mapping rule). The UNIQUE index on
- * firebase_uid rejects a uid that already belongs to another Runner.
+ * to the existing Runner (spec #67 mapping rule). Set-when-absent: the
+ * `firebase_uid IS NULL` guard makes the update a no-op when the Runner
+ * already has a uid — a backfill never overwrites an existing one (review
+ * fix, spec #67). The UNIQUE index on firebase_uid still rejects a uid that
+ * already belongs to another Runner.
  */
 export async function updateRunnerFirebaseUid(db: D1Database, runnerId: string, firebaseUid: string): Promise<void> {
   await db
-    .prepare("UPDATE runners SET firebase_uid = ? WHERE id = ?")
+    .prepare("UPDATE runners SET firebase_uid = ? WHERE id = ? AND firebase_uid IS NULL")
     .bind(firebaseUid, runnerId)
     .run();
 }

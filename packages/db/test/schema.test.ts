@@ -206,6 +206,16 @@ describe("runner auth (spec #67)", () => {
     expect((await getRunnerByFirebaseUid(env.DB, "firebase-uid-4"))?.id).toBe("runner-fb-4");
   });
 
+  it("backfill never overwrites an existing firebase uid (set-when-absent, spec #67 review)", async () => {
+    await insertRunner(env.DB, { id: "runner-fb-7", email: "fb7@example.com", firebaseUid: "firebase-uid-7" });
+
+    // A verified-email link arriving with a different uid must not replace the
+    // uid the Runner already has — the update is a no-op.
+    await updateRunnerFirebaseUid(env.DB, "runner-fb-7", "firebase-uid-7-other");
+    expect((await getRunnerById(env.DB, "runner-fb-7"))?.firebaseUid).toBe("firebase-uid-7");
+    expect(await getRunnerByFirebaseUid(env.DB, "firebase-uid-7-other")).toBeNull();
+  });
+
   it("enforces one firebase uid per runner (unique index)", async () => {
     await insertRunner(env.DB, { id: "runner-fb-5", email: "fb5@example.com", firebaseUid: "firebase-uid-5" });
     await insertRunner(env.DB, { id: "runner-fb-6", email: "fb6@example.com" });

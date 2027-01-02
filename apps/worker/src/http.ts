@@ -48,3 +48,11 @@ export function getCookie(request: Request, name: string): string | null {
   }
   return null;
 }
+
+/**
+ * 401 for session-scoped endpoints when the rundex_session cookie is missing,
+ * expired, or unknown. One shared shape so the handlers cannot drift apart.
+ */
+export function notAuthenticated(): Response {
+  return Response.json({ error: "not_authenticated", message: "Log in first." }, { status: 401 });
+}

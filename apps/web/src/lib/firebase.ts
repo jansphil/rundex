@@ -7,10 +7,13 @@
 // This module is the test seam: every Firebase SDK call goes through the
 // helpers below, so tests mock this module instead of the SDK.
 //
-// The web config holds PLACEHOLDER values. apiKey / authDomain / projectId are
-// public identifiers (safe to commit), but Paobu must fill in the real web
-// config from the Firebase console (Project settings → Your apps) before
-// deploy, and add the app origins to Authorized domains.
+// The web config holds PLACEHOLDER defaults. apiKey / authDomain / projectId
+// are public identifiers (safe to commit), but the real values come from the
+// Firebase console (Project settings → Your apps) via Vite env vars — copy
+// .env.example to .env and fill them in (see .env.example). The committed
+// placeholders keep the build working without a Firebase project; sign-in
+// against them fails, which is expected outside a configured environment.
+// Also add the app origins to Authorized domains in the Firebase console.
 
 import { initializeApp } from "firebase/app";
 import {
@@ -25,10 +28,13 @@ import {
   signOut,
 } from "firebase/auth";
 
+// Real values come from Vite env vars (copy .env.example to .env and fill in
+// the Firebase web config); the placeholder literals are the committed
+// defaults so the app builds and loads without a configured Firebase project.
 const firebaseConfig = {
-  apiKey: "PAOBU-FILL-IN-apiKey",
-  authDomain: "PAOBU-FILL-IN.firebaseapp.com",
-  projectId: "PAOBU-FILL-IN-project-id",
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY ?? "PAOBU-FILL-IN-apiKey",
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ?? "PAOBU-FILL-IN.firebaseapp.com",
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID ?? "PAOBU-FILL-IN-project-id",
 };
 
 const app = initializeApp(firebaseConfig);

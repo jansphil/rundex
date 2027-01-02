@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { applyD1Migrations, env } from "cloudflare:test";
 import { createTestWorker, loginRunner, sessionCookieOf, type TestContext } from "./helpers";
+import { sha256Hex } from "../src/http";
 
 // Injected by vitest.config.ts (workerd cannot import files outside its root).
 const migrations = __RUNDEX_MIGRATIONS__.map((m) => ({
@@ -30,11 +31,6 @@ beforeAll(async () => {
 async function countSessions(): Promise<number> {
   const row = await env.DB.prepare("SELECT COUNT(*) AS count FROM sessions").first<{ count: number }>();
   return row?.count ?? 0;
-}
-
-async function sha256Hex(input: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 function postSession(ctx: TestContext, rawBody: string): Promise<Response> {
@@ -130,7 +126,29 @@ describe("POST /api/auth/session — token exchange (spec #67)", () => {
     expect(session).not.toBeNull();
   });
 
-  it("unverified email matching an existing Runner → 401 refusal, no link, no session (takeover guard)", async () => {
+  it("verified email matching a Runner that already has a different uid → keeps the existing uid (no overwrite)", async () => {
+    // Runner already linked to a Firebase uid (e.g. from an earlier sign-in).
+    await env.DB
+      .prepare("INSERT INTO runners (id, email, display_name, firebase_uid) VALUES (?, ?, NULL, ?)")
+      .bind("runner-carol", "carol@example.com", "uid-carol-original")
+      .run();
+    const ctx = createTestWorker({
+      // Same verified email, different Firebase uid. The backfill is
+      // set-when-absent (spec #67 review): the existing uid must survive.
+      "token-carol": { uid: "uid-carol-new", email: "carol@example.com", emailVerified: true },
+    });
+
+    const res = await postSession(ctx, JSON.stringify({ idToken: "token-carol" }));
+    expect(res.status).toBe(200);
+
+    const runner = await env.DB
+      .prepare("SELECT firebase_uid FROM runners WHERE id = ?")
+      .bind("runner-carol")
+      .first<{ firebase_uid: string | null }>();
+    expect(runner?.firebase_uid).toBe("uid-carol-original");
+  });
+
+  it("unverified email matching an existing Runner → 403 email_not_verified refusal, no link, no session (takeover guard)", async () => {
     await env.DB
       .prepare("INSERT INTO runners (id, email, display_name, firebase_uid) VALUES (?, ?, NULL, NULL)")
       .bind("runner-otto", "otto@example.com")
@@ -138,14 +156,18 @@ describe("POST /api/auth/session — token exchange (spec #67)", () => {
     const ctx = createTestWorker({
       // Someone registering otto's email without verifying it (story 8).
       // runners.email is UNIQUE, so no second Runner can be created either —
-      // the sign-in is refused (401) rather than attaching a session to the
-      // existing Runner (defense-in-depth, see #72 addendum).
+      // the sign-in is refused rather than attaching a session to the
+      // existing Runner (defense-in-depth, see #72 addendum). The refusal is
+      // distinct from an invalid token (review fix, spec #67): the token
+      // itself verified fine, so this is 403 email_not_verified, not 401
+      // invalid_token — the SPA shows a dedicated message for it.
       "token-attacker": { uid: "uid-attacker", email: "otto@example.com", emailVerified: false },
     });
 
     const sessionsBefore = await countSessions();
     const res = await postSession(ctx, JSON.stringify({ idToken: "token-attacker" }));
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "email_not_verified" });
     expect(res.headers.get("set-cookie")).toBeNull();
     expect(await countSessions()).toBe(sessionsBefore);
 

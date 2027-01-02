@@ -24,4 +24,16 @@ ENVIRONMENT = "development"
 # not a secret — set it per environment. The worker verifies Firebase ID
 # tokens at POST /api/auth/session against issuer
 # https://securetoken.google.com/<FIREBASE_PROJECT_ID> (audience = project id).
-# FIREBASE_PROJECT_ID = "your-firebase-project-id"
+#
+# Local dev: this placeholder keeps `wrangler dev` starting without a real
+# Firebase project (an unset project id makes the verifier constructor throw,
+# which 500s the session endpoint). Token verification against the placeholder
+# fails — no such issuer — so SPA sign-in does NOT work locally unless you
+# replace this with a real project id. That is expected and acceptable: the
+# real JWKS verifier is exercised by manual verification against the Firebase
+# project, not in CI (spec #67).
+#
+# Production: set the real project id in the Cloudflare dashboard
+# (Workers & Pages → rundex → Settings → Variables and Secrets); dashboard
+# values override the [vars] below.
+FIREBASE_PROJECT_ID = "local-dev-placeholder"

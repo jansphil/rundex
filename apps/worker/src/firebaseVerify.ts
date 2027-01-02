@@ -42,8 +42,11 @@ export function createFirebaseVerifier(projectId: string): IdTokenVerifier {
           emailVerified: payload.email_verified === true,
         };
       } catch {
-        // Bad signature, wrong issuer/audience, expired, malformed — every
-        // verification failure maps to null (the endpoint answers 401).
+        // Bad signature, wrong issuer/audience, expired, malformed, JWKS/
+        // network failure — every verification failure maps to null (the
+        // endpoint answers 401). This catch is the single error-handling
+        // layer for verifier failures (spec #67 review): the IdTokenVerifier
+        // contract is "returns null on failure", callers do not re-catch.
         return null;
       }
     },

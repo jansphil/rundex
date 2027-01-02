@@ -20,7 +20,7 @@ import {
   updateRunnerFirebaseUid,
   type Runner,
 } from "@rundex/db";
-import { clearSessionCookie, getCookie, sessionCookie, sha256Hex } from "./http";
+import { clearSessionCookie, getCookie, notAuthenticated, sessionCookie, sha256Hex } from "./http";
 import { buildRunnerProgress } from "./progress";
 
 export interface AuthEnv {
@@ -33,9 +33,10 @@ export interface AuthEnv {
 /**
  * The ID-token verification seam (spec #67): verifies a Firebase ID token and
  * returns its Runner-relevant claims, or null when the token is invalid,
- * expired, or fails any check (signature, issuer, audience). Implementations
- * must not throw for bad tokens — every failure maps to null (the endpoint
- * answers 401).
+ * expired, or fails any check (signature, issuer, audience). Verification
+ * failure maps to null — implementations handle their own errors (the
+ * production verifier in firebaseVerify.ts catches JWKS/network failures and
+ * returns null); the endpoint answers 401 for a null claims result.
  */
 export interface IdTokenVerifier {
   verify(idToken: string): Promise<RunnerAuthClaims | null>;
@@ -63,13 +64,15 @@ function invalidToken(): Response {
   return Response.json({ error: "invalid_token" }, { status: 401 });
 }
 
-/** A throwing verifier means "not verified" — same as a null claims result. */
-async function verifyClaims(verifier: IdTokenVerifier, idToken: string): Promise<RunnerAuthClaims | null> {
-  try {
-    return await verifier.verify(idToken);
-  } catch {
-    return null;
-  }
+/**
+ * Takeover-guard refusal (spec #67 story 8): the ID token itself verified
+ * fine, but its unverified email matches an existing Runner, so no session is
+ * issued. Distinct from invalid_token on purpose (review fix, spec #67) —
+ * 403 rather than 401 because authentication succeeded and the refusal is a
+ * policy decision; the SPA maps the code to a dedicated bilingual message.
+ */
+function emailNotVerified(): Response {
+  return Response.json({ error: "email_not_verified" }, { status: 403 });
 }
 
 /**
@@ -84,7 +87,9 @@ async function verifyClaims(verifier: IdTokenVerifier, idToken: string): Promise
  * backfilled), else a new Runner is created — and a session row plus the
  * rundex_session cookie are issued. Every token failure (malformed body,
  * missing token, invalid/expired token) answers 401 { error: "invalid_token" }
- * with no cookie.
+ * with no cookie. One refusal is distinct: a verified token whose UNverified
+ * email matches an existing Runner (takeover guard) answers 403
+ * { error: "email_not_verified" } — also with no cookie.
  */
 export async function handleSession(request: Request, env: AuthEnv, verifier: IdTokenVerifier): Promise<Response> {
   let idToken = "";
@@ -94,7 +99,10 @@ export async function handleSession(request: Request, env: AuthEnv, verifier: Id
   } catch {
     // Malformed JSON body — treated as an invalid token below.
   }
-  const claims = idToken ? await verifyClaims(verifier, idToken) : null;
+  // Verification failure maps to null inside the verifier implementation
+  // (single error-handling layer, spec #67 review) — a null claims result
+  // means 401 invalid_token below.
+  const claims = idToken ? await verifier.verify(idToken) : null;
   if (!claims) return invalidToken();
 
   // Runner identity is keyed by email (GLOSSARY.md); normalize the claim
@@ -123,9 +131,11 @@ export async function handleSession(request: Request, env: AuthEnv, verifier: Id
         // refuses to link it (account-takeover guard, spec #67 story 8), and
         // runners.email is UNIQUE so a second Runner with that email cannot be
         // created either. Refuse the sign-in rather than attach a session to
-        // the existing Runner.
+        // the existing Runner — with a distinct error code the SPA can explain
+        // the refusal (use the original sign-in method) instead of showing a
+        // generic "invalid token" failure.
         console.warn(`[rundex] refused unverified-email sign-in matching runner ${byEmail.id}`);
-        return invalidToken();
+        return emailNotVerified();
       }
       const id = crypto.randomUUID();
       await insertRunner(env.DB, { id, email: mapping.email, firebaseUid: normalized.uid });
@@ -181,7 +191,7 @@ export interface ChecklistEntry {
  */
 export async function handleMe(request: Request, env: AuthEnv): Promise<Response> {
   const runner = await currentRunner(request, env);
-  if (!runner) return Response.json({ error: "not_authenticated", message: "Log in first." }, { status: 401 });
+  if (!runner) return notAuthenticated();
 
   const progress = await buildRunnerProgress(env.DB, runner.id);
   const checklist: ChecklistEntry[] = progress.clubs.map((club) => ({
@@ -202,7 +212,7 @@ export async function handleMe(request: Request, env: AuthEnv): Promise<Response
 /** POST /api/me/display-name — body { displayName }. Sets the profile name. */
 export async function handleDisplayName(request: Request, env: AuthEnv): Promise<Response> {
   const runner = await currentRunner(request, env);
-  if (!runner) return Response.json({ error: "not_authenticated", message: "Log in first." }, { status: 401 });
+  if (!runner) return notAuthenticated();
 
   let displayName: string;
   try {

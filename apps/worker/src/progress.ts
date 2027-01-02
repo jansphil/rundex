@@ -15,6 +15,7 @@ import {
   type PublicRunClub,
 } from "@rundex/db";
 import { currentRunner, type AuthEnv } from "./auth";
+import { notAuthenticated } from "./http";
 
 export interface ProgressClub extends PublicRunClub {
   collected: boolean;
@@ -85,7 +86,7 @@ export async function buildRunnerProgress(db: D1Database, runnerId: string): Pro
 export async function handleProgress(request: Request, env: AuthEnv): Promise<Response> {
   const runner = await currentRunner(request, env);
   if (!runner) {
-    return Response.json({ error: "not_authenticated", message: "Log in first." }, { status: 401 });
+    return notAuthenticated();
   }
   return Response.json(await buildRunnerProgress(env.DB, runner.id));
 }

@@ -135,6 +135,15 @@ describe("Firebase auth error messages (ticket #73)", () => {
     expect(authMessage("auth/missing-email", "de")).toContain("E-Mail-Adresse");
   });
 
+  it("maps the takeover-guard refusal (email already registered, not verified)", () => {
+    // POST /api/auth/session answers 403 { error: "email_not_verified" } when
+    // an unverified email matches an existing Runner (spec #67 story 8,
+    // review fix) — distinct from a generic invalid-token failure.
+    expect(authMessage("email_not_verified", "en")).toContain("already registered");
+    expect(authMessage("email_not_verified", "en")).toContain("same sign-in method");
+    expect(authMessage("email_not_verified", "de")).toContain("bereits registriert");
+  });
+
   it("falls back to a generic sign-in failure for unknown or empty codes", () => {
     expect(authMessage("auth/something-else", "en")).toContain("Sign-in failed");
     expect(authMessage("", "en")).toContain("Sign-in failed");

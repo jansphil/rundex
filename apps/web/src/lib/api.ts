@@ -43,13 +43,20 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     let message = `Request failed with ${res.status}`;
+    let code: string | undefined;
     try {
       const body = (await res.json()) as { error?: string };
-      if (body.error) message = body.error;
+      if (body.error) {
+        message = body.error;
+        // Carry the server's error code on the thrown error so callers can
+        // map it to localized copy (firebaseErrorCode reads `code`) — e.g.
+        // "email_not_verified" from a refused session exchange (spec #67).
+        code = body.error;
+      }
     } catch {
       // keep the status-based message
     }
-    throw new Error(message);
+    throw Object.assign(new Error(message), code ? { code } : {});
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
