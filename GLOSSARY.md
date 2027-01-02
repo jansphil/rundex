@@ -25,7 +25,7 @@ _Avoid_: Socials, social media accounts, link list
 **Deutsch**: Social Links
 
 **Runner**:
-A person registered in the app who participates in the **Challenge** and collects **Stamps** from **Run Clubs**.
+A person registered in the app who participates in the **Challenge** and collects **Stamps** from **Run Clubs**. Each Runner is identified by one verified email address: however they sign in, the same verified email always resolves to the same Runner, so a person's **Stamps** never split across two accounts.
 _Avoid_: User, participant, athlete, member
 **Deutsch**: Läufer (or "Runner")
 
