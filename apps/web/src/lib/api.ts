@@ -153,6 +153,16 @@ export interface RunnerProgress {
   completedAt: string | null;
 }
 
+// Runner auth session exchange (ticket #73, spec #67, ADR-0004): the SPA signs
+// in with Firebase, then posts the ID token once; the worker verifies it and
+// sets the rundex_session HttpOnly cookie — the only session afterwards.
+// Logout deletes the D1 session row and clears the cookie.
+export const authApi = {
+  session: (idToken: string) =>
+    request<{ status: string }>("/api/auth/session", { method: "POST", body: JSON.stringify({ idToken }) }),
+  logout: () => request<{ status: string }>("/api/auth/logout", { method: "POST" }),
+};
+
 export const runnerApi = {
   me: () => request<Me>("/api/me"),
   progress: () => request<RunnerProgress>("/api/me/progress"),

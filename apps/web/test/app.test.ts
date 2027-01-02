@@ -94,23 +94,51 @@ describe("localized club descriptions (critique F16)", () => {
   });
 });
 
-describe("magic-link auth messages", () => {
-  it("explains a used (single-use) link", () => {
-    expect(authMessage("used", "en")).toContain("already used");
-    expect(authMessage("used", "de")).toContain("bereits verwendet");
+describe("Firebase auth error messages (ticket #73)", () => {
+  it("maps an invalid email address", () => {
+    expect(authMessage("auth/invalid-email", "en")).toContain("doesn’t look right");
+    expect(authMessage("auth/invalid-email", "de")).toContain("sieht nicht richtig aus");
   });
 
-  it("explains an expired link", () => {
-    expect(authMessage("expired", "en")).toContain("expired");
-    expect(authMessage("expired", "en")).toContain("15 minutes");
-    expect(authMessage("expired", "de")).toContain("abgelaufen");
-    expect(authMessage("expired", "de")).toContain("15 Minuten");
+  it("maps a disabled account", () => {
+    expect(authMessage("auth/user-disabled", "en")).toContain("disabled");
+    expect(authMessage("auth/user-disabled", "de")).toContain("deaktiviert");
   });
 
-  it("explains an invalid link", () => {
-    expect(authMessage("invalid", "en")).toContain("not valid");
-    expect(authMessage("anything-else", "en")).toContain("not valid");
-    expect(authMessage("invalid", "de")).toContain("nicht gültig");
-    expect(authMessage("anything-else", "de")).toContain("nicht gültig");
+  it("maps a closed sign-in popup", () => {
+    expect(authMessage("auth/popup-closed-by-user", "en")).toContain("popup was closed");
+    expect(authMessage("auth/popup-closed-by-user", "de")).toContain("Anmeldefenster");
+  });
+
+  it("maps a network failure", () => {
+    expect(authMessage("auth/network-request-failed", "en")).toContain("Network error");
+    expect(authMessage("auth/network-request-failed", "de")).toContain("Netzwerkfehler");
+  });
+
+  it("maps too many attempts", () => {
+    expect(authMessage("auth/too-many-requests", "en")).toContain("Too many attempts");
+    expect(authMessage("auth/too-many-requests", "de")).toContain("Zu viele Versuche");
+  });
+
+  it("maps an expired email sign-in link", () => {
+    expect(authMessage("auth/expired-action-code", "en")).toContain("expired");
+    expect(authMessage("auth/expired-action-code", "de")).toContain("abgelaufen");
+  });
+
+  it("maps an invalid email sign-in link", () => {
+    expect(authMessage("auth/invalid-action-code", "en")).toContain("not valid");
+    expect(authMessage("auth/invalid-action-code", "de")).toContain("nicht gültig");
+  });
+
+  it("maps a missing email when completing email-link sign-in", () => {
+    expect(authMessage("auth/missing-email", "en")).toContain("email address");
+    expect(authMessage("auth/missing-email", "de")).toContain("E-Mail-Adresse");
+  });
+
+  it("falls back to a generic sign-in failure for unknown or empty codes", () => {
+    expect(authMessage("auth/something-else", "en")).toContain("Sign-in failed");
+    expect(authMessage("", "en")).toContain("Sign-in failed");
+    expect(authMessage("auth/something-else", "de")).toContain("fehlgeschlagen");
+    expect(authMessage("", "de")).toContain("fehlgeschlagen");
   });
 });

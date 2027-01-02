@@ -4,6 +4,13 @@ import { StampShape } from "./passport/StampShape";
 import DiscoveryApp, { ClubList, parseDiscoveryRoute, type DiscoveryRoute } from "./discovery/DiscoveryApp";
 import PassportApp from "./passport/PassportApp";
 import { publicApi, runnerApi, type Edition, type Me, type PublicClub } from "./lib/api";
+import {
+  completeEmailLinkSignIn,
+  logoutEverywhere,
+  sendEmailLink,
+  signInWithGoogleAndExchange,
+} from "./lib/authFlow";
+import { firebaseErrorCode, isEmailSignInLink, storedSignInEmail } from "./lib/firebase";
 import { useRallySteps } from "./lib/rallySteps";
 import { useFaqGroups } from "./lib/faqItems";
 import { authMessage, editionHeading, editionStatusLabel, editionStatusText, validateEmail } from "./lib/text";
@@ -11,8 +18,9 @@ import { useI18n } from "./i18n";
 import SiteHeader from "./SiteHeader";
 import SiteFooter from "./SiteFooter";
 
-// Runner login/profile flow (ticket #3): request an email magic link, land
-// back via the verify redirect with a session cookie, see and set the
+// Runner login/profile flow (ticket #3, Firebase Auth since ticket #73): sign
+// in with Google or an email link, exchange the Firebase ID token once at
+// POST /api/auth/session for the HttpOnly cookie session, see and set the
 // display name, log out. The session persists on the device via the cookie.
 // Run Club account + run management UI (ticket #4) lives in <ClubApp />.
 // Edition lifecycle UI (ticket #9): the current Edition and its status
@@ -44,28 +52,24 @@ export default function App() {
   const [notice, setNotice] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
-  const [devMagicLink, setDevMagicLink] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const emailInput = useRef<HTMLInputElement>(null);
   const inboxHeading = useRef<HTMLHeadingElement>(null);
   // A pending QR scan (ticket #5): /scan/<token> redirects here while logged
-  // out as /?scan=<token>; the token rides through the magic-link login and
-  // the stamp is applied right after.
+  // out as /?scan=<token>; the token is held in state through the Firebase
+  // sign-in round-trip (ticket #73) and the stamp is applied right after.
   const [scanToken, setScanToken] = useState<string | null>(null);
   const [collectedClubId, setCollectedClubId] = useState<string | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const auth = params.get("auth");
-    if (auth) setNotice(authMessage(auth, locale));
     const scan = params.get("scan");
     if (scan && /^[A-Za-z0-9_-]{1,128}$/.test(scan)) setScanToken(scan);
     const collected = params.get("collected");
     if (collected) setCollectedClubId(collected);
-    // Consume the scan result so a reload does not replay the animation.
-    if (auth || scan || collected) window.history.replaceState(null, "", window.location.pathname);
 
     (async () => {
       // Current Edition + lifecycle status (ticket #9), public like the club list.
@@ -76,6 +80,33 @@ export default function App() {
           setWelcomeClubs(body.clubs);
         })
         .catch(() => setClubsLoadFailed(true));
+
+      // Returning from a Firebase email sign-in link (ticket #73): complete
+      // sign-in, exchange the ID token for the cookie session, route as today.
+      // The URL still carries the oobCode here — it is cleaned up afterwards.
+      if (isEmailSignInLink(window.location.href)) {
+        const returningEmail = storedSignInEmail() ?? window.prompt(t("auth.emailPrompt")) ?? "";
+        if (returningEmail) {
+          try {
+            const p = await completeEmailLinkSignIn(returningEmail, window.location.href);
+            setProfile(p);
+            setView("profile");
+          } catch (err) {
+            setError(authMessage(firebaseErrorCode(err), locale));
+            setView("login");
+          }
+        } else {
+          setError(authMessage("auth/missing-email", locale));
+          setView("login");
+        }
+        // Strip the Firebase auth params; a pending scan token lives in state.
+        window.history.replaceState(null, "", window.location.pathname);
+        return;
+      }
+
+      // Consume the scan result so a reload does not replay the animation.
+      if (scan || collected) window.history.replaceState(null, "", window.location.pathname);
+
       try {
         const p = await runnerApi.me();
         setProfile(p);
@@ -108,7 +139,9 @@ export default function App() {
     if (sentTo) inboxHeading.current?.focus();
   }, [sentTo]);
 
-  async function requestMagicLink(e: React.FormEvent) {
+  // Email-link sign-in (ticket #73): Firebase sends the link; the continue
+  // URL carries the pending scan token so the stamp survives the round-trip.
+  async function sendLink(e: React.FormEvent) {
     e.preventDefault();
     // Localized inline validation instead of browser-native bubbles (critique F10).
     const problem = validateEmail(email);
@@ -117,36 +150,46 @@ export default function App() {
       setError(null);
       return;
     }
+    const address = email.trim();
     setFieldError(null);
     setBusy(true);
     setNotice(null);
     setError(null);
-    setDevMagicLink(null);
     try {
-      const res = await fetch("/api/auth/magic-link", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(scanToken ? { email, scan: scanToken } : { email }),
-      });
-      const body = (await res.json()) as { message?: string; devMagicLink?: string };
-      if (!res.ok) {
-        setError(body.message ?? t("auth.requestFailed"));
-        return;
-      }
-      setSentTo(email);
-      // Dev only: no email API key configured, the worker logs the link and returns it.
-      setDevMagicLink(body.devMagicLink ?? null);
-    } catch {
-      setError(t("auth.networkError"));
+      await sendEmailLink(address, window.location.origin, scanToken);
+      setSentTo(address);
+    } catch (err) {
+      setError(authMessage(firebaseErrorCode(err), locale));
     } finally {
       setBusy(false);
+    }
+  }
+
+  // Google sign-in (ticket #73): popup → ID token → cookie session → route as
+  // today; a pending scan token navigates to /scan/<token> via the effect above.
+  async function signInGoogle() {
+    setGoogleBusy(true);
+    setNotice(null);
+    setError(null);
+    try {
+      const p = await signInWithGoogleAndExchange();
+      setProfile(p);
+      setView("profile");
+    } catch (err) {
+      setError(authMessage(firebaseErrorCode(err), locale));
+    } finally {
+      setGoogleBusy(false);
     }
   }
 
   async function logout() {
     setBusy(true);
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
+      // Both must happen (ticket #73): Firebase sign-out plus the D1 session
+      // logout. Local state clears either way.
+      await logoutEverywhere();
+    } catch {
+      // A failed D1 logout leaves the cookie — it surfaces on the next reload.
     } finally {
       setBusy(false);
     }
@@ -158,7 +201,6 @@ export default function App() {
 
   function changeEmail() {
     setSentTo(null);
-    setDevMagicLink(null);
     window.requestAnimationFrame(() => emailInput.current?.focus());
   }
 
@@ -239,40 +281,52 @@ export default function App() {
                   {scanToken ? t("auth.scanCollectedNote") : ""}
                 </p>
                 <p>{t("auth.spamHint")}</p>
-                {devMagicLink && <p><a className="signup-link" href={devMagicLink}>{t("auth.devPreviewLink")}</a></p>}
                 <button className="signup-link" type="button" onClick={changeEmail}>{t("auth.differentEmail")}</button>
               </section>
             ) : (
-              <form onSubmit={requestMagicLink} aria-label={t("welcome.openPassportLabel")} noValidate>
-                {notice && <p className="signup-feedback" role="status">{notice}</p>}
-                <label htmlFor="email">{t("auth.emailLabel")}</label>
-                <p className="signup-hint" id="signup-help">
-                  {scanToken
-                    ? t("auth.emailHintWithScan")
-                    : t("auth.emailHintDefault")}
-                </p>
-                <div className="input-row">
-                  <input
-                    ref={emailInput}
-                    id="email"
-                    type="email"
-                    autoComplete="email"
-                    aria-describedby={fieldError ? "signup-help signup-error" : "signup-help"}
-                    aria-invalid={fieldError ? true : undefined}
-                    required
-                    value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      setFieldError(null);
-                    }}
-                    placeholder="you@example.com"
-                  />
-                  <button type="submit" disabled={busy}>{busy ? t("auth.sendingLink") : t("welcome.signUpCta")}</button>
-                </div>
-                {fieldError && <p className="signup-feedback" role="alert" id="signup-error">{fieldError}</p>}
-                {error && <p className="signup-feedback" role="alert">{error}</p>}
-                <p className="signup-reassurance">{t("auth.signupReassurance")}</p>
-              </form>
+              <>
+                <button
+                  type="button"
+                  className="signup-google"
+                  onClick={signInGoogle}
+                  disabled={busy || googleBusy}
+                >
+                  {googleBusy ? t("auth.signingIn") : t("auth.signInWithGoogle")}
+                </button>
+                <p className="signup-divider">{t("auth.orDivider")}</p>
+                <form onSubmit={sendLink} aria-label={t("welcome.openPassportLabel")} noValidate>
+                  {notice && <p className="signup-feedback" role="status">{notice}</p>}
+                  <label htmlFor="email">{t("auth.emailLabel")}</label>
+                  <p className="signup-hint" id="signup-help">
+                    {scanToken
+                      ? t("auth.emailHintWithScan")
+                      : t("auth.emailHintDefault")}
+                  </p>
+                  <div className="input-row">
+                    <input
+                      ref={emailInput}
+                      id="email"
+                      type="email"
+                      autoComplete="email"
+                      aria-describedby={fieldError ? "signup-help signup-error" : "signup-help"}
+                      aria-invalid={fieldError ? true : undefined}
+                      required
+                      value={email}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        setFieldError(null);
+                      }}
+                      placeholder="you@example.com"
+                    />
+                    <button type="submit" disabled={busy || googleBusy}>
+                      {busy ? t("auth.sendingEmail") : t("welcome.signUpCta")}
+                    </button>
+                  </div>
+                  {fieldError && <p className="signup-feedback" role="alert" id="signup-error">{fieldError}</p>}
+                  {error && <p className="signup-feedback" role="alert">{error}</p>}
+                  <p className="signup-reassurance">{t("auth.signupReassurance")}</p>
+                </form>
+              </>
             )}
           </div>
         </div>

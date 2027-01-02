@@ -1619,6 +1619,39 @@ button[type="button"] {
   transform: none;
 }
 
+/* "Sign in with Google" (ticket #73): light button on the dark hero, full
+   width above the email form. Specificity mirrors .signup button[type="submit"]
+   so it overrides the global button[type="button"] rule. */
+.signup button.signup-google {
+  width: 100%;
+  border: 0;
+  border-radius: 4px;
+  background: #fff;
+  color: #4b251f;
+  padding: 15px 20px;
+  font-weight: 800;
+  font-size: 0.95rem;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.signup button.signup-google:enabled:hover {
+  background: var(--blush);
+  transform: translateY(-2px);
+}
+
+.signup button.signup-google:disabled {
+  opacity: 0.7;
+  cursor: default;
+  transform: none;
+}
+
+.signup .signup-divider {
+  margin: 10px 0;
+  color: var(--blush);
+  font-size: 14px;
+  text-align: center;
+}
+
 .signup .signup-link {
   display: inline-flex;
   align-items: center;
