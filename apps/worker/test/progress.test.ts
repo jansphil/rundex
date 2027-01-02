@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { applyD1Migrations, env, SELF } from "cloudflare:test";
+import { applyD1Migrations, env } from "cloudflare:test";
 import { berlinDate, hashClubPassword } from "@rundex/domain";
 import { insertEdition, insertRun, insertRunClub } from "@rundex/db";
+import { createTestWorker, loginRunner, type TestContext } from "./helpers";
 
 // Injected by vitest.config.ts (workerd cannot import files outside its root).
 const migrations = __RUNDEX_MIGRATIONS__.map((m) => ({
@@ -17,9 +18,8 @@ const migrations = __RUNDEX_MIGRATIONS__.map((m) => ({
 // current Edition with a collected/remaining flag plus the completion state.
 // Collecting stamps via /scan/<token> must be reflected immediately, and at
 // 100% the edition is recorded as completed for that runner only — no other
-// runner's progress is ever visible.
-
-const BASE = "http://localhost";
+// runner's progress is ever visible. Runner login goes through the session
+// exchange (POST /api/auth/session) with a stub verifier — see test/helpers.ts.
 
 // The scan gate (ticket #9) only awards stamps while the edition is active, so
 // the clubs here belong to a test edition with dates around "now" in
@@ -38,6 +38,10 @@ beforeAll(async () => {
   await insertRunClub(env.DB, { id: "club-c", editionId: EDITION, name: "Rheintor Läufer", description: "Long runs by the Rhine gate.", username: "rheintor", passwordHash: await hashClubPassword("rheintor-secret") });
 });
 
+// One shared test worker for this file; the stub verifier auto-maps
+// `token-<email>` to verified claims (see test/helpers.ts).
+const ctx: TestContext = createTestWorker();
+
 // --- helpers (same flow as scan.test.ts) ------------------------------------
 
 async function seedRun(clubId: string, qrToken: string) {
@@ -52,29 +56,8 @@ async function seedRun(clubId: string, qrToken: string) {
   });
 }
 
-async function requestMagicLink(email: string): Promise<string> {
-  const res = await SELF.fetch(`${BASE}/api/auth/magic-link`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email }),
-  });
-  expect(res.status).toBe(200);
-  const body = (await res.json()) as { devMagicLink?: string };
-  expect(body.devMagicLink).toBeDefined();
-  return body.devMagicLink as string;
-}
-
-async function loginRunner(email: string): Promise<string> {
-  const magicLink = await requestMagicLink(email);
-  const res = await SELF.fetch(magicLink, { redirect: "manual" });
-  expect(res.status).toBe(302);
-  const match = (res.headers.get("set-cookie") ?? "").match(/rundex_session=([^;]+)/);
-  expect(match).not.toBeNull();
-  return match![1];
-}
-
 async function scan(qrToken: string, cookie: string): Promise<string | null> {
-  const res = await SELF.fetch(`${BASE}/scan/${encodeURIComponent(qrToken)}`, {
+  const res = await ctx.fetch(`/scan/${encodeURIComponent(qrToken)}`, {
     redirect: "manual",
     headers: { cookie: `rundex_session=${cookie}` },
   });
@@ -84,7 +67,7 @@ async function scan(qrToken: string, cookie: string): Promise<string | null> {
 }
 
 async function progress(cookie: string | null): Promise<Response> {
-  return SELF.fetch(`${BASE}/api/me/progress`, {
+  return ctx.fetch("/api/me/progress", {
     headers: cookie ? { cookie: `rundex_session=${cookie}` } : {},
   });
 }
@@ -124,7 +107,7 @@ describe("runner progress checklist (ticket #7)", () => {
   });
 
   it("shows every club of the edition as remaining for a fresh runner, not completed", async () => {
-    const cookie = await loginRunner("fresh@example.com");
+    const cookie = await loginRunner(ctx, "fresh@example.com");
     const body = await progressJson(cookie);
     expect(body.edition?.id).toBe(EDITION);
     expect(body.total).toBe(3);
@@ -142,7 +125,7 @@ describe("runner progress checklist (ticket #7)", () => {
 
   it("reflects a collected stamp immediately: scan → checklist shows collected", async () => {
     await seedRun("club-a", "prog-scan-a");
-    const cookie = await loginRunner("scanner@example.com");
+    const cookie = await loginRunner(ctx, "scanner@example.com");
 
     expect(await scan("prog-scan-a", cookie)).toBe("success");
 
@@ -162,7 +145,7 @@ describe("runner progress checklist (ticket #7)", () => {
     await seedRun("club-a", "prog-full-a");
     await seedRun("club-b", "prog-full-b");
     await seedRun("club-c", "prog-full-c");
-    const cookie = await loginRunner("champion@example.com");
+    const cookie = await loginRunner(ctx, "champion@example.com");
 
     expect(await scan("prog-full-a", cookie)).toBe("success");
     expect(await scan("prog-full-b", cookie)).toBe("success");
@@ -198,8 +181,8 @@ describe("runner progress checklist (ticket #7)", () => {
 
   it("never exposes another runner's progress: each runner sees only their own stamps", async () => {
     await seedRun("club-a", "prog-iso-a");
-    const alice = await loginRunner("alice@example.com");
-    const bob = await loginRunner("bob@example.com");
+    const alice = await loginRunner(ctx, "alice@example.com");
+    const bob = await loginRunner(ctx, "bob@example.com");
 
     // Alice collects club-a; Bob collects nothing.
     expect(await scan("prog-iso-a", alice)).toBe("success");
@@ -214,7 +197,7 @@ describe("runner progress checklist (ticket #7)", () => {
     expect(bobBody.completed).toBe(false);
 
     // The public discovery API carries no runner progress at all.
-    const clubsRes = await SELF.fetch(`${BASE}/api/clubs`);
+    const clubsRes = await ctx.fetch("/api/clubs");
     const clubsBody = (await clubsRes.json()) as { clubs: Record<string, unknown>[] };
     for (const club of clubsBody.clubs) {
       expect(club).not.toHaveProperty("collected");

@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { applyD1Migrations, env, SELF } from "cloudflare:test";
+import { applyD1Migrations, env } from "cloudflare:test";
 import { berlinDate, hashClubPassword } from "@rundex/domain";
 import { insertEdition, insertRun, insertRunClub, insertStamp } from "@rundex/db";
+import { createTestWorker, loginRunner, type TestContext } from "./helpers";
 
 // Injected by vitest.config.ts (workerd cannot import files outside its root).
 const migrations = __RUNDEX_MIGRATIONS__.map((m) => ({
@@ -16,15 +17,19 @@ const migrations = __RUNDEX_MIGRATIONS__.map((m) => ({
 // edition (1–31 March 2027) is seeded by migration 0004; the upcoming / active
 // / locked states are exercised with test editions whose dates are controlled
 // around "now" in Europe/Berlin (inserted directly in D1, the way Paobu seeds).
+// Runner login goes through the session exchange (POST /api/auth/session)
+// with a stub verifier — see test/helpers.ts.
 //
 // States per GLOSSARY.md: an Edition is upcoming before its start date, active
 // from start to end date, and ended (stamps lock) after its end date.
 
-const BASE = "http://localhost";
-
 beforeAll(async () => {
   await applyD1Migrations(env.DB, migrations);
 });
+
+// One shared test worker for this file; the stub verifier auto-maps
+// `token-<email>` to verified claims (see test/helpers.ts).
+const ctx: TestContext = createTestWorker();
 
 // --- helpers ---------------------------------------------------------------
 
@@ -35,7 +40,7 @@ function berlinDateOffset(days: number): string {
 
 /** Wipes all seeded rows so each lifecycle test controls the editions table. */
 async function resetDb() {
-  for (const table of ["stamps", "runs", "run_clubs", "sessions", "magic_links", "runners", "editions"]) {
+  for (const table of ["stamps", "runs", "run_clubs", "sessions", "runners", "editions"]) {
     await env.DB.prepare(`DELETE FROM ${table}`).run();
   }
 }
@@ -70,7 +75,7 @@ async function seedActiveRun(clubId: string, qrToken: string, id?: string) {
 }
 
 async function scan(qrToken: string, cookie?: string | null): Promise<Response> {
-  return SELF.fetch(`${BASE}/scan/${encodeURIComponent(qrToken)}`, {
+  return ctx.fetch(`/scan/${encodeURIComponent(qrToken)}`, {
     redirect: "manual",
     headers: cookie ? { cookie: `rundex_session=${cookie}` } : {},
   });
@@ -82,29 +87,13 @@ async function resultOf(res: Response): Promise<string | null> {
   return html.match(/data-result="([a-z_]+)"/)?.[1] ?? null;
 }
 
-/** Logs a runner in through the magic link and returns the session cookie. */
-async function loginRunner(email: string): Promise<string> {
-  const linkRes = await SELF.fetch(`${BASE}/api/auth/magic-link`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email }),
-  });
-  expect(linkRes.status).toBe(200);
-  const magicLink = ((await linkRes.json()) as { devMagicLink: string }).devMagicLink;
-  const res = await SELF.fetch(magicLink, { redirect: "manual" });
-  expect(res.status).toBe(302);
-  const cookie = res.headers.get("set-cookie")?.match(/rundex_session=([^;]+)/)?.[1];
-  expect(cookie).toBeTruthy();
-  return cookie!;
-}
-
 async function me(cookie: string): Promise<{
   email: string;
   edition: { id: string; city: string; startDate: string; endDate: string; status: string } | null;
   checklist: { clubId: string; name: string; collected: boolean }[];
   completed: boolean;
 }> {
-  const res = await SELF.fetch(`${BASE}/api/me`, { headers: { cookie: `rundex_session=${cookie}` } });
+  const res = await ctx.fetch("/api/me", { headers: { cookie: `rundex_session=${cookie}` } });
   expect(res.status).toBe(200);
   return (await res.json()) as never;
 }
@@ -113,7 +102,7 @@ async function clubs(): Promise<{
   edition: { id: string; city: string; startDate: string; endDate: string; status: string } | null;
   clubs: { id: string; name: string }[];
 }> {
-  const res = await SELF.fetch(`${BASE}/api/clubs`);
+  const res = await ctx.fetch("/api/clubs");
   expect(res.status).toBe(200);
   return (await res.json()) as never;
 }
@@ -155,7 +144,7 @@ describe("edition lifecycle (ticket #9)", () => {
     // The club list is visible early (spec user story 24).
     expect(body.clubs.map((c) => c.name)).toEqual(["Upcoming Club"]);
 
-    const cookie = await loginRunner("early-bird@example.com");
+    const cookie = await loginRunner(ctx, "early-bird@example.com");
     const profile = await me(cookie);
     expect(profile.edition!.status).toBe("upcoming");
     expect(profile.checklist).toEqual([{ clubId: "club-u", name: "Upcoming Club", collected: false }]);
@@ -178,7 +167,7 @@ describe("edition lifecycle (ticket #9)", () => {
 
     expect((await clubs()).edition!.status).toBe("active");
 
-    const cookie = await loginRunner("collector@example.com");
+    const cookie = await loginRunner(ctx, "collector@example.com");
     expect(await resultOf(await scan("token-active-1", cookie))).toBe("success");
 
     let profile = await me(cookie);
@@ -208,7 +197,7 @@ describe("edition lifecycle (ticket #9)", () => {
 
     expect((await clubs()).edition!.status).toBe("ended");
 
-    const cookie = await loginRunner("frozen@example.com");
+    const cookie = await loginRunner(ctx, "frozen@example.com");
     // A stamp collected while the edition was active (seeded directly in D1).
     const runner = await env.DB
       .prepare("SELECT id FROM runners WHERE email = 'frozen@example.com'")
@@ -250,7 +239,7 @@ describe("edition lifecycle (ticket #9)", () => {
     await seedClub("club-new", "edition-new", "New Club", "newclub");
     await seedActiveRun("club-new", "token-new");
 
-    const cookie = await loginRunner("veteran@example.com");
+    const cookie = await loginRunner(ctx, "veteran@example.com");
     const runner = await env.DB
       .prepare("SELECT id FROM runners WHERE email = 'veteran@example.com'")
       .first<{ id: string }>();

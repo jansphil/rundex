@@ -1,12 +1,13 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { applyD1Migrations, env } from "cloudflare:test";
 import migrationSql from "../migrations/0001_initial.sql";
-import magicLinksSql from "../migrations/0002_magic_links.sql";
 import distancePaceSql from "../migrations/0006_run_distance_pace.sql";
 import runRefinementsSql from "../migrations/0007_run_description_meeting_point.sql";
 import stampArtworkSql from "../migrations/0008_run_club_stamp_artwork.sql";
 import socialLinksSql from "../migrations/0010_run_club_social_links.sql";
 import descriptionDeSql from "../migrations/0011_club_description_de.sql";
+import firebaseUidSql from "../migrations/0012_runner_firebase_uid.sql";
+import dropMagicLinksSql from "../migrations/0013_drop_magic_links.sql";
 import {
   insertEdition,
   insertRunClub,
@@ -16,10 +17,10 @@ import {
   getRunClubById,
   getStampsForRunner,
   getRunnerByEmail,
+  getRunnerByFirebaseUid,
+  getRunnerById,
   updateRunnerDisplayName,
-  createMagicLink,
-  getMagicLinkByTokenHash,
-  markMagicLinkUsed,
+  updateRunnerFirebaseUid,
   createSession,
   getValidSessionByTokenHash,
   deleteSession,
@@ -30,13 +31,6 @@ beforeAll(async () => {
     {
       name: "0001_initial.sql",
       queries: migrationSql
-        .split(";")
-        .map((q) => q.trim())
-        .filter(Boolean),
-    },
-    {
-      name: "0002_magic_links.sql",
-      queries: magicLinksSql
         .split(";")
         .map((q) => q.trim())
         .filter(Boolean),
@@ -58,6 +52,8 @@ beforeAll(async () => {
     { name: "0008_run_club_stamp_artwork.sql", queries: stampArtworkSql.split(";").map((q) => q.trim()).filter(Boolean) },
     { name: "0010_run_club_social_links.sql", queries: socialLinksSql.split(";").map((q) => q.trim()).filter(Boolean) },
     { name: "0011_club_description_de.sql", queries: descriptionDeSql.split(";").map((q) => q.trim()).filter(Boolean) },
+    { name: "0012_runner_firebase_uid.sql", queries: firebaseUidSql.split(";").map((q) => q.trim()).filter(Boolean) },
+    { name: "0013_drop_magic_links.sql", queries: dropMagicLinksSql.split(";").map((q) => q.trim()).filter(Boolean) },
   ];
   await applyD1Migrations(env.DB, migrations);
 });
@@ -88,6 +84,12 @@ describe("D1 schema", () => {
     expect(columns).toContain("meeting_point_address");
     expect(columns).not.toContain("date");
     expect(columns).not.toContain("meeting_point");
+  });
+
+  it("runners table has the firebase_uid column (Firebase Auth mapping, spec #67)", async () => {
+    const { results } = await env.DB.prepare("PRAGMA table_info(runners)").all<{ name: string }>();
+    const columns = results.map((r) => r.name);
+    expect(columns).toContain("firebase_uid");
   });
 
   it("run_clubs table has the optional social link columns", async () => {
@@ -160,33 +162,7 @@ describe("D1 schema", () => {
   });
 });
 
-describe("runner auth (ticket #3)", () => {
-  it("creates the magic_links table", async () => {
-    const { results } = await env.DB.prepare(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'magic_links'"
-    ).all<{ name: string }>();
-    expect(results.map((r) => r.name)).toContain("magic_links");
-  });
-
-  it("stores a magic link by token hash and marks it used (single-use)", async () => {
-    await createMagicLink(env.DB, {
-      id: "ml-1",
-      tokenHash: "hash-1",
-      email: "lena@example.com",
-      createdAt: "2027-03-06T08:00:00.000Z",
-      expiresAt: "2027-03-06T08:15:00.000Z",
-    });
-    const link = await getMagicLinkByTokenHash(env.DB, "hash-1");
-    expect(link).not.toBeNull();
-    expect(link?.email).toBe("lena@example.com");
-    expect(link?.usedAt).toBeNull();
-
-    await markMagicLinkUsed(env.DB, "ml-1", "2027-03-06T08:05:00.000Z");
-    const used = await getMagicLinkByTokenHash(env.DB, "hash-1");
-    expect(used?.usedAt).toBe("2027-03-06T08:05:00.000Z");
-    expect(await getMagicLinkByTokenHash(env.DB, "nope")).toBeNull();
-  });
-
+describe("runner auth (spec #67)", () => {
   it("finds a runner by email and updates the display name", async () => {
     await insertRunner(env.DB, { id: "runner-2", email: "max@example.com" });
     const runner = await getRunnerByEmail(env.DB, "max@example.com");
@@ -195,6 +171,55 @@ describe("runner auth (ticket #3)", () => {
     await updateRunnerDisplayName(env.DB, "runner-2", "Max");
     const updated = await getRunnerByEmail(env.DB, "max@example.com");
     expect(updated?.displayName).toBe("Max");
+  });
+
+  it("stores and returns a runner's firebase uid, null when unset", async () => {
+    await insertRunner(env.DB, { id: "runner-fb-1", email: "fb1@example.com", firebaseUid: "firebase-uid-1" });
+    const byEmail = await getRunnerByEmail(env.DB, "fb1@example.com");
+    expect(byEmail?.firebaseUid).toBe("firebase-uid-1");
+    const byId = await getRunnerById(env.DB, "runner-fb-1");
+    expect(byId?.firebaseUid).toBe("firebase-uid-1");
+
+    await insertRunner(env.DB, { id: "runner-fb-2", email: "fb2@example.com" });
+    const plain = await getRunnerByEmail(env.DB, "fb2@example.com");
+    expect(plain?.firebaseUid).toBeNull();
+  });
+
+  it("finds a runner by firebase uid, null when unknown", async () => {
+    await insertRunner(env.DB, { id: "runner-fb-3", email: "fb3@example.com", firebaseUid: "firebase-uid-3" });
+    const runner = await getRunnerByFirebaseUid(env.DB, "firebase-uid-3");
+    expect(runner).not.toBeNull();
+    expect(runner?.id).toBe("runner-fb-3");
+    expect(runner?.email).toBe("fb3@example.com");
+    expect(runner?.firebaseUid).toBe("firebase-uid-3");
+
+    expect(await getRunnerByFirebaseUid(env.DB, "no-such-uid")).toBeNull();
+  });
+
+  it("backfills a runner's firebase uid on verified-email link", async () => {
+    await insertRunner(env.DB, { id: "runner-fb-4", email: "fb4@example.com" });
+    expect((await getRunnerByEmail(env.DB, "fb4@example.com"))?.firebaseUid).toBeNull();
+    expect(await getRunnerByFirebaseUid(env.DB, "firebase-uid-4")).toBeNull();
+
+    await updateRunnerFirebaseUid(env.DB, "runner-fb-4", "firebase-uid-4");
+    expect((await getRunnerByEmail(env.DB, "fb4@example.com"))?.firebaseUid).toBe("firebase-uid-4");
+    expect((await getRunnerByFirebaseUid(env.DB, "firebase-uid-4"))?.id).toBe("runner-fb-4");
+  });
+
+  it("backfill never overwrites an existing firebase uid (set-when-absent, spec #67 review)", async () => {
+    await insertRunner(env.DB, { id: "runner-fb-7", email: "fb7@example.com", firebaseUid: "firebase-uid-7" });
+
+    // A verified-email link arriving with a different uid must not replace the
+    // uid the Runner already has — the update is a no-op.
+    await updateRunnerFirebaseUid(env.DB, "runner-fb-7", "firebase-uid-7-other");
+    expect((await getRunnerById(env.DB, "runner-fb-7"))?.firebaseUid).toBe("firebase-uid-7");
+    expect(await getRunnerByFirebaseUid(env.DB, "firebase-uid-7-other")).toBeNull();
+  });
+
+  it("enforces one firebase uid per runner (unique index)", async () => {
+    await insertRunner(env.DB, { id: "runner-fb-5", email: "fb5@example.com", firebaseUid: "firebase-uid-5" });
+    await insertRunner(env.DB, { id: "runner-fb-6", email: "fb6@example.com" });
+    await expect(updateRunnerFirebaseUid(env.DB, "runner-fb-6", "firebase-uid-5")).rejects.toThrow();
   });
 
   it("returns only unexpired sessions and deletes them on logout", async () => {

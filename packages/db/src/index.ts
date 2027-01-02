@@ -30,6 +30,8 @@ export interface RunnerInput {
   id: string;
   email: string;
   displayName?: string | null;
+  /** Firebase Auth uid, backfilled on first verified sign-in (spec #67). */
+  firebaseUid?: string | null;
 }
 
 export interface RunClub {
@@ -143,8 +145,8 @@ export async function insertRunClub(db: D1Database, club: RunClubInput): Promise
 
 export async function insertRunner(db: D1Database, runner: RunnerInput): Promise<void> {
   await db
-    .prepare("INSERT INTO runners (id, email, display_name) VALUES (?, ?, ?)")
-    .bind(runner.id, runner.email, runner.displayName ?? null)
+    .prepare("INSERT INTO runners (id, email, display_name, firebase_uid) VALUES (?, ?, ?, ?)")
+    .bind(runner.id, runner.email, runner.displayName ?? null, runner.firebaseUid ?? null)
     .run();
 }
 
@@ -617,28 +619,52 @@ export async function getEditionCompletion(
     : null;
 }
 
-// --- Runner auth (ticket #3): magic links, sessions, profile ---
+// --- Runner auth (spec #67): Firebase uid mapping, sessions, profile ---
 
 export interface Runner {
   id: string;
   email: string;
   displayName: string | null;
+  /** Firebase Auth uid, null until the first verified sign-in backfills it. */
+  firebaseUid: string | null;
 }
 
+interface RunnerRow {
+  id: string;
+  email: string;
+  display_name: string | null;
+  firebase_uid: string | null;
+}
+
+function runnerFromRow(row: RunnerRow): Runner {
+  return {
+    id: row.id,
+    email: row.email,
+    displayName: row.display_name,
+    firebaseUid: row.firebase_uid,
+  };
+}
+
+/** Column list shared by every Runner lookup (single source for runnerFromRow). */
+const RUNNER_SELECT = "SELECT id, email, display_name, firebase_uid FROM runners";
+
 export async function getRunnerByEmail(db: D1Database, email: string): Promise<Runner | null> {
-  const row = await db
-    .prepare("SELECT id, email, display_name FROM runners WHERE email = ?")
-    .bind(email)
-    .first<{ id: string; email: string; display_name: string | null }>();
-  return row ? { id: row.id, email: row.email, displayName: row.display_name } : null;
+  const row = await db.prepare(`${RUNNER_SELECT} WHERE email = ?`).bind(email).first<RunnerRow>();
+  return row ? runnerFromRow(row) : null;
 }
 
 export async function getRunnerById(db: D1Database, id: string): Promise<Runner | null> {
-  const row = await db
-    .prepare("SELECT id, email, display_name FROM runners WHERE id = ?")
-    .bind(id)
-    .first<{ id: string; email: string; display_name: string | null }>();
-  return row ? { id: row.id, email: row.email, displayName: row.display_name } : null;
+  const row = await db.prepare(`${RUNNER_SELECT} WHERE id = ?`).bind(id).first<RunnerRow>();
+  return row ? runnerFromRow(row) : null;
+}
+
+/**
+ * Looks up a Runner by Firebase Auth uid — the first resolution step of the
+ * Runner mapping rule (spec #67): a known uid always lands on the same Runner.
+ */
+export async function getRunnerByFirebaseUid(db: D1Database, firebaseUid: string): Promise<Runner | null> {
+  const row = await db.prepare(`${RUNNER_SELECT} WHERE firebase_uid = ?`).bind(firebaseUid).first<RunnerRow>();
+  return row ? runnerFromRow(row) : null;
 }
 
 export async function updateRunnerDisplayName(db: D1Database, runnerId: string, displayName: string): Promise<void> {
@@ -648,45 +674,19 @@ export async function updateRunnerDisplayName(db: D1Database, runnerId: string, 
     .run();
 }
 
-export interface MagicLinkInput {
-  id: string;
-  tokenHash: string;
-  email: string;
-  createdAt: string;
-  expiresAt: string;
-}
-
-export interface MagicLink extends MagicLinkInput {
-  usedAt: string | null;
-}
-
-export async function createMagicLink(db: D1Database, link: MagicLinkInput): Promise<void> {
+/**
+ * Backfills a Runner's Firebase Auth uid when a verified-email sign-in links
+ * to the existing Runner (spec #67 mapping rule). Set-when-absent: the
+ * `firebase_uid IS NULL` guard makes the update a no-op when the Runner
+ * already has a uid — a backfill never overwrites an existing one (review
+ * fix, spec #67). The UNIQUE index on firebase_uid still rejects a uid that
+ * already belongs to another Runner.
+ */
+export async function updateRunnerFirebaseUid(db: D1Database, runnerId: string, firebaseUid: string): Promise<void> {
   await db
-    .prepare("INSERT INTO magic_links (id, token_hash, email, created_at, expires_at, used_at) VALUES (?, ?, ?, ?, ?, NULL)")
-    .bind(link.id, link.tokenHash, link.email, link.createdAt, link.expiresAt)
+    .prepare("UPDATE runners SET firebase_uid = ? WHERE id = ? AND firebase_uid IS NULL")
+    .bind(firebaseUid, runnerId)
     .run();
-}
-
-export async function getMagicLinkByTokenHash(db: D1Database, tokenHash: string): Promise<MagicLink | null> {
-  const row = await db
-    .prepare("SELECT id, token_hash, email, created_at, expires_at, used_at FROM magic_links WHERE token_hash = ?")
-    .bind(tokenHash)
-    .first<{ id: string; token_hash: string; email: string; created_at: string; expires_at: string; used_at: string | null }>();
-  return row
-    ? {
-        id: row.id,
-        tokenHash: row.token_hash,
-        email: row.email,
-        createdAt: row.created_at,
-        expiresAt: row.expires_at,
-        usedAt: row.used_at,
-      }
-    : null;
-}
-
-/** Single-use: a redeemed link can never be redeemed again. */
-export async function markMagicLinkUsed(db: D1Database, id: string, usedAt: string): Promise<void> {
-  await db.prepare("UPDATE magic_links SET used_at = ? WHERE id = ?").bind(usedAt, id).run();
 }
 
 export interface SessionInput {

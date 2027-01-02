@@ -43,13 +43,20 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     let message = `Request failed with ${res.status}`;
+    let code: string | undefined;
     try {
       const body = (await res.json()) as { error?: string };
-      if (body.error) message = body.error;
+      if (body.error) {
+        message = body.error;
+        // Carry the server's error code on the thrown error so callers can
+        // map it to localized copy (firebaseErrorCode reads `code`) — e.g.
+        // "email_not_verified" from a refused session exchange (spec #67).
+        code = body.error;
+      }
     } catch {
       // keep the status-based message
     }
-    throw new Error(message);
+    throw Object.assign(new Error(message), code ? { code } : {});
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
@@ -152,6 +159,16 @@ export interface RunnerProgress {
   completed: boolean;
   completedAt: string | null;
 }
+
+// Runner auth session exchange (ticket #73, spec #67, ADR-0004): the SPA signs
+// in with Firebase, then posts the ID token once; the worker verifies it and
+// sets the rundex_session HttpOnly cookie — the only session afterwards.
+// Logout deletes the D1 session row and clears the cookie.
+export const authApi = {
+  session: (idToken: string) =>
+    request<{ status: string }>("/api/auth/session", { method: "POST", body: JSON.stringify({ idToken }) }),
+  logout: () => request<{ status: string }>("/api/auth/logout", { method: "POST" }),
+};
 
 export const runnerApi = {
   me: () => request<Me>("/api/me"),

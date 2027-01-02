@@ -5,6 +5,7 @@ import completionSql from "../migrations/0004_completed_editions.sql";
 import stampArtworkSql from "../migrations/0008_run_club_stamp_artwork.sql";
 import socialLinksSql from "../migrations/0010_run_club_social_links.sql";
 import descriptionDeSql from "../migrations/0011_club_description_de.sql";
+import firebaseUidSql from "../migrations/0012_runner_firebase_uid.sql";
 import {
   getEditionCompletion,
   insertEdition,
@@ -32,6 +33,7 @@ beforeAll(async () => {
     { name: "0008_run_club_stamp_artwork.sql", queries: toQueries(stampArtworkSql) },
     { name: "0010_run_club_social_links.sql", queries: toQueries(socialLinksSql) },
     { name: "0011_club_description_de.sql", queries: toQueries(descriptionDeSql) },
+    { name: "0012_runner_firebase_uid.sql", queries: toQueries(firebaseUidSql) },
   ]);
 });
 

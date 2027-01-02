@@ -69,36 +69,59 @@ export function editionStatus(edition: Edition, now: Date): EditionStatus {
   return "active";
 }
 
-// --- Runner auth: email magic links and sessions (ticket #3) ---
-
-/** A magic link is valid for ~15 minutes after it was requested. */
-export const MAGIC_LINK_TTL_MS = 15 * 60 * 1000;
+// --- Runner auth: sessions and Firebase ID-token claims (spec issue #67, ticket #69) ---
 
 /** A Runner session persists on the device for 30 days. */
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
-export interface MagicLink {
-  tokenHash: string;
+/**
+ * The Firebase ID-token claims relevant to Runner identity, as verified by
+ * the caller (signature, issuer, audience, expiry — ADR-0004). camelCase
+ * field names; the worker maps the raw JWT claims (`sub`/`user_id`, `email`,
+ * `email_verified`) onto this shape.
+ */
+export interface RunnerAuthClaims {
+  /** Firebase user id (the `sub`/`user_id` claim). */
+  uid: string;
+  /** The token's email claim. */
   email: string;
-  /** ISO datetime. */
-  createdAt: string;
-  /** ISO datetime. */
-  expiresAt: string;
-  /** ISO datetime once redeemed, null while unused. */
-  usedAt: string | null;
+  /** Whether Firebase has verified the email address (`email_verified`). */
+  emailVerified: boolean;
 }
 
-export type MagicLinkStatus = "ok" | "used" | "expired" | "unknown";
+/** Existing Runner lookup results the mapping rule decides from. */
+export interface RunnerLookups<R> {
+  /** The Runner whose firebase_uid matches the claims' uid, null when none. */
+  byUid: R | null;
+  /** The Runner whose email matches the claims' email, null when none. */
+  byEmail: R | null;
+}
 
 /**
- * Whether a magic link can be redeemed: single-use (a used link is rejected
- * even within its validity window) and valid only until expiresAt.
+ * The outcome of the Runner mapping rule (GLOSSARY.md: one verified email =
+ * one Runner): `existing` — the uid already belongs to a Runner; `link` — the
+ * verified email belongs to a Runner (the caller backfills its firebase_uid);
+ * `create` — no match, register a new Runner for the email.
  */
-export function magicLinkStatus(link: MagicLink | null, now: Date): MagicLinkStatus {
-  if (!link) return "unknown";
-  if (link.usedAt) return "used";
-  if (now.getTime() >= Date.parse(link.expiresAt)) return "expired";
-  return "ok";
+export type RunnerMapping<R> =
+  | { kind: "existing"; runner: R }
+  | { kind: "link"; runner: R }
+  | { kind: "create"; email: string };
+
+/**
+ * The Runner mapping rule (spec issue #67, ADR-0004): resolve the Runner for
+ * verified Firebase token claims. The firebase_uid match wins first; an email
+ * match links only when the email is verified — an unverified email claim
+ * never links to an existing Runner (account-takeover guard); anything else
+ * creates a new Runner.
+ */
+export function resolveRunnerMapping<R>(
+  claims: RunnerAuthClaims,
+  lookups: RunnerLookups<R>,
+): RunnerMapping<R> {
+  if (lookups.byUid) return { kind: "existing", runner: lookups.byUid };
+  if (claims.emailVerified && lookups.byEmail) return { kind: "link", runner: lookups.byEmail };
+  return { kind: "create", email: claims.email };
 }
 
 // --- Personal Passport gamification (spec issue #18, ADR-0002) ---

@@ -20,9 +20,20 @@ migrations_dir = "../../packages/db/migrations"
 
 [vars]
 ENVIRONMENT = "development"
-# Magic-link email (ticket #3): set via `wrangler secret put SMTP2GO_API_KEY`
-# (and optionally MAIL_FROM, APP_URL) — never committed here. Without an API
-# key the worker logs the magic link to the worker log (dev fallback).
-# SMTP2GO_API_KEY = "..."
-# MAIL_FROM = "rundex@paoburunning.com"
-# APP_URL = "https://rundex.paoburunning.com"
+# Firebase Auth (spec #67, ADR-0004): the project id is public configuration,
+# not a secret — set it per environment. The worker verifies Firebase ID
+# tokens at POST /api/auth/session against issuer
+# https://securetoken.google.com/<FIREBASE_PROJECT_ID> (audience = project id).
+#
+# Local dev: this placeholder keeps `wrangler dev` starting without a real
+# Firebase project (an unset project id makes the verifier constructor throw,
+# which 500s the session endpoint). Token verification against the placeholder
+# fails — no such issuer — so SPA sign-in does NOT work locally unless you
+# replace this with a real project id. That is expected and acceptable: the
+# real JWKS verifier is exercised by manual verification against the Firebase
+# project, not in CI (spec #67).
+#
+# Production: set the real project id in the Cloudflare dashboard
+# (Workers & Pages → rundex → Settings → Variables and Secrets); dashboard
+# values override the [vars] below.
+FIREBASE_PROJECT_ID = "local-dev-placeholder"

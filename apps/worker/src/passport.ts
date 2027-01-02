@@ -37,6 +37,7 @@ import {
   type RunClub,
 } from "@rundex/db";
 import { currentRunner, SCAN_TOKEN_RE, type AuthEnv } from "./auth";
+import { notAuthenticated } from "./http";
 import { insertStampOnce } from "./stampAward";
 
 export interface PassportEnv extends AuthEnv {}
@@ -91,7 +92,7 @@ export interface ScanApiBody {
 export async function handleApiScan(request: Request, env: PassportEnv): Promise<Response> {
   const runner = await currentRunner(request, env);
   if (!runner) {
-    return Response.json({ error: "not_authenticated", message: "Log in with a magic link first." }, { status: 401 });
+    return notAuthenticated();
   }
 
   let code: unknown;
@@ -204,7 +205,7 @@ export interface PassportBody {
 export async function handlePassport(request: Request, env: PassportEnv): Promise<Response> {
   const runner = await currentRunner(request, env);
   if (!runner) {
-    return Response.json({ error: "not_authenticated", message: "Log in with a magic link first." }, { status: 401 });
+    return notAuthenticated();
   }
   const now = new Date();
   const edition = await getCurrentEdition(env.DB, berlinDate(now));

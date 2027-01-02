@@ -149,20 +149,50 @@ export function clubDescription(
   return { text: club.description };
 }
 
-/** Clear message for the ?auth=... redirect reason after a magic-link verify. */
-export function authMessage(reason: string, locale: string): string {
+/**
+ * Localized message for a Firebase Auth error code (ticket #73, spec #67):
+ * the SPA maps common `auth/...` codes to bilingual copy. Server error codes
+ * from the API (e.g. "email_not_verified" from a refused session exchange at
+ * POST /api/auth/session) are mapped too — api.ts carries them on the thrown
+ * error's `code`, which firebaseErrorCode reads. Unknown or empty codes fall
+ * back to a generic sign-in failure. The old verify-redirect reasons no
+ * longer exist.
+ */
+export function authMessage(code: string, locale: string): string {
   const messages: Record<string, Record<string, string>> = {
     de: {
-      used: "Dieser magische Link wurde bereits verwendet — jeder Link funktioniert nur einmal. Fordere einen neuen an.",
-      expired: "Dieser magische Link ist abgelaufen (Links sind ca. 15 Minuten gültig). Fordere einen neuen an.",
-      invalid: "Dieser magische Link ist nicht gültig. Fordere einen neuen an.",
+      "auth/invalid-email": "Diese E-Mail-Adresse sieht nicht richtig aus — prüfe auf Tippfehler.",
+      "auth/user-disabled": "Dieses Konto wurde deaktiviert — melde dich bei Paobu.",
+      "auth/popup-closed-by-user": "Das Anmeldefenster wurde geschlossen — versuche es erneut.",
+      "auth/network-request-failed": "Netzwerkfehler — versuche es erneut.",
+      "auth/too-many-requests": "Zu viele Versuche — warte einen Moment und versuche es erneut.",
+      "auth/expired-action-code": "Dieser Anmeldelink ist abgelaufen. Fordere einen neuen an.",
+      "auth/invalid-action-code": "Dieser Anmeldelink ist nicht gültig. Fordere einen neuen an.",
+      "auth/missing-email": "Bitte gib deine E-Mail-Adresse ein, um die Anmeldung abzuschließen.",
+      // Session-exchange refusal (POST /api/auth/session, spec #67 story 8):
+      // the email is already registered but the token's email claim is
+      // unverified, so the worker refuses to link it (403 email_not_verified).
+      email_not_verified:
+        "Diese E-Mail-Adresse ist bereits registriert, aber nicht bestätigt. Bitte melde dich mit derselben Anmeldemethode an wie zuvor.",
+      fallback: "Die Anmeldung ist fehlgeschlagen — bitte versuche es erneut.",
     },
     en: {
-      used: "This magic link was already used — each link works once. Request a new one.",
-      expired: "This magic link has expired (links are valid ~15 minutes). Request a new one.",
-      invalid: "This magic link is not valid. Request a new one.",
+      "auth/invalid-email": "That email address doesn’t look right — check for a typo.",
+      "auth/user-disabled": "This account has been disabled — contact Paobu.",
+      "auth/popup-closed-by-user": "The sign-in popup was closed — please try again.",
+      "auth/network-request-failed": "Network error — try again.",
+      "auth/too-many-requests": "Too many attempts — wait a moment and try again.",
+      "auth/expired-action-code": "This sign-in link has expired. Request a new one.",
+      "auth/invalid-action-code": "This sign-in link is not valid. Request a new one.",
+      "auth/missing-email": "Please enter your email address to complete sign-in.",
+      // Session-exchange refusal (POST /api/auth/session, spec #67 story 8):
+      // the email is already registered but the token's email claim is
+      // unverified, so the worker refuses to link it (403 email_not_verified).
+      email_not_verified:
+        "This email address is already registered but not verified. Please use the same sign-in method you used before.",
+      fallback: "Sign-in failed — please try again.",
     },
   };
   const lang = messages[locale] ?? messages.en;
-  return lang[reason] ?? lang.invalid;
+  return lang[code] ?? lang.fallback;
 }

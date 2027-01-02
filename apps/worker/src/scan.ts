@@ -1,7 +1,9 @@
 // Scan-to-stamp core flow (ticket #5): GET /scan/<qr-token> is the URL a phone
 // camera opens. The run window (start–end, Europe/Berlin) is enforced
-// server-side; a logged-out runner is sent through magic-link login with the
-// token preserved and the stamp is applied right after login. Stamping is
+// server-side; a logged-out runner is redirected to the app with the token
+// preserved (/?scan=<token>) and the stamp is applied right after sign-in
+// (spec #67: the SPA holds the token through Firebase sign-in, then navigates
+// back to /scan/<token> once the session cookie is set). Stamping is
 // idempotent per (runner, club, edition) — the UNIQUE constraint is the
 // backstop. A successful award returns to the passport. Invalid, early, ended,
 // and repeated scans retain their own result screens.
@@ -138,8 +140,9 @@ export async function handleScan(request: Request, env: AuthEnv, qrToken: string
 
   const runner = await currentRunner(request, env);
   if (!runner) {
-    // Preserve the scan token through the magic-link login (ticket #3 verify
-    // redirects back to /scan/<token> when a scan param is present).
+    // Preserve the scan token through sign-in (spec #67): the SPA holds it
+    // across Firebase sign-in and navigates back to /scan/<token> once the
+    // session cookie is set.
     return redirect(`/?scan=${encodeURIComponent(qrToken)}`);
   }
 
